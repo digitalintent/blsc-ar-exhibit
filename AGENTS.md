@@ -30,6 +30,7 @@ A floor game for a science centre that is also a lesson in how computers see. Co
 |---|---|
 | `contract/` | JSON Schemas and example messages. The source of truth for every message (`SPEC.md` C-2a). |
 | `packages/contract/` | TypeScript types and validators for the contract. |
+| `packages/client/` | Reconnecting WebSocket client used by the game, panel and tools. |
 | `vision/` | Python vision component (uv project). |
 | `server/` | Node.js message hub. |
 | `game/` | Phaser game page. |
@@ -65,6 +66,17 @@ Run everything from the repo root.
 | `pnpm py:format` | Auto-format and auto-fix `vision/` with Ruff. |
 | `pnpm py:test` | Pytest for `vision/`. |
 
-Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel`, `contract`).
+Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel`, `contract`, `client`).
 
-Commands to run each component are added with the walking skeleton.
+## Running it
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | **Development.** Starts the server, the game and panel dev servers (live reload), and vision with simulated people. Open the game at <http://localhost:5173> and the panel at <http://localhost:5174/panel/>. |
+| `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist`. |
+| `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
+| `pnpm vision -- --help` | Vision options: server URL, source, number of simulated people, rate. |
+
+Server settings come from environment variables: `PORT` (default 8080), `HOST` (default `127.0.0.1`; use `0.0.0.0` on the exhibit so staff phones can reach the panel) and `DATA_DIR` (default `./data`).
+
+Pieces marked `WALKING SKELETON` in the code are placeholders for MVP work. Replace them; don't build on them.

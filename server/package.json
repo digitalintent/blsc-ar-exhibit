@@ -6,7 +6,18 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
+    "start": "node src/index.ts",
+    "dev": "node --watch src/index.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blsc/contract": "workspace:*",
+    "sirv": "3.0.2",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@blsc/client": "workspace:*",
+    "@types/ws": "8.18.2"
   }
 }
