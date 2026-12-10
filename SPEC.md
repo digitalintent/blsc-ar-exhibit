@@ -1,0 +1,217 @@
+# Floor Game: Requirements Specification
+
+Working title. Status: draft v0.1, December 2026.
+Owner: Digital Intent Learning Society. Partner and host site: Big Little Science Centre (BLSC), Kamloops.
+
+## 1. Purpose
+
+A projected group game for BLSC. A ceiling camera looks straight down at a marked area of floor, software works out where the people on that floor are, and the wall projector shows the play area from above with each person as a token. Visitors play by moving around the floor.
+
+The exhibit has two goals, and both are requirements:
+
+1. **Play.** Be fun enough that visitors of a wide age range choose to play without staff help.
+2. **Explain.** Show visitors how a computer "sees". The system must be able to show what the computer detects and must support comparing different detection approaches. One example is a rule-based method against a trained machine learning model on the same game.
+
+Digital Intent builds the exhibit and donates it in kind. The code is public.
+
+## 2. Scope
+
+In scope: the floor game (camera, vision processing, server, game, operator panel, how-it-works view).
+
+Out of scope: the chemistry station and other camera layouts. The architecture must not prevent them (see section 9).
+
+Requirements are tagged **MVP** (needed for the first working prototype in front of visitors) or **Later**. Key words MUST, SHOULD and MAY are used as in RFC 2119.
+
+## 3. Fixed and flexible areas
+
+**Fixed.** Architecture, component boundaries, languages, the message contract mechanism, privacy rules on data handling, and reliability behaviour. Changes need a spec update.
+
+**Flexible.** Everything visitors see or read: mode visuals, the contents and look of the how-it-works view, whether the live camera image appears on screen, operator panel layout, and signage wording. These will change after BLSC feedback. Build working versions with minimal effort and keep them easy to change. Do not over-invest in presentation before feedback.
+
+## 4. Physical environment
+
+Known:
+
+- Camera mounted on a very tall ceiling, pointing straight down. The mount is hard to reach and is expected to be touched once at install.
+- Long cable run from camera to workstation (active USB or USB-over-Ethernet extender).
+- Play area marked with tape at corners and edges, in a colour that contrasts with the floor.
+- No natural light, steady artificial lighting, bright light-tile floor.
+- Output to BLSC's existing wall projector.
+- Workstation on BLSC's staff network, not guest Wi-Fi.
+- Hardware should be modest. An older machine may be used.
+
+Unknown (see section 11): ceiling height, play area size and shape, workstation model and OS, camera model.
+
+## 5. Architecture
+
+Four components, each a separate process or page:
+
+| Component | Language / runtime | Role |
+|---|---|---|
+| Vision | Python, OpenCV | Reads camera frames, runs a detector, reports detections in camera terms. Holds no game knowledge. |
+| Server | Node.js (TypeScript) | Central message hub. Serves the web pages, relays messages between components, stores configuration. |
+| Game | TypeScript, Phaser, in a fullscreen browser page | Calibration, floor mapping, game loop, rules, modes, rendering. |
+| Operator panel | TypeScript, browser page | Staff controls, opened from any device on the staff network. |
+
+Data flow: camera → vision → server → game → projector. Operator panel ↔ server ↔ game and vision.
+
+Principles:
+
+- Vision does not have opinions. It reports what the detector found, in normalized image coordinates. It does not know about the floor, the game or the camera's mounting angle.
+- The game owns interpretation: calibration, the mapping from image to floor, and all rules.
+- The server holds no game logic.
+- Every input source (live camera, recorded clip, webcam, mouse, simulated players) produces the same messages, so the game cannot tell them apart.
+
+## 6. Message contract
+
+### C-1 Transport (MVP)
+JSON messages over WebSocket. The server hosts the WebSocket endpoint. Vision, game and operator panel connect to it as clients and reconnect automatically after disconnects. Ports are configurable.
+
+### C-2 Versioning (MVP)
+Every message carries `"v"` (contract version, integer) and `"type"`. Changes within a version are additive only. A breaking change increments `v` and updates this section and the contract tests.
+
+### C-3 Detections message, vision → game (MVP)
+
+```json
+{
+  "v": 0,
+  "type": "detections",
+  "t": 1733870000.123,
+  "detector": "background",
+  "frame": [1280, 720],
+  "detections": [
+    { "kind": "person", "x": 0.41, "y": 0.66, "confidence": null }
+  ]
+}
+```
+
+- `t`: capture time, seconds since epoch.
+- `detector`: name of the active detector.
+- `frame`: source image width and height in pixels.
+- `x`, `y`: position in the source image, normalized 0–1, origin top left.
+- `kind`: what was detected. `person` for MVP. Reserved for later: `marker`, `hand`, `keypoint`.
+- `confidence`: 0–1 for probabilistic detectors, `null` for rule-based ones.
+- Detections MAY carry additional optional fields (for example `size`, `id`, `angle`). Consumers MUST ignore fields they do not recognise.
+- Detections have no stable identity between messages. Consumers MUST NOT rely on one.
+
+### C-4 Control messages (MVP)
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat. Exact shapes are defined in code alongside the contract tests and documented in the repo.
+
+### C-5 Rate (MVP)
+Vision sends detections at the camera's processing rate. The game MUST tolerate rates from 5 to 60 messages per second, and gaps.
+
+## 7. Requirements
+
+### 7.1 Vision
+
+- **V-1 (MVP)** Capture frames from a USB camera selected by configuration (device index or name, resolution).
+- **V-2 (MVP)** Lock exposure, focus and white balance in software where the camera driver allows it. Report through status when it does not.
+- **V-3 (MVP)** Detectors implement one common interface: a name, a `detect(frame)` method returning detections, and an `explain(frame, detections)` method returning an image that shows how that detector sees the scene.
+- **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports blob centres as `person` detections. Thresholds and minimum blob size are configurable.
+- **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor).
+- **V-6 (MVP)** Switch the active detector at runtime on command, without restarting the game.
+- **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. Tape colour is configurable.
+- **V-8 (MVP)** Accept a recorded video file as the frame source in place of a camera, for development and tests.
+- **V-9 (Later)** ML person detector behind the same interface, able to run on CPU. Reports `confidence`.
+- **V-10 (Later)** Additional detectors (fiducial markers, hands, pose) behind the same interface.
+
+### 7.2 Server
+
+- **S-1 (MVP)** Serve the game page and the operator panel page over HTTP on the local network.
+- **S-2 (MVP)** Relay detection messages from vision to the game, and control messages between the operator panel, game and vision.
+- **S-3 (MVP)** Store configuration and calibration on disk so they survive restarts.
+- **S-4 (MVP)** Report the connection status of each component to the operator panel.
+- **S-5 (MVP)** Bind to the local network only. Nothing is exposed to the internet.
+
+### 7.3 Game
+
+- **G-1 (MVP)** Calibration: compute a perspective transform from the four tape corners (image coordinates) to the floor rectangle, and apply it to every detection. The floor's aspect ratio is configurable so positions are not stretched.
+- **G-2 (MVP)** Mode system: each mode is a self-contained unit (a Phaser scene) with metadata (name, category: cooperative, competitive, game or puzzle; short description). Adding a mode requires no changes to other modes, vision or the server.
+- **G-3 (MVP)** Modes MUST work without knowing who is who. Players may merge, split, appear and disappear at any time. Group and cooperative mechanics are preferred.
+- **G-4 (MVP)** At least two playable modes. Candidate ideas: constellation (everyone on targets at once), states of matter (spread out is gas, cluster is solid), paint the floor before time runs out, magnets (particles streaming between players). Final choice is open.
+- **G-5 (MVP)** Attract mode when nobody has been on the floor for a configurable time. It returns to play when people step on.
+- **G-6 (MVP)** Handle zero to many players (target at least 10 at once) without errors.
+- **G-7 (MVP)** If vision disconnects, keep running (attract mode or a neutral screen) and recover on reconnect without staff action.
+- **G-8 (MVP)** Render smoothly on modest hardware. Target 60 fps for rendering, independent of detection rate (interpolate or smooth positions).
+- **G-9 (MVP)** How-it-works view that staff can toggle. It shows what the active detector sees, using that detector's `explain` output and the detections drawn on the game. Content and look are flexible (section 3).
+- **G-10 (Later)** Detector comparison: run the same mode with different detectors so visitors can see where they disagree.
+
+### 7.4 Operator panel
+
+- **P-1 (MVP)** Works on a phone browser on the staff network.
+- **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the how-it-works view.
+- **P-3 (MVP)** Switch the active detector and trigger a background re-learn.
+- **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it.
+- **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
+- **P-6 (MVP)** Any screen that shows the live camera image is password protected.
+- **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
+- **P-8 (Later)** Manual calibration fallback: staff tap the four corners on a camera snapshot.
+
+### 7.5 Privacy
+
+- **PR-1 (MVP)** All video is processed on the workstation. No frame or video is sent off the machine.
+- **PR-2 (MVP)** No frame is written to disk in normal operation. Frames exist in memory only for as long as processing needs them.
+- **PR-3 (MVP)** Video recording for tuning is a separate, explicit developer tool. It is never active in normal operation and is only used on staff-only footage with consent. No children in recordings.
+- **PR-4 (MVP)** How the live camera image appears in the how-it-works view (raw, blurred, mask only, or not shown) is a configuration setting. The default is decided with BLSC and matched by the signage.
+- **PR-5 (MVP)** Signage explains in plain language that video goes into the computer, is processed there to run the game, and is not stored or sent anywhere.
+
+### 7.6 Reliability and operations
+
+- **R-1 (MVP)** All components start automatically when the workstation boots, with the game fullscreen on the projector output (browser kiosk mode).
+- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others.
+- **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
+- **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.
+- **R-5 (MVP)** Each component writes rotating text logs (no images). Logs are enough to diagnose a crash after the fact.
+- **R-6 (MVP)** Setup and recovery steps are documented for non-developer staff.
+
+### 7.7 Development and testing
+
+- **D-1 (MVP)** Development without a ceiling camera: stand-in sources for mouse or touch, simulated players (bots), laptop webcam and recorded clip, all producing contract messages.
+- **D-2 (MVP)** Automated tests for: contract message validation on both the Python and TypeScript sides; calibration math; each detector against recorded or synthetic frames with known expected output; mode logic driven by simulated players.
+- **D-3 (MVP)** Tests and linting run in CI on every pull request.
+- **D-4 (MVP)** Runs for development on Windows, macOS and Linux.
+- **D-5 (MVP)** Documentation for adding a new mode and for adding a new detector.
+
+### 7.8 Open source and credit
+
+- **O-1 (MVP)** Public repository in the Digital Intent GitHub organization.
+- **O-2 (MVP)** Signage includes a Digital Intent credit, a plain explanation of how the exhibit works, the privacy note and a QR code linking to the repository. Wording and design are flexible.
+
+## 8. Non-functional summary
+
+- Readable over clever. Students and volunteers should be able to follow the code.
+- Low hardware requirements. Upgrades are possible, but none should be assumed.
+- Unsupervised use is the default. Staff-led demos and class activities are supported but optional.
+
+## 9. Future directions the architecture must not prevent
+
+- ML-based detectors and side-by-side comparison with rule-based ones (V-9, G-10).
+- Object tracking with printed markers, including the chemistry station: tracked vessels, identity and tilt, no electronics in props.
+- Other camera placements (looking at a table, looking at a person) handled through calibration and interpretation in the game, with vision unchanged apart from new detectors.
+- Multiple simultaneous detection kinds in one message stream.
+
+## 10. Hardware
+
+- Camera: modern USB webcam with a wide field of view. The model depends on ceiling height and play area size. Old Kinect units at BLSC are not used.
+- Workstation: provided or arranged by BLSC if possible.
+- Display: BLSC wall projector.
+- Cabling: active USB or USB-over-Ethernet extender for the ceiling run.
+
+## 11. Open questions
+
+1. Ceiling height and play area size and shape (affects camera field of view and resolution).
+2. Workstation model and OS.
+3. Camera model and mount position (truss or projector mount).
+4. BLSC's position on showing the live camera image (PR-4).
+5. Licence for the repository.
+6. Who maintains the exhibit after handover.
+7. Credit and signage terms with BLSC.
+
+## 12. Glossary
+
+- **Detector**: a swappable method for finding things in a camera frame.
+- **Background subtraction**: a rule-based detector that compares each frame to a saved image of the empty floor.
+- **Calibration**: the mapping from camera image coordinates to floor coordinates, computed from the tape corners.
+- **Mode**: one game the floor can run.
+- **Attract mode**: what the wall shows when nobody is playing.
+- **How-it-works view**: a display that shows what the computer detects.
