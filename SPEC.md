@@ -1,6 +1,6 @@
 # Floor Game: Requirements Specification
 
-Working title. Status: draft v0.1, December 2026.
+Working title. Status: draft v0.2, December 2026.
 Owner: Digital Intent Learning Society. Partner and host site: Big Little Science Centre (BLSC), Kamloops.
 
 ## 1. Purpose
@@ -70,6 +70,9 @@ JSON messages over WebSocket. The server hosts the WebSocket endpoint. Vision, g
 ### C-2 Versioning (MVP)
 Every message carries `"v"` (contract version, integer) and `"type"`. Changes within a version are additive only. A breaking change increments `v` and updates this section and the contract tests.
 
+### C-2a Schemas are the source of truth (MVP)
+Every message type is defined as a JSON Schema in the `contract/` folder, together with example messages that must pass and must fail validation. The Python and TypeScript sides both validate against these same schemas and examples. The examples in this section are illustrative. Where they differ from `contract/`, `contract/` wins and this section must be corrected.
+
 ### C-3 Detections message, vision → game (MVP)
 
 ```json
@@ -95,7 +98,27 @@ Every message carries `"v"` (contract version, integer) and `"type"`. Changes wi
 - Detections have no stable identity between messages. Consumers MUST NOT rely on one.
 
 ### C-4 Control messages (MVP)
-At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat. Exact shapes are defined in code alongside the contract tests and documented in the repo.
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
+
+### C-4a Explain frames, vision → game (MVP)
+The how-it-works view (G-9) needs the image from a detector's `explain()` method. Vision sends it as an `explain_frame` message:
+
+```json
+{
+  "v": 0,
+  "type": "explain_frame",
+  "t": 1733870000.123,
+  "detector": "background",
+  "frame": [320, 180],
+  "format": "jpeg",
+  "image": "<base64-encoded JPEG>"
+}
+```
+
+- Vision sends explain frames only while the how-it-works view is switched on.
+- They are downscaled and sent at a low, configurable rate (default 5 per second) to keep load down on modest hardware.
+- The live-image setting (PR-4: raw, blurred, mask only, or not shown) is applied by vision **before** the image is encoded, so a raw frame never leaves the vision process unless that setting allows it.
+- The server relays explain frames only to the game and to operator panel clients that have passed the password check (P-6). It never writes them to disk (PR-2).
 
 ### C-5 Rate (MVP)
 Vision sends detections at the camera's processing rate. The game MUST tolerate rates from 5 to 60 messages per second, and gaps.
@@ -167,7 +190,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 ### 7.7 Development and testing
 
 - **D-1 (MVP)** Development without a ceiling camera: stand-in sources for mouse or touch, simulated players (bots), laptop webcam and recorded clip, all producing contract messages.
-- **D-2 (MVP)** Automated tests for: contract message validation on both the Python and TypeScript sides; calibration math; each detector against recorded or synthetic frames with known expected output; mode logic driven by simulated players.
+- **D-2 (MVP)** Automated tests for: contract message validation on both the Python and TypeScript sides; calibration math; each detector against recorded or synthetic frames with known expected output; mode logic driven by simulated players. Unit tests use synthetic frames generated in code, so the repository contains no camera footage. Recorded clips for integration testing (staff-only footage, PR-3) are kept outside git.
 - **D-3 (MVP)** Tests and linting run in CI on every pull request.
 - **D-4 (MVP)** Runs for development on Windows, macOS and Linux.
 - **D-5 (MVP)** Documentation for adding a new mode and for adding a new detector.
@@ -176,6 +199,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 - **O-1 (MVP)** Public repository in the Digital Intent GitHub organization.
 - **O-2 (MVP)** Signage includes a Digital Intent credit, a plain explanation of how the exhibit works, the privacy note and a QR code linking to the repository. Wording and design are flexible.
+- **O-3 (MVP)** Code is licensed under the Apache License 2.0. The `NOTICE` file credits the Digital Intent Learning Society and must travel with any redistribution. Non-code content such as signage and explainer text MAY later be licensed CC BY 4.0.
 
 ## 8. Non-functional summary
 
@@ -203,7 +227,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 2. Workstation model and OS.
 3. Camera model and mount position (truss or projector mount).
 4. BLSC's position on showing the live camera image (PR-4).
-5. Licence for the repository.
+5. ~~Licence for the repository.~~ Resolved: Apache-2.0 (O-3).
 6. Who maintains the exhibit after handover.
 7. Credit and signage terms with BLSC.
 

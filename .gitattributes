@@ -1,0 +1,24 @@
+# Store text files with LF line endings in the repository, whatever the
+# contributor's OS. Keeps diffs clean between Windows, macOS and Linux.
+* text=auto eol=lf
+
+# Windows scripts need CRLF to run reliably.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never touch line endings, never diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp4 binary
+*.avi binary
+*.mov binary
+*.mkv binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
