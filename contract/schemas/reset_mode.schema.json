@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/reset_mode.schema.json",
+  "title": "reset_mode",
+  "description": "Restart the current mode from the beginning (P-2). Panel → game.",
+  "type": "object",
+  "required": ["v", "type"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "reset_mode" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/request_corners.schema.json",
+  "title": "request_corners",
+  "description": "Ask vision to find the four tape corners in the current frame (V-7, P-4). Vision answers with corners_result. Panel → vision.",
+  "type": "object",
+  "required": ["v", "type"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "request_corners" }
+  }
+}

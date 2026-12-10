@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_explain_view.schema.json",
+  "title": "set_explain_view",
+  "description": "Show or hide the how-it-works view (G-9, P-2). Vision starts or stops sending explain_frame messages to match. Panel → game and vision.",
+  "type": "object",
+  "required": ["v", "type", "enabled"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "set_explain_view" },
+    "enabled": { "type": "boolean" }
+  }
+}

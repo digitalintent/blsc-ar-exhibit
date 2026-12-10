@@ -1,0 +1,9 @@
+{
+  "v": 0,
+  "type": "explain_frame",
+  "t": 1,
+  "detector": "background",
+  "frame": [320, 180],
+  "format": "jpeg",
+  "image": ""
+}

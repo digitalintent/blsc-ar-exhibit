@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_detector.schema.json",
+  "title": "set_detector",
+  "description": "Switch vision to another detector at runtime (V-6, P-3). Panel → vision.",
+  "type": "object",
+  "required": ["v", "type", "detector"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "set_detector" },
+    "detector": { "$ref": "common.schema.json#/$defs/id" }
+  }
+}

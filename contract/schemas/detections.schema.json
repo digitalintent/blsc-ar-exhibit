@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/detections.schema.json",
+  "title": "detections",
+  "description": "What the active detector found in one frame, in normalized image coordinates (SPEC.md C-3). Vision (or any stand-in source) → game. Detections have no identity between messages.",
+  "type": "object",
+  "required": ["v", "type", "t", "detector", "frame", "detections"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "detections" },
+    "t": {
+      "description": "Capture time of the frame.",
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "detector": {
+      "description": "Name of the detector that produced these detections.",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "frame": { "$ref": "common.schema.json#/$defs/frameSize" },
+    "detections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/detection" }
+    }
+  },
+  "$defs": {
+    "detection": {
+      "description": "One thing the detector found. May carry extra optional fields (e.g. size, id, angle); consumers must ignore fields they do not recognise.",
+      "type": "object",
+      "required": ["kind", "x", "y", "confidence"],
+      "properties": {
+        "kind": {
+          "description": "What was detected. Only 'person' is used for MVP; 'marker', 'hand' and 'keypoint' are reserved.",
+          "enum": ["person", "marker", "hand", "keypoint"]
+        },
+        "x": { "$ref": "common.schema.json#/$defs/unit" },
+        "y": { "$ref": "common.schema.json#/$defs/unit" },
+        "confidence": {
+          "description": "0 to 1 for probabilistic detectors, null for rule-based ones.",
+          "anyOf": [{ "$ref": "common.schema.json#/$defs/unit" }, { "type": "null" }]
+        }
+      }
+    }
+  }
+}

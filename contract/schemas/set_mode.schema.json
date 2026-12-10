@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_mode.schema.json",
+  "title": "set_mode",
+  "description": "Switch the game to another mode (P-2). Panel → game.",
+  "type": "object",
+  "required": ["v", "type", "mode"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "set_mode" },
+    "mode": { "$ref": "common.schema.json#/$defs/id" }
+  }
+}

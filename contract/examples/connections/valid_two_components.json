@@ -1,0 +1,14 @@
+{
+  "v": 0,
+  "type": "connections",
+  "t": 1733870002,
+  "components": [
+    {
+      "component": "vision",
+      "connected": true,
+      "last_seen": 1733870001.9,
+      "status": { "v": 0, "type": "status", "t": 1733870001.9, "component": "vision", "ok": true }
+    },
+    { "component": "game", "connected": false }
+  ]
+}

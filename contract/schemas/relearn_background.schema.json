@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/relearn_background.schema.json",
+  "title": "relearn_background",
+  "description": "Re-learn the empty floor, e.g. after a lighting change or an object left on the floor (V-5, P-3). The floor should be empty when this is sent. Panel → vision.",
+  "type": "object",
+  "required": ["v", "type"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "relearn_background" }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_calibration.schema.json",
+  "title": "set_calibration",
+  "description": "Accepted calibration corners. The server stores them on disk (S-3) and the game computes its image-to-floor transform from them (G-1). The server re-sends the stored calibration to the game whenever the game connects. Panel → server → game.",
+  "type": "object",
+  "required": ["v", "type", "corners"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "set_calibration" },
+    "corners": { "$ref": "common.schema.json#/$defs/corners" }
+  }
+}

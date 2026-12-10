@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/common.schema.json",
+  "title": "Common definitions",
+  "description": "Building blocks shared by every message schema. Not a message on its own.",
+  "$defs": {
+    "version": {
+      "description": "Contract version (SPEC.md C-2). Changes within a version are additive only.",
+      "type": "integer",
+      "const": 0
+    },
+    "timestamp": {
+      "description": "Seconds since the Unix epoch, with fractions.",
+      "type": "number",
+      "minimum": 0
+    },
+    "unit": {
+      "description": "A number from 0 to 1.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "point": {
+      "description": "A point in the camera image, normalized 0 to 1, origin top left: [x, y].",
+      "type": "array",
+      "prefixItems": [{ "$ref": "#/$defs/unit" }, { "$ref": "#/$defs/unit" }],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "corners": {
+      "description": "The four tape corners of the play area in the camera image, in order: top left, top right, bottom right, bottom left (as seen in the image).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/point" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "frameSize": {
+      "description": "Image width and height in pixels: [width, height].",
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 1 },
+        { "type": "integer", "minimum": 1 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "component": {
+      "description": "Which component a client is. 'tool' covers developer stand-ins such as bots or the mouse source.",
+      "type": "string",
+      "enum": ["vision", "game", "panel", "server", "tool"]
+    },
+    "id": {
+      "description": "A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "maxLength": 64
+    }
+  }
+}
