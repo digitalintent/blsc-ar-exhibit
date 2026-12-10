@@ -1,0 +1,8 @@
+# Keeps the GitHub Actions used in CI up to date. Monthly, to keep noise low.
+# Package dependencies are updated deliberately, one concern per pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
