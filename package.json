@@ -9,7 +9,11 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm py:check",
+    "dev": "concurrently -k -n server,game,panel,vision -c blue,green,magenta,yellow \"pnpm --filter @blsc/server dev\" \"pnpm --filter @blsc/game dev\" \"pnpm --filter @blsc/panel dev\" \"pnpm vision\"",
+    "build": "pnpm --filter @blsc/game --filter @blsc/panel build",
+    "start": "concurrently -k -n server,vision -c blue,yellow \"pnpm --filter @blsc/server start\" \"pnpm vision\"",
+    "vision": "uv run --directory vision python -m vision",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm py:check",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
@@ -22,6 +26,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
+    "concurrently": "10.1.0",
     "eslint": "10.16.0",
     "globals": "17.15.0",
     "prettier": "3.10.2",

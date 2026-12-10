@@ -1,7 +1,7 @@
 # Continuous integration (SPEC.md D-3, D-4).
 #
 # Runs the same `pnpm check` you run locally: lint, typecheck and tests for
-# TypeScript and Python.
+# TypeScript and Python, and a production build of the game and panel pages.
 #
 #   Pull requests:     Linux only. Fast, and catches nearly everything.
 #   Merges to main:    Linux, Windows and macOS, because the project must work

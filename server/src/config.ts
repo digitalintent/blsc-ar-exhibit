@@ -1,0 +1,34 @@
+/**
+ * Server settings, read from environment variables with safe defaults.
+ *
+ *   PORT       HTTP and WebSocket port (default 8080).
+ *   HOST       Address to listen on (default 127.0.0.1, this machine only).
+ *              Set HOST=0.0.0.0 on the exhibit workstation so staff phones on
+ *              the staff network can open the operator panel. The server must
+ *              never be exposed to the internet (SPEC.md S-5).
+ *   DATA_DIR   Where configuration and calibration are stored (default ./data).
+ */
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+export interface ServerConfig {
+  port: number;
+  host: string;
+  dataDir: string;
+  /** Built game page (game/dist), served at "/". */
+  gameDir: string;
+  /** Built operator panel (panel/dist), served at "/panel/". */
+  panelDir: string;
+}
+
+export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  return {
+    port: Number(env.PORT ?? 8080),
+    host: env.HOST ?? "127.0.0.1",
+    dataDir: resolve(env.DATA_DIR ?? join(REPO_ROOT, "data")),
+    gameDir: join(REPO_ROOT, "game", "dist"),
+    panelDir: join(REPO_ROOT, "panel", "dist"),
+  };
+}

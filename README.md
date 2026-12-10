@@ -24,6 +24,18 @@ camera ─▶ vision (Python) ─▶ server (Node) ─▶ game (browser) ─▶ 
 
 Components only talk through the message contract in `contract/`. Live camera, recorded clips, a mouse or simulated players all produce the same messages, so **you do not need a ceiling camera to contribute.**
 
+## Try it
+
+You need Node.js 24, pnpm and [uv](https://docs.astral.sh/uv/). No camera needed.
+
+```sh
+pnpm install
+uv sync --directory vision
+pnpm dev
+```
+
+Open the game at <http://localhost:5173> to see simulated people as dots, and the operator panel at <http://localhost:5174/panel/>. See [`AGENTS.md`](AGENTS.md) for all commands.
+
 ## Privacy
 
 Video is processed on the exhibit computer and nowhere else. Frames are never saved to disk or sent off the machine. See `SPEC.md` section 7.5.

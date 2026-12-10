@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Floor Game – Operator Panel</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 1rem;
+        max-width: 40rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      td,
+      th {
+        text-align: left;
+        padding: 0.5rem;
+        border-bottom: 1px solid #ddd;
+      }
+      .ok {
+        color: #1b7f3b;
+      }
+      .problem {
+        color: #b26a00;
+      }
+      .missing {
+        color: #b00020;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Floor Game</h1>
+    <p id="server">Connecting to server…</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>State</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="components"></tbody>
+    </table>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
