@@ -1,0 +1,12 @@
+{
+  "name": "@blsc/contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Message contract: TypeScript types and validators built from the JSON Schemas in contract/.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  }
+}

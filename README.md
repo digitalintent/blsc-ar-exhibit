@@ -14,13 +14,13 @@ camera ─▶ vision (Python) ─▶ server (Node) ─▶ game (browser) ─▶ 
                                   └──▶ operator panel (phone browser, staff only)
 ```
 
-| Component | What it does |
-|---|---|
-| `vision/` | Reads camera frames and reports where it sees people. Knows nothing about the game. |
-| `server/` | Relays messages between components, serves the web pages, stores configuration. |
-| `game/` | Calibration, game rules and rendering. A fullscreen Phaser page. |
-| `panel/` | Staff controls, opened from a phone on the staff network. |
-| `contract/` | JSON Schemas for every message the components exchange. |
+| Component   | What it does                                                                        |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `vision/`   | Reads camera frames and reports where it sees people. Knows nothing about the game. |
+| `server/`   | Relays messages between components, serves the web pages, stores configuration.     |
+| `game/`     | Calibration, game rules and rendering. A fullscreen Phaser page.                    |
+| `panel/`    | Staff controls, opened from a phone on the staff network.                           |
+| `contract/` | JSON Schemas for every message the components exchange.                             |
 
 Components only talk through the message contract in `contract/`. Live camera, recorded clips, a mouse or simulated players all produce the same messages, so **you do not need a ceiling camera to contribute.**
 

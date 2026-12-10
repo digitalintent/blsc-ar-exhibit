@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+**/dist/
+**/coverage/
+vision/
+SPEC.md
+AGENTS.md
+LICENSE
+NOTICE

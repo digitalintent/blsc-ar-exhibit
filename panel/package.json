@@ -1,0 +1,12 @@
+{
+  "name": "@blsc/panel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Operator panel: staff controls in a phone browser on the staff network.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  }
+}
