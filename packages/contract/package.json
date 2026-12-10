@@ -6,7 +6,17 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
+    "generate": "node scripts/generate.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
   }
 }

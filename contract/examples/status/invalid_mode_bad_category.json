@@ -1,0 +1,8 @@
+{
+  "v": 0,
+  "type": "status",
+  "t": 1,
+  "component": "game",
+  "ok": true,
+  "modes": [{ "id": "x", "name": "X", "category": "racing" }]
+}

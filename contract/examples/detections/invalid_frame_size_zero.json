@@ -1,0 +1,8 @@
+{
+  "v": 0,
+  "type": "detections",
+  "t": 1,
+  "detector": "background",
+  "frame": [0, 720],
+  "detections": []
+}

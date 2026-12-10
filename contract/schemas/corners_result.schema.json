@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/corners_result.schema.json",
+  "title": "corners_result",
+  "description": "The tape corners vision found, or null with a reason if it could not find all four (V-7). Staff then accept (send set_calibration) or reject on the panel (P-4). Vision → panel and game.",
+  "type": "object",
+  "required": ["v", "type", "t", "corners"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "corners_result" },
+    "t": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "corners": {
+      "anyOf": [{ "$ref": "common.schema.json#/$defs/corners" }, { "type": "null" }]
+    },
+    "message": {
+      "description": "Why corners could not be found, when corners is null.",
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

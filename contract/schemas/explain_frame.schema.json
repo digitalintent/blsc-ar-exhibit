@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/explain_frame.schema.json",
+  "title": "explain_frame",
+  "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.",
+  "type": "object",
+  "required": ["v", "type", "t", "detector", "frame", "format", "image"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "explain_frame" },
+    "t": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "detector": { "$ref": "common.schema.json#/$defs/id" },
+    "frame": {
+      "description": "Size of the encoded image in pixels (usually downscaled from the camera frame).",
+      "$ref": "common.schema.json#/$defs/frameSize"
+    },
+    "format": { "enum": ["jpeg"] },
+    "image": {
+      "description": "The encoded image, base64.",
+      "type": "string",
+      "contentEncoding": "base64",
+      "minLength": 1
+    }
+  }
+}

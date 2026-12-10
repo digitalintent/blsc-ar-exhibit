@@ -1,0 +1,40 @@
+# Message contract
+
+Every message the components exchange is defined here as a JSON Schema. These schemas are the source of truth (`SPEC.md` C-2a). The Python and TypeScript code both validate against them, and the TypeScript types are generated from them.
+
+## Messages
+
+| Type                 | From → to                      | Purpose                                    | Spec      |
+| -------------------- | ------------------------------ | ------------------------------------------ | --------- |
+| `hello`              | any client → server            | First message: which component this is     | C-1       |
+| `status`             | any client → server → panel    | Heartbeat and health (at least every 2 s)  | C-4, P-5  |
+| `connections`        | server → panel                 | Who is connected, with their latest status | S-4       |
+| `detections`         | vision (or stand-in) → game    | What the detector found in one frame       | C-3       |
+| `explain_frame`      | vision → game, authed panels   | How the detector sees the scene (image)    | C-4a, G-9 |
+| `set_mode`           | panel → game                   | Switch mode                                | P-2       |
+| `reset_mode`         | panel → game                   | Restart the current mode                   | P-2       |
+| `set_detector`       | panel → vision                 | Switch detector                            | V-6, P-3  |
+| `relearn_background` | panel → vision                 | Re-learn the empty floor                   | V-5, P-3  |
+| `request_corners`    | panel → vision                 | Find the tape corners                      | V-7, P-4  |
+| `corners_result`     | vision → panel, game           | The corners found (or why not)             | V-7, P-4  |
+| `set_calibration`    | panel → server (stored) → game | Accept corners as the calibration          | G-1, S-3  |
+| `set_explain_view`   | panel → game, vision           | Show or hide the how-it-works view         | G-9       |
+
+`common.schema.json` holds shared building blocks (points, timestamps, names) and is not a message.
+
+## Rules
+
+- Every message has `"v"` (contract version, currently `0`) and `"type"`.
+- Coordinates are normalized camera image coordinates: 0 to 1, origin top left. Only the game converts them to floor positions.
+- Within a version, changes are **additive only**: new optional fields or new message types. Consumers ignore fields and message types they do not recognise.
+- A breaking change increments `v` and updates `SPEC.md` section 6.
+
+## Changing the contract
+
+In one pull request:
+
+1. Edit or add the schema in `schemas/`.
+2. Add examples in `examples/<type>/`: at least one `valid_*.json`, and an `invalid_*.json` for each rule worth protecting. Name invalid examples after the rule they break.
+3. Regenerate the TypeScript types: `pnpm --filter @blsc/contract generate`.
+4. Update `SPEC.md` section 6 and the table above.
+5. Run `pnpm check`. Both the Python and TypeScript contract tests run every example.

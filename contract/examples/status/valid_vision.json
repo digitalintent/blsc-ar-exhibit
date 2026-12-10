@@ -1,0 +1,12 @@
+{
+  "v": 0,
+  "type": "status",
+  "t": 1733870000,
+  "component": "vision",
+  "ok": true,
+  "camera_connected": true,
+  "camera_controls_locked": false,
+  "detector": "background",
+  "detectors": ["background"],
+  "detection_rate": 29.7
+}

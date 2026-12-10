@@ -1,0 +1,18 @@
+{
+  "v": 0,
+  "type": "status",
+  "t": 1733870000,
+  "component": "game",
+  "ok": true,
+  "mode": "constellation",
+  "explain_view": false,
+  "modes": [
+    {
+      "id": "constellation",
+      "name": "Constellation",
+      "category": "cooperative",
+      "description": "Everyone on a star at once."
+    },
+    { "id": "states-of-matter", "name": "States of Matter", "category": "game" }
+  ]
+}

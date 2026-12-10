@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/status.schema.json",
+  "title": "status",
+  "description": "Heartbeat and status report. Each component sends one at least every 2 seconds. The server uses it to report component health to the operator panel (S-4, P-5). Any client → server → panel.",
+  "type": "object",
+  "required": ["v", "type", "t", "component", "ok"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "status" },
+    "t": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "component": { "$ref": "common.schema.json#/$defs/component" },
+    "ok": {
+      "description": "True if the component is working normally.",
+      "type": "boolean"
+    },
+    "message": {
+      "description": "Short human-readable explanation, especially when ok is false.",
+      "type": "string",
+      "maxLength": 500
+    },
+    "camera_connected": {
+      "description": "Vision only. Whether the frame source (camera or clip) is delivering frames.",
+      "type": "boolean"
+    },
+    "camera_controls_locked": {
+      "description": "Vision only. Whether exposure, focus and white balance could be locked (V-2).",
+      "type": "boolean"
+    },
+    "detector": {
+      "description": "Vision only. The active detector.",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "detectors": {
+      "description": "Vision only. Detectors available to switch to.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
+    "detection_rate": {
+      "description": "Vision only. Detections messages sent per second, averaged.",
+      "type": "number",
+      "minimum": 0
+    },
+    "mode": {
+      "description": "Game only. The active mode.",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "modes": {
+      "description": "Game only. Modes available to switch to, with their metadata (G-2).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "category"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "category": { "enum": ["cooperative", "competitive", "game", "puzzle"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "explain_view": {
+      "description": "Game only. Whether the how-it-works view is showing.",
+      "type": "boolean"
+    }
+  }
+}

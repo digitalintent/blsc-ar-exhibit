@@ -1,0 +1,581 @@
+// GENERATED FILE. Do not edit by hand.
+// Source: contract/schemas/*.schema.json. Regenerate: pnpm --filter @blsc/contract generate
+
+/** The contract JSON Schemas, keyed by name. */
+export const schemas = {
+  "common": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/common.schema.json",
+    "title": "Common definitions",
+    "description": "Building blocks shared by every message schema. Not a message on its own.",
+    "$defs": {
+      "version": {
+        "description": "Contract version (SPEC.md C-2). Changes within a version are additive only.",
+        "type": "integer",
+        "const": 0
+      },
+      "timestamp": {
+        "description": "Seconds since the Unix epoch, with fractions.",
+        "type": "number",
+        "minimum": 0
+      },
+      "unit": {
+        "description": "A number from 0 to 1.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "point": {
+        "description": "A point in the camera image, normalized 0 to 1, origin top left: [x, y].",
+        "type": "array",
+        "prefixItems": [
+          {
+            "$ref": "#/$defs/unit"
+          },
+          {
+            "$ref": "#/$defs/unit"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "corners": {
+        "description": "The four tape corners of the play area in the camera image, in order: top left, top right, bottom right, bottom left (as seen in the image).",
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/point"
+        },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "frameSize": {
+        "description": "Image width and height in pixels: [width, height].",
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "component": {
+        "description": "Which component a client is. 'tool' covers developer stand-ins such as bots or the mouse source.",
+        "type": "string",
+        "enum": [
+          "vision",
+          "game",
+          "panel",
+          "server",
+          "tool"
+        ]
+      },
+      "id": {
+        "description": "A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.",
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]*$",
+        "maxLength": 64
+      }
+    }
+  },
+  "connections": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/connections.schema.json",
+    "title": "connections",
+    "description": "Which components are connected to the server, and each one's latest status message. Sent whenever this changes and at least every 2 seconds (S-4). Server → panel.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "components"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "connections"
+      },
+      "t": {
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "components": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "component",
+            "connected"
+          ],
+          "properties": {
+            "component": {
+              "$ref": "common.schema.json#/$defs/component"
+            },
+            "name": {
+              "type": "string"
+            },
+            "connected": {
+              "type": "boolean"
+            },
+            "last_seen": {
+              "description": "When the server last heard from this client.",
+              "$ref": "common.schema.json#/$defs/timestamp"
+            },
+            "status": {
+              "description": "The latest status message from this client, if any.",
+              "$ref": "status.schema.json"
+            }
+          }
+        }
+      }
+    }
+  },
+  "corners_result": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/corners_result.schema.json",
+    "title": "corners_result",
+    "description": "The tape corners vision found, or null with a reason if it could not find all four (V-7). Staff then accept (send set_calibration) or reject on the panel (P-4). Vision → panel and game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "corners"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "corners_result"
+      },
+      "t": {
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "corners": {
+        "anyOf": [
+          {
+            "$ref": "common.schema.json#/$defs/corners"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "message": {
+        "description": "Why corners could not be found, when corners is null.",
+        "type": "string",
+        "maxLength": 500
+      }
+    }
+  },
+  "detections": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/detections.schema.json",
+    "title": "detections",
+    "description": "What the active detector found in one frame, in normalized image coordinates (SPEC.md C-3). Vision (or any stand-in source) → game. Detections have no identity between messages.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "detector",
+      "frame",
+      "detections"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "detections"
+      },
+      "t": {
+        "description": "Capture time of the frame.",
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "detector": {
+        "description": "Name of the detector that produced these detections.",
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "frame": {
+        "$ref": "common.schema.json#/$defs/frameSize"
+      },
+      "detections": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/detection"
+        }
+      }
+    },
+    "$defs": {
+      "detection": {
+        "description": "One thing the detector found. May carry extra optional fields (e.g. size, id, angle); consumers must ignore fields they do not recognise.",
+        "type": "object",
+        "required": [
+          "kind",
+          "x",
+          "y",
+          "confidence"
+        ],
+        "properties": {
+          "kind": {
+            "description": "What was detected. Only 'person' is used for MVP; 'marker', 'hand' and 'keypoint' are reserved.",
+            "enum": [
+              "person",
+              "marker",
+              "hand",
+              "keypoint"
+            ]
+          },
+          "x": {
+            "$ref": "common.schema.json#/$defs/unit"
+          },
+          "y": {
+            "$ref": "common.schema.json#/$defs/unit"
+          },
+          "confidence": {
+            "description": "0 to 1 for probabilistic detectors, null for rule-based ones.",
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/unit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "explain_frame": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/explain_frame.schema.json",
+    "title": "explain_frame",
+    "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "detector",
+      "frame",
+      "format",
+      "image"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "explain_frame"
+      },
+      "t": {
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "detector": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "frame": {
+        "description": "Size of the encoded image in pixels (usually downscaled from the camera frame).",
+        "$ref": "common.schema.json#/$defs/frameSize"
+      },
+      "format": {
+        "enum": [
+          "jpeg"
+        ]
+      },
+      "image": {
+        "description": "The encoded image, base64.",
+        "type": "string",
+        "contentEncoding": "base64",
+        "minLength": 1
+      }
+    }
+  },
+  "hello": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/hello.schema.json",
+    "title": "hello",
+    "description": "Sent by every client as its first message after connecting, so the server knows which component it is. Any client → server.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "component"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "hello"
+      },
+      "component": {
+        "$ref": "common.schema.json#/$defs/component"
+      },
+      "name": {
+        "description": "Optional human-readable name, e.g. 'bots' or 'staff phone'.",
+        "type": "string",
+        "maxLength": 100
+      }
+    }
+  },
+  "relearn_background": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/relearn_background.schema.json",
+    "title": "relearn_background",
+    "description": "Re-learn the empty floor, e.g. after a lighting change or an object left on the floor (V-5, P-3). The floor should be empty when this is sent. Panel → vision.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "relearn_background"
+      }
+    }
+  },
+  "request_corners": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/request_corners.schema.json",
+    "title": "request_corners",
+    "description": "Ask vision to find the four tape corners in the current frame (V-7, P-4). Vision answers with corners_result. Panel → vision.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "request_corners"
+      }
+    }
+  },
+  "reset_mode": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/reset_mode.schema.json",
+    "title": "reset_mode",
+    "description": "Restart the current mode from the beginning (P-2). Panel → game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "reset_mode"
+      }
+    }
+  },
+  "set_calibration": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_calibration.schema.json",
+    "title": "set_calibration",
+    "description": "Accepted calibration corners. The server stores them on disk (S-3) and the game computes its image-to-floor transform from them (G-1). The server re-sends the stored calibration to the game whenever the game connects. Panel → server → game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "corners"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "set_calibration"
+      },
+      "corners": {
+        "$ref": "common.schema.json#/$defs/corners"
+      }
+    }
+  },
+  "set_detector": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_detector.schema.json",
+    "title": "set_detector",
+    "description": "Switch vision to another detector at runtime (V-6, P-3). Panel → vision.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "detector"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "set_detector"
+      },
+      "detector": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    }
+  },
+  "set_explain_view": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_explain_view.schema.json",
+    "title": "set_explain_view",
+    "description": "Show or hide the how-it-works view (G-9, P-2). Vision starts or stops sending explain_frame messages to match. Panel → game and vision.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "enabled"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "set_explain_view"
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    }
+  },
+  "set_mode": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_mode.schema.json",
+    "title": "set_mode",
+    "description": "Switch the game to another mode (P-2). Panel → game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "mode"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "set_mode"
+      },
+      "mode": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    }
+  },
+  "status": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/status.schema.json",
+    "title": "status",
+    "description": "Heartbeat and status report. Each component sends one at least every 2 seconds. The server uses it to report component health to the operator panel (S-4, P-5). Any client → server → panel.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "component",
+      "ok"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "status"
+      },
+      "t": {
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "component": {
+        "$ref": "common.schema.json#/$defs/component"
+      },
+      "ok": {
+        "description": "True if the component is working normally.",
+        "type": "boolean"
+      },
+      "message": {
+        "description": "Short human-readable explanation, especially when ok is false.",
+        "type": "string",
+        "maxLength": 500
+      },
+      "camera_connected": {
+        "description": "Vision only. Whether the frame source (camera or clip) is delivering frames.",
+        "type": "boolean"
+      },
+      "camera_controls_locked": {
+        "description": "Vision only. Whether exposure, focus and white balance could be locked (V-2).",
+        "type": "boolean"
+      },
+      "detector": {
+        "description": "Vision only. The active detector.",
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "detectors": {
+        "description": "Vision only. Detectors available to switch to.",
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/id"
+        }
+      },
+      "detection_rate": {
+        "description": "Vision only. Detections messages sent per second, averaged.",
+        "type": "number",
+        "minimum": 0
+      },
+      "mode": {
+        "description": "Game only. The active mode.",
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "modes": {
+        "description": "Game only. Modes available to switch to, with their metadata (G-2).",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "category"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "category": {
+              "enum": [
+                "cooperative",
+                "competitive",
+                "game",
+                "puzzle"
+              ]
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "explain_view": {
+        "description": "Game only. Whether the how-it-works view is showing.",
+        "type": "boolean"
+      }
+    }
+  }
+} as const;

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/hello.schema.json",
+  "title": "hello",
+  "description": "Sent by every client as its first message after connecting, so the server knows which component it is. Any client → server.",
+  "type": "object",
+  "required": ["v", "type", "component"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "hello" },
+    "component": { "$ref": "common.schema.json#/$defs/component" },
+    "name": {
+      "description": "Optional human-readable name, e.g. 'bots' or 'staff phone'.",
+      "type": "string",
+      "maxLength": 100
+    }
+  }
+}

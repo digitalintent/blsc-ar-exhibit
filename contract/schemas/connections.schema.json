@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/connections.schema.json",
+  "title": "connections",
+  "description": "Which components are connected to the server, and each one's latest status message. Sent whenever this changes and at least every 2 seconds (S-4). Server → panel.",
+  "type": "object",
+  "required": ["v", "type", "t", "components"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "connections" },
+    "t": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["component", "connected"],
+        "properties": {
+          "component": { "$ref": "common.schema.json#/$defs/component" },
+          "name": { "type": "string" },
+          "connected": { "type": "boolean" },
+          "last_seen": {
+            "description": "When the server last heard from this client.",
+            "$ref": "common.schema.json#/$defs/timestamp"
+          },
+          "status": {
+            "description": "The latest status message from this client, if any.",
+            "$ref": "status.schema.json"
+          }
+        }
+      }
+    }
+  }
+}

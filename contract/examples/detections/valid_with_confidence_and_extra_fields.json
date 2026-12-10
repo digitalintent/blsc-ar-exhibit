@@ -1,0 +1,12 @@
+{
+  "v": 0,
+  "type": "detections",
+  "t": 1733870001,
+  "detector": "ml-person",
+  "frame": [640, 480],
+  "future_top_level_field": "consumers ignore this",
+  "detections": [
+    { "kind": "person", "x": 0, "y": 1, "confidence": 0.93, "size": 0.05 },
+    { "kind": "person", "x": 0.5, "y": 0.5, "confidence": 0.4, "id": 7 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "v": 0,
+  "type": "detections",
+  "t": 1733870000.123,
+  "detector": "background",
+  "frame": [1280, 720],
+  "detections": [{ "kind": "person", "x": 0.41, "y": 0.66, "confidence": null }]
+}
