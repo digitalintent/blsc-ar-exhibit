@@ -13,7 +13,7 @@
     "build": "pnpm --filter @blsc/game --filter @blsc/panel build",
     "start": "concurrently -k -n server,vision -c blue,yellow \"pnpm --filter @blsc/server start\" \"pnpm vision\"",
     "vision": "uv run --directory vision python -m vision",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm py:check",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm py:check",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",

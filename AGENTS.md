@@ -57,7 +57,7 @@ Run everything from the repo root.
 
 | Command | What it does |
 |---|---|
-| `pnpm check` | **Run this before every pull request.** Lint, typecheck and test everything, TypeScript and Python. Same as CI. |
+| `pnpm check` | **Run this before every pull request.** Lint, typecheck, test and build everything, TypeScript and Python. Same as CI. |
 | `pnpm lint` | ESLint and Prettier check (TypeScript, JSON, Markdown). |
 | `pnpm format` | Auto-format with Prettier. |
 | `pnpm typecheck` | TypeScript type checking in every workspace. |
