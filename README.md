@@ -1,0 +1,38 @@
+# BLSC Floor Game
+
+A projected group game for the Big Little Science Centre (BLSC) in Kamloops, and a hands-on lesson in how computers see.
+
+A ceiling camera looks down at a taped-out area of floor. Software works out where people are standing, and the wall projector shows the play area from above with each person as a token. Visitors play by moving around. A "how it works" view shows what the computer actually detects, so visitors can compare how different detection methods see the same scene.
+
+Built by the [Digital Intent Learning Society](https://github.com/digitalintent) and donated to BLSC. The code is public so students, volunteers and other science centres can learn from it and build on it.
+
+## How it fits together
+
+```
+camera ─▶ vision (Python) ─▶ server (Node) ─▶ game (browser) ─▶ projector
+                                  ▲
+                                  └──▶ operator panel (phone browser, staff only)
+```
+
+| Component | What it does |
+|---|---|
+| `vision/` | Reads camera frames and reports where it sees people. Knows nothing about the game. |
+| `server/` | Relays messages between components, serves the web pages, stores configuration. |
+| `game/` | Calibration, game rules and rendering. A fullscreen Phaser page. |
+| `panel/` | Staff controls, opened from a phone on the staff network. |
+| `contract/` | JSON Schemas for every message the components exchange. |
+
+Components only talk through the message contract in `contract/`. Live camera, recorded clips, a mouse or simulated players all produce the same messages, so **you do not need a ceiling camera to contribute.**
+
+## Privacy
+
+Video is processed on the exhibit computer and nowhere else. Frames are never saved to disk or sent off the machine. See `SPEC.md` section 7.5.
+
+## Documentation
+
+- [`SPEC.md`](SPEC.md): what we're building and why (requirements).
+- [`AGENTS.md`](AGENTS.md): how we work, for humans and AI agents. Includes setup and commands.
+
+## Licence
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). If you redistribute this work, keep the NOTICE file with it.

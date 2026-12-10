@@ -1,0 +1,63 @@
+# --- Privacy guard (SPEC.md PR-2, PR-3) -------------------------------------
+# Camera frames and recordings must never be committed. Video and image files
+# are ignored everywhere except in the folders explicitly allowed below.
+# Recordings made with the developer recorder tool go in recordings/, which is
+# always ignored.
+recordings/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.gif
+*.webp
+
+# Allowed: deliberate, reviewed assets only.
+!game/public/assets/**
+!panel/public/assets/**
+!docs/images/**
+
+# --- Local configuration and calibration (SPEC.md S-3) ----------------------
+# Each install keeps its own config on disk. Examples live in the repo.
+config/*.local.json
+data/
+
+# --- Logs (SPEC.md R-5) -----------------------------------------------------
+logs/
+*.log
+
+# --- Node / TypeScript ------------------------------------------------------
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+
+# --- Editors and OS ---------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Environment and secrets ------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Claude Code: personal settings stay local ------------------------------
+.claude/settings.local.json
