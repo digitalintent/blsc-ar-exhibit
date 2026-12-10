@@ -1,0 +1,57 @@
+# Continuous integration (SPEC.md D-3, D-4).
+#
+# Runs the same `pnpm check` you run locally: lint, typecheck and tests for
+# TypeScript and Python.
+#
+#   Pull requests:     Linux only. Fast, and catches nearly everything.
+#   Merges to main:    Linux, Windows and macOS, because the project must work
+#                      for development on all three (D-4). OS-specific slips
+#                      (paths, line endings, shell quoting) show up here within
+#                      one merge, without slowing down or blocking pull requests.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the older, still-running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Node and pnpm versions come from .nvmrc and package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # uv installs the Python version pinned in vision/.python-version.
+      - uses: astral-sh/setup-uv@v10.4.2 # this action publishes full versions only, no major tag
+        with:
+          enable-cache: true
+          cache-dependency-glob: vision/uv.lock
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --directory vision --locked
+
+      - name: Lint, typecheck and test
+        run: pnpm check
