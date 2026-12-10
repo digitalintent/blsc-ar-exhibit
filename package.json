@@ -1,0 +1,32 @@
+{
+  "name": "blsc-floor-game",
+  "private": true,
+  "description": "Projected floor game for the Big Little Science Centre, and a lesson in how computers see.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm py:check",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "py:check": "pnpm py:lint && pnpm py:test",
+    "py:lint": "uv run --directory vision ruff check . && uv run --directory vision ruff format --check .",
+    "py:format": "uv run --directory vision ruff format . && uv run --directory vision ruff check --fix .",
+    "py:test": "uv run --directory vision pytest"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -24,6 +24,47 @@ A floor game for a science centre that is also a lesson in how computers see. Co
 - If the spec is ambiguous or wrong, raise it and update `SPEC.md` rather than quietly working around it.
 - No new dependencies without a reason stated in the pull request.
 
+## Repository layout
+
+| Path | What lives there |
+|---|---|
+| `contract/` | JSON Schemas and example messages. The source of truth for every message (`SPEC.md` C-2a). |
+| `packages/contract/` | TypeScript types and validators for the contract. |
+| `vision/` | Python vision component (uv project). |
+| `server/` | Node.js message hub. |
+| `game/` | Phaser game page. |
+| `panel/` | Operator panel page. |
+| `tools/` | Developer-only tools (stand-in input sources, recorder). Never part of normal operation. |
+
+## Setup
+
+You need:
+
+- **Node.js 24** (see `.nvmrc`) and **pnpm 10** (`corepack enable` sets this up from `package.json`).
+- **uv** ([install guide](https://docs.astral.sh/uv/getting-started/installation/)). uv installs the pinned Python version (3.12) for you.
+
+Then, from the repo root:
+
+```sh
+pnpm install                     # TypeScript dependencies for all workspaces
+uv sync --directory vision       # Python environment for vision
+```
+
 ## Commands
 
-To be filled in once tooling exists: install, run each component, run tests, lint.
+Run everything from the repo root.
+
+| Command | What it does |
+|---|---|
+| `pnpm check` | **Run this before every pull request.** Lint, typecheck and test everything, TypeScript and Python. Same as CI. |
+| `pnpm lint` | ESLint and Prettier check (TypeScript, JSON, Markdown). |
+| `pnpm format` | Auto-format with Prettier. |
+| `pnpm typecheck` | TypeScript type checking in every workspace. |
+| `pnpm test` | Vitest in every workspace. |
+| `pnpm py:lint` | Ruff lint and format check for `vision/`. |
+| `pnpm py:format` | Auto-format and auto-fix `vision/` with Ruff. |
+| `pnpm py:test` | Pytest for `vision/`. |
+
+Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel`, `contract`).
+
+Commands to run each component are added with the walking skeleton.

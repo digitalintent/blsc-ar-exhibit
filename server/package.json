@@ -1,0 +1,12 @@
+{
+  "name": "@blsc/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Message hub: relays messages, serves the web pages, stores configuration.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  }
+}
