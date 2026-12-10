@@ -38,7 +38,7 @@ jobs:
           cache: pnpm
 
       # uv installs the Python version pinned in vision/.python-version.
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # this action publishes full versions only, no major tag
         with:
           enable-cache: true
           cache-dependency-glob: vision/uv.lock
