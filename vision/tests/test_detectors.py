@@ -81,13 +81,18 @@ def test_detections_match_the_contract(detector: DarkBlobsDetector) -> None:
     assert is_valid(message)
 
 
-def test_explain_draws_an_image_the_size_of_the_frame(detector: DarkBlobsDetector) -> None:
+def test_explain_gives_a_mask_the_size_of_the_frame(detector: DarkBlobsDetector) -> None:
     frame = floor_frame(people=PEOPLE)
-    image = detector.explain(frame, detector.detect(frame))
-    assert image.shape == frame.shape
-    # Where a person stands the mask is white; the empty floor is black.
-    assert image[240, 320].tolist() == [255, 255, 255]
-    assert image[20, 600].tolist() == [0, 0, 0]
+    mask = detector.explain(frame, detector.detect(frame))
+    assert mask.shape == frame.shape[:2]
+    # Where a person stands the mask is marked; the empty floor is not.
+    assert mask[240, 320] > 0
+    assert mask[20, 600] == 0
+
+
+def test_a_grey_frame_does_not_crash(detector: DarkBlobsDetector) -> None:
+    grey = floor_frame(people=PEOPLE)[:, :, 0]
+    assert_found_people_at(detector.detect(grey), PEOPLE)
 
 
 def test_registry_lists_every_detector_once() -> None:
