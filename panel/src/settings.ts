@@ -1,0 +1,144 @@
+/**
+ * The settings form (SPEC.md C-4b): filling it from the server's settings,
+ * checking what staff typed, and working out which settings changed.
+ *
+ * The limits here match contract/schemas/common.schema.json. The server
+ * checks them again, so these checks are only for clear messages.
+ */
+import type { ExhibitSettings, ExhibitSettingsChange } from "@blsc/contract";
+
+/** What the form fields hold: text, exactly as typed. */
+export interface SettingsForm {
+  live_image: string;
+  attract_after_seconds: string;
+  floor_width: string;
+  floor_height: string;
+  tape_color: string;
+  explain_rate: string;
+  threshold: string;
+  min_area: string;
+}
+
+export type FieldName = keyof SettingsForm;
+export type FormErrors = Partial<Record<FieldName, string>>;
+
+export type FormResult =
+  { ok: true; settings: ExhibitSettings } | { ok: false; errors: FormErrors };
+
+/** The live image choices (PR-4), with what each one means for visitors. */
+export const LIVE_IMAGE_CHOICES: { value: ExhibitSettings["live_image"]; label: string }[] = [
+  { value: "raw", label: "Camera picture as is" },
+  { value: "blurred", label: "Blurred camera picture" },
+  { value: "mask", label: "Detector mask only (no picture of people)" },
+  { value: "hidden", label: "Not shown" },
+];
+
+export function toForm(settings: ExhibitSettings): SettingsForm {
+  return {
+    live_image: settings.live_image,
+    attract_after_seconds: String(settings.attract_after_seconds),
+    floor_width: String(settings.floor.width),
+    floor_height: String(settings.floor.height),
+    tape_color: settings.tape_color,
+    explain_rate: String(settings.explain_rate),
+    threshold: String(settings.background.threshold),
+    min_area: String(settings.background.min_area),
+  };
+}
+
+/** Check the form. Every problem is reported at once, next to its field. */
+export function readForm(form: SettingsForm): FormResult {
+  const errors: FormErrors = {};
+
+  const liveImage = LIVE_IMAGE_CHOICES.find((c) => c.value === form.live_image)?.value;
+  if (!liveImage) errors.live_image = "Choose how the camera image may appear.";
+
+  const attract = number(form, "attract_after_seconds", errors, { min: 1, max: 3600 });
+  const width = number(form, "floor_width", errors, { above: 0, max: 100 });
+  const height = number(form, "floor_height", errors, { above: 0, max: 100 });
+  const rate = number(form, "explain_rate", errors, { above: 0, max: 15 });
+  const threshold = number(form, "threshold", errors, { min: 1, max: 255, whole: true });
+  const minArea = number(form, "min_area", errors, { min: 0, max: 0.5 });
+
+  const color = form.tape_color.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) errors.tape_color = "Use a colour like #0050ff.";
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    settings: {
+      live_image: liveImage!,
+      attract_after_seconds: attract!,
+      floor: { width: width!, height: height! },
+      tape_color: color.toLowerCase(),
+      explain_rate: rate!,
+      background: { threshold: threshold!, min_area: minArea! },
+    },
+  };
+}
+
+/**
+ * The settings that differ from the current ones, ready for update_settings.
+ * Each top-level setting is sent whole (floor and background included),
+ * because the server replaces each one whole.
+ */
+export function changedSettings(
+  current: ExhibitSettings,
+  edited: ExhibitSettings,
+): ExhibitSettingsChange {
+  const change: Record<string, unknown> = {};
+  for (const key of Object.keys(edited) as (keyof ExhibitSettings)[]) {
+    if (!sameValue(current[key], edited[key])) change[key] = edited[key];
+  }
+  return change as ExhibitSettingsChange;
+}
+
+/** Compare two setting values. Settings are plain numbers, strings and small objects. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
+  if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    return (
+      keysA.length === keysB.length &&
+      keysA.every((k) =>
+        sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
+      )
+    );
+  }
+  return a === b;
+}
+
+interface Limits {
+  /** Smallest allowed value. */
+  min?: number;
+  /** The value must be greater than this. */
+  above?: number;
+  max: number;
+  whole?: boolean;
+}
+
+/** Read one number field, or record why it isn't valid. */
+function number(
+  form: SettingsForm,
+  field: FieldName,
+  errors: FormErrors,
+  limits: Limits,
+): number | undefined {
+  const text = form[field].trim();
+  const value = Number(text);
+  if (text === "" || !Number.isFinite(value)) {
+    errors[field] = "Enter a number.";
+    return undefined;
+  }
+  if (limits.whole && !Number.isInteger(value)) {
+    errors[field] = "Enter a whole number.";
+  } else if (limits.min !== undefined && (value < limits.min || value > limits.max)) {
+    errors[field] = `Enter a number from ${limits.min} to ${limits.max}.`;
+  } else if (limits.above !== undefined && (value <= limits.above || value > limits.max)) {
+    errors[field] = `Enter a number above ${limits.above} and up to ${limits.max}.`;
+  } else {
+    return value;
+  }
+  return undefined;
+}

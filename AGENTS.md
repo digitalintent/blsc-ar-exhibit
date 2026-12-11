@@ -84,7 +84,7 @@ Server settings come from environment variables:
 - `PORT` (default 8080).
 - `HOST` (default `127.0.0.1`). Use `0.0.0.0` on the exhibit so staff phones can reach the panel.
 - `DATA_DIR` (default `./data`).
-- `PANEL_PASSWORD`: the staff password for the operator panel. It's needed to see camera images and change settings (`SPEC.md` P-6). If it isn't set, nobody can log in.
+- `PANEL_PASSWORD`: the staff password for the operator panel. It's needed to see camera images and change settings (`SPEC.md` P-6). If it isn't set, nobody can log in. To try logging in while developing, run `PANEL_PASSWORD=test pnpm dev` (in PowerShell: `$env:PANEL_PASSWORD="test"; pnpm dev`).
 
 Exhibit settings that staff change from the panel (live image, attract timeout, floor size and so on) are stored by the server in `DATA_DIR/config.json`. Defaults are in `contract/defaults/settings.json`.
 

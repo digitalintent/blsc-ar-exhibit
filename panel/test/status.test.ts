@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Connections } from "@blsc/contract";
-import { statusRows } from "../src/status.ts";
+import type { Connections, Status } from "@blsc/contract";
+import { NOTHING_CONNECTED, overview, statusRows, type Row } from "../src/status.ts";
 
 const connections = (components: Connections["components"]): Connections => ({
   v: 0,
@@ -9,50 +9,143 @@ const connections = (components: Connections["components"]): Connections => ({
   components,
 });
 
-describe("statusRows", () => {
-  it("lists vision and game as missing when nothing is connected", () => {
-    expect(statusRows(connections([]))).toEqual([
-      { component: "vision", state: "missing", details: "Not connected" },
-      { component: "game", state: "missing", details: "Not connected" },
-    ]);
-  });
+const status = (fields: Partial<Status> & Pick<Status, "component">): Status => ({
+  v: 0,
+  type: "status",
+  t: 0,
+  ok: true,
+  ...fields,
+});
 
-  it("shows vision details and flags problems (SPEC.md P-5)", () => {
-    const rows = statusRows(
+const row = (rows: Row[], label: string) => rows.find((r) => r.label === label);
+
+describe("overview", () => {
+  it("finds vision and game and lists other tools, but not panels", () => {
+    const vision = status({ component: "vision", detector: "background" });
+    const view = overview(
       connections([
+        { component: "vision", connected: true, status: vision },
         { component: "game", connected: true },
-        {
-          component: "vision",
-          connected: true,
-          status: {
-            v: 0,
-            type: "status",
-            t: 0,
-            component: "vision",
-            ok: false,
-            message: "Camera unplugged",
-            camera_connected: false,
-            detector: "background",
-            detection_rate: 0,
-          },
-        },
-      ]),
-    );
-    expect(rows).toContainEqual({
-      component: "vision",
-      state: "problem",
-      details: "Camera unplugged, camera NOT connected, detector: background, 0 detections/s",
-    });
-    expect(rows).toContainEqual({ component: "game", state: "ok", details: "Connected" });
-  });
-
-  it("shows developer tools by name and hides panels", () => {
-    const rows = statusRows(
-      connections([
         { component: "tool", name: "bots", connected: true },
         { component: "panel", connected: true },
       ]),
     );
-    expect(rows.map((r) => r.component)).toEqual(["vision", "game", "tool (bots)"]);
+    expect(view).toEqual({
+      vision: { connected: true, status: vision },
+      game: { connected: true },
+      others: ["tool (bots)"],
+    });
+  });
+});
+
+describe("statusRows", () => {
+  it("says clearly when nothing is connected (SPEC.md P-5)", () => {
+    const rows = statusRows(NOTHING_CONNECTED);
+    expect(row(rows, "Vision")).toEqual({
+      label: "Vision",
+      value: "Not connected",
+      state: "missing",
+    });
+    expect(row(rows, "Game")).toEqual({ label: "Game", value: "Not connected", state: "missing" });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Vision",
+      "Game",
+      "Camera",
+      "Camera controls",
+      "Detector",
+      "Detection rate",
+      "Mode",
+      "How it works",
+    ]);
+    expect(rows.slice(2).every((r) => r.value === "Unknown")).toBe(true);
+  });
+
+  it("shows vision and game details", () => {
+    const rows = statusRows(
+      overview(
+        connections([
+          {
+            component: "vision",
+            connected: true,
+            status: status({
+              component: "vision",
+              camera_connected: true,
+              camera_controls_locked: true,
+              detector: "background",
+              detection_rate: 29.6,
+            }),
+          },
+          {
+            component: "game",
+            connected: true,
+            status: status({
+              component: "game",
+              mode: "dots",
+              modes: [{ id: "dots", name: "Dots", category: "game" }],
+              explain_view: true,
+            }),
+          },
+        ]),
+      ),
+    );
+    expect(row(rows, "Vision")?.value).toBe("Connected");
+    expect(row(rows, "Camera")).toMatchObject({ value: "Connected", state: "ok" });
+    expect(row(rows, "Camera controls")).toMatchObject({ value: "Locked", state: "ok" });
+    expect(row(rows, "Detector")?.value).toBe("background");
+    expect(row(rows, "Detection rate")?.value).toBe("30 per second");
+    expect(row(rows, "Mode")?.value).toBe("Dots");
+    expect(row(rows, "How it works")?.value).toBe("On");
+  });
+
+  it("flags problems", () => {
+    const rows = statusRows(
+      overview(
+        connections([
+          {
+            component: "vision",
+            connected: true,
+            status: status({
+              component: "vision",
+              ok: false,
+              message: "Camera unplugged",
+              camera_connected: false,
+              camera_controls_locked: false,
+              detection_rate: 0,
+            }),
+          },
+        ]),
+      ),
+    );
+    expect(row(rows, "Vision")).toEqual({
+      label: "Vision",
+      value: "Problem: Camera unplugged",
+      state: "problem",
+    });
+    expect(row(rows, "Camera")?.state).toBe("problem");
+    expect(row(rows, "Camera controls")?.state).toBe("problem");
+    expect(row(rows, "Detection rate")?.state).toBe("problem");
+    expect(row(rows, "Game")?.state).toBe("missing");
+  });
+
+  it("shows a mode's id when the game doesn't list it", () => {
+    const rows = statusRows(
+      overview(
+        connections([
+          { component: "game", connected: true, status: status({ component: "game", mode: "x" }) },
+        ]),
+      ),
+    );
+    expect(row(rows, "Mode")?.value).toBe("x");
+  });
+
+  it("lists developer tools", () => {
+    const rows = statusRows(
+      overview(connections([{ component: "tool", name: "mouse", connected: true }])),
+    );
+    expect(row(rows, "tool (mouse)")).toEqual({
+      label: "tool (mouse)",
+      value: "Connected",
+      state: "ok",
+    });
   });
 });
