@@ -2,6 +2,26 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Exhibit run mode (#16)
+
+**A small hand-written supervisor (`ops/`, `pnpm exhibit`), not PM2 or the OS's service manager alone.** The supervisor itself is about 200 lines of TypeScript (`ops/src/supervisor.ts`), with small files beside it for logs, backoff, settings and the browser. Node runs it directly, with no new dependencies. Students can read all of it, it behaves the same on Windows, macOS and Linux, and it owns the logs. PM2 would add a large dependency and its own concepts (daemon, ecosystem file, `pm2 startup`) to learn. The OS's service manager (Task Scheduler, systemd, launchd) only starts the supervisor at login and restarts it if it ever stops.
+
+**Each child restarts on its own, after 1 s, doubling to 30 s, reset after a minute of running.** A component that crashes straight away is retried every 30 s at most, without spinning the CPU, while the others keep running. A program that can't be found or started is logged and retried the same way, never fatal.
+
+**One rotating log per component in `DATA_DIR/logs`: 5 MB × 5 files, every line timestamped by the supervisor.** The supervisor captures each child's stdout and stderr, so components just print, and Python tracebacks or Node stack traces from a crash end up in the log too. Each write lands whole in one file, so nothing is split or lost when a file rotates. Timestamps are UTC (ISO 8601), not local time: Node's built-in time zone data put BC an hour off in testing (it doesn't know about permanent daylight time yet), and a wrong local time is worse than a clearly labelled UTC one. Vision's own lines also keep vision's local timestamp.
+
+**The game has no log of its own; the browser and the server stand in.** The contract has no log message and shouldn't grow one for this. The kiosk browser is started with `--enable-logging=stderr`, so the game's console messages and page errors land in `browser.log`. The server now also logs when any component starts or stops reporting a problem (`ok` in `status`), game mode and detector changes, and staff commands (`set_mode`, `reset_mode`, `set_detector`, `relearn_background`, `set_explain_view`, `request_corners`), so the server log tells the story of a day even without the game's own messages. Status messages are only logged when something changes, not every second.
+
+**The kiosk browser is any Chromium-based browser, found per OS, with a dedicated profile in `DATA_DIR/kiosk-profile`.** Chrome is preferred, then Chromium or Edge (Edge is always installed on Windows). The setting is `KIOSK_BROWSER`, not `BROWSER`: many Linux desktops already set `BROWSER` to the everyday browser (often Firefox), which doesn't understand the kiosk flags. The browser is opened only once the server answers, and reopened like any other child if it closes.
+
+**Vision runs with the Python in `vision/.venv`, not through `uv run`.** One process fewer on an older machine, and the pid in the log is vision's own, so staff can find and end the right process. If the venv is missing, it falls back to `uv run`. Vision defaults to `--source camera`; `VISION_ARGS` chooses the camera or another source.
+
+**Settings live in `DATA_DIR/exhibit.env`**, read with Node's built-in `util.parseEnv`. An environment variable of the same name wins, so one-off tries don't need the file edited. The example is `ops/exhibit.env.example`; the real file, with the panel password, never leaves the workstation.
+
+**On Windows, the logon task runs a small `.cmd` loop that restarts the supervisor.** Task Scheduler's own "restart on failure" is meant for a task that fails to start and can't be relied on when a program exits with an error. A loop is easy to read. systemd (`Restart=always`) and launchd (`KeepAlive`) do this themselves, and they also end any leftover children of a supervisor that died. Windows doesn't: if the supervisor is ended from Task Manager, its children keep running until ended too. We accepted this instead of adding Windows job objects (native code) or a pid file (risks ending an unrelated process that got the same pid). The supervisor stops its children itself on Ctrl+C, closing its window, or its own errors.
+
+**Start on boot can't be finished until the workstation's OS is known (#20).** All three options are written and kept short. Only the Windows task's settings have been checked, with `New-ScheduledTask`; none has been through a real reboot.
+
 ## 2026-12-10: Operator panel (#15)
 
 **The password is kept in memory only, never in `localStorage` or `sessionStorage`.** The server forgets a login when the connection drops, so the panel sends the password again after every reconnect. Reloading or closing the page logs out. On a shared staff phone that's safer than a stored password, and typing it again after a reload is a small cost.

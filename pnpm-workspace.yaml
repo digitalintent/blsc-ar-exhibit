@@ -1,5 +1,6 @@
 packages:
   - server
+  - ops
   - game
   - panel
   - packages/*

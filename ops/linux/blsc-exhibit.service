@@ -1,0 +1,29 @@
+# systemd user service: starts the exhibit when the exhibit user's desktop
+# session starts (docs/exhibit-setup.md).
+#
+#   mkdir -p ~/.config/systemd/user
+#   cp ops/linux/blsc-exhibit.service ~/.config/systemd/user/
+#   (edit WorkingDirectory and ExecStart below if needed)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now blsc-exhibit
+[Unit]
+Description=BLSC floor game exhibit
+# Needs the desktop for the kiosk browser.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+# Where the repository is checked out. %h is the user's home folder.
+WorkingDirectory=%h/blsc-ar-exhibit
+# Full path to Node 24: check with `command -v node`.
+ExecStart=/usr/bin/node ops/src/main.ts
+# If the supervisor itself stops, start it again.
+Restart=always
+RestartSec=10
+# On stop, signal only the supervisor so it can stop its children in order;
+# anything still running after the timeout is killed.
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=graphical-session.target

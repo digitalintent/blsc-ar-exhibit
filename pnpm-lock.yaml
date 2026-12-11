@@ -52,6 +52,8 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.5)
 
+  ops: {}
+
   packages/client:
     dependencies:
       '@blsc/contract':

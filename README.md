@@ -36,6 +36,8 @@ pnpm dev
 
 Open the game at <http://localhost:5173> to see simulated people as dots, and the operator panel at <http://localhost:5174/panel/>. To place people yourself with a mouse or touchscreen instead, run `pnpm dev:mouse` and open <http://localhost:5175>. See [`AGENTS.md`](AGENTS.md) for all commands.
 
+To run the exhibit unattended on its workstation (start on boot, restart after a crash, logs), see [`docs/exhibit-setup.md`](docs/exhibit-setup.md).
+
 ## Privacy
 
 Video is processed on the exhibit computer and nowhere else. Frames are never saved to disk or sent off the machine. See `SPEC.md` section 7.5.

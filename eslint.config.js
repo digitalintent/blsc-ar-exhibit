@@ -7,7 +7,8 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "vision/**"],
+    // data/ holds local config, logs and the kiosk browser's profile (pnpm exhibit).
+    ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "vision/**", "data/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent: starts the exhibit when the exhibit user logs in
+  (docs/exhibit-setup.md).
+
+    cp ops/macos/org.digitalintent.blsc-exhibit.plist ~/Library/LaunchAgents/
+    (edit the two paths below)
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.digitalintent.blsc-exhibit.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.digitalintent.blsc-exhibit</string>
+
+  <!-- Full path to Node 24 (check with `command -v node`): /usr/local/bin/node
+       from nodejs.org, /opt/homebrew/bin/node from Homebrew on Apple silicon. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>ops/src/main.ts</string>
+  </array>
+
+  <!-- Where the repository is checked out. -->
+  <key>WorkingDirectory</key>
+  <string>/Users/exhibit/blsc-ar-exhibit</string>
+
+  <!-- Start at login, and start again if the supervisor itself stops. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+
+  <!-- The exhibit writes its own logs. This only catches Node failing to start. -->
+  <key>StandardErrorPath</key>
+  <string>/tmp/blsc-exhibit.err</string>
+</dict>
+</plist>
