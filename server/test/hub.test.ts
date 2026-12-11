@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Message } from "@blsc/contract";
+import { DEFAULT_SETTINGS, type Message } from "@blsc/contract";
 import { Hub, type Connection } from "../src/hub.ts";
 import { ConfigStore } from "../src/store.ts";
 
@@ -32,6 +32,17 @@ const DETECTIONS = {
   detections: [{ kind: "person", x: 0.5, y: 0.5, confidence: null }],
 };
 
+const PASSWORD = "staff only";
+const EXPLAIN_FRAME = {
+  v: 0,
+  type: "explain_frame",
+  t: 1,
+  detector: "background",
+  frame: [320, 180],
+  format: "jpeg",
+  image: "abc=",
+};
+
 let hub: Hub;
 let store: ConfigStore;
 let logs: string[];
@@ -47,12 +58,20 @@ function connectAs(component: string): FakeConnection {
 beforeEach(() => {
   store = new ConfigStore(join(mkdtempSync(join(tmpdir(), "hub-")), "config.json"));
   logs = [];
-  hub = new Hub(
-    store,
-    () => 1000,
-    (text) => logs.push(text),
-  );
+  hub = new Hub(store, {
+    password: PASSWORD,
+    now: () => 1000,
+    log: (text) => logs.push(text),
+  });
 });
+
+/** A panel that has logged in with the right password. */
+function loggedInPanel(): FakeConnection {
+  const panel = connectAs("panel");
+  hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: PASSWORD }));
+  panel.received = [];
+  return panel;
+}
 
 describe("relaying", () => {
   it("sends detections to the game only", () => {
@@ -87,27 +106,21 @@ describe("relaying", () => {
     expect(vision.types()).toEqual(["set_detector", "set_explain_view"]);
   });
 
-  it("never sends explain frames to panels (no password check yet, SPEC.md P-6)", () => {
+  it("sends explain frames to the game and logged-in panels only (SPEC.md P-6)", () => {
     const vision = connectAs("vision");
     const game = connectAs("game");
-    const panel = connectAs("panel");
-    const frame = {
-      v: 0,
-      type: "explain_frame",
-      t: 1,
-      detector: "background",
-      frame: [320, 180],
-      format: "jpeg",
-      image: "abc=",
-    };
+    const stranger = connectAs("panel");
+    const staff = loggedInPanel();
+    stranger.received = []; // the second panel joining sends a connections update
 
-    hub.receive(vision, JSON.stringify(frame));
+    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
 
     expect(game.types()).toEqual(["explain_frame"]);
-    expect(panel.types()).toEqual([]);
+    expect(staff.types()).toEqual(["explain_frame"]);
+    expect(stranger.types()).toEqual([]);
   });
 
-  it("drops invalid messages without crashing, and logs why", () => {
+  it("drops invalid messages without crashing, logs why and tells the sender", () => {
     const vision = connectAs("vision");
     const game = connectAs("game");
 
@@ -116,6 +129,16 @@ describe("relaying", () => {
 
     expect(game.received).toEqual([]);
     expect(logs.filter((line) => line.startsWith("Dropped"))).toHaveLength(2);
+    expect(vision.types()).toEqual(["error", "error"]);
+  });
+
+  it("drops server-only messages sent by clients", () => {
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    hub.receive(vision, JSON.stringify({ v: 0, type: "settings", settings: DEFAULT_SETTINGS }));
+    hub.receive(vision, JSON.stringify({ v: 0, type: "auth_result", ok: true }));
+    hub.receive(vision, JSON.stringify({ v: 0, type: "error", message: "x" }));
+    expect(game.received).toEqual([]);
   });
 
   it("drops connections messages sent by clients", () => {
@@ -182,5 +205,128 @@ describe("connection status (SPEC.md S-4)", () => {
     expect(last?.type).toBe("connections");
     if (last?.type !== "connections") return;
     expect(last.components.map((c) => c.component)).toEqual(["panel"]);
+  });
+});
+
+describe("panel login (SPEC.md P-6)", () => {
+  it("accepts the right password", () => {
+    const panel = connectAs("panel");
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: PASSWORD }));
+    expect(panel.received).toEqual([{ v: 0, type: "auth_result", ok: true }]);
+  });
+
+  it("rejects a wrong password, and keeps camera images away", () => {
+    const vision = connectAs("vision");
+    const panel = connectAs("panel");
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: "guess" }));
+    expect(panel.received).toEqual([
+      { v: 0, type: "auth_result", ok: false, message: "Wrong password." },
+    ]);
+
+    panel.received = [];
+    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    expect(panel.types()).toEqual([]);
+  });
+
+  it("never writes the password to the log", () => {
+    const panel = connectAs("panel");
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: PASSWORD }));
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: "a wrong guess" }));
+    expect(logs.join("\n")).not.toContain(PASSWORD);
+    expect(logs.join("\n")).not.toContain("a wrong guess");
+  });
+
+  it("logs out after a later wrong password", () => {
+    const vision = connectAs("vision");
+    const panel = loggedInPanel();
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: "oops" }));
+    panel.received = [];
+    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    expect(panel.types()).toEqual([]);
+  });
+
+  it("lets nobody log in when no password is set", () => {
+    hub = new Hub(store, { log: (text) => logs.push(text) });
+    const panel = connectAs("panel");
+    hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: "anything" }));
+    expect(panel.received[0]).toMatchObject({ type: "auth_result", ok: false });
+    expect(logs.some((line) => line.includes("PANEL_PASSWORD"))).toBe(true);
+  });
+
+  it("only lets panels log in", () => {
+    const game = connectAs("game");
+    hub.receive(game, JSON.stringify({ v: 0, type: "auth", password: PASSWORD }));
+    expect(game.received[0]).toMatchObject({ type: "auth_result", ok: false });
+  });
+});
+
+describe("settings (SPEC.md S-3)", () => {
+  it("sends the current settings to every component when it connects", () => {
+    for (const component of ["vision", "game", "panel", "tool"]) {
+      const connection = new FakeConnection();
+      hub.addClient(connection);
+      hub.receive(connection, JSON.stringify({ v: 0, type: "hello", component }));
+      expect(connection.received).toContainEqual({
+        v: 0,
+        type: "settings",
+        settings: DEFAULT_SETTINGS,
+      });
+    }
+  });
+
+  it("lets a logged-in panel change settings, saves them and tells everyone", () => {
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    const panel = loggedInPanel();
+
+    hub.receive(
+      panel,
+      JSON.stringify({ v: 0, type: "update_settings", settings: { live_image: "hidden" } }),
+    );
+
+    const expected = {
+      v: 0,
+      type: "settings",
+      settings: { ...DEFAULT_SETTINGS, live_image: "hidden" },
+    };
+    expect(vision.received).toEqual([expected]);
+    expect(game.received).toEqual([expected]);
+    expect(panel.received).toEqual([expected]);
+    expect(store.settings().live_image).toBe("hidden");
+  });
+
+  it("refuses settings changes from a panel that has not logged in", () => {
+    const game = connectAs("game");
+    const panel = connectAs("panel");
+
+    hub.receive(
+      panel,
+      JSON.stringify({ v: 0, type: "update_settings", settings: { live_image: "raw" } }),
+    );
+
+    expect(panel.received).toEqual([
+      {
+        v: 0,
+        type: "error",
+        message: "Log in on the operator panel to change settings.",
+        rejected_type: "update_settings",
+      },
+    ]);
+    expect(game.received).toEqual([]);
+    expect(store.settings().live_image).toBe(DEFAULT_SETTINGS.live_image);
+  });
+
+  it("rejects invalid settings without changing anything", () => {
+    const panel = loggedInPanel();
+    hub.receive(
+      panel,
+      JSON.stringify({
+        v: 0,
+        type: "update_settings",
+        settings: { floor: { width: -1, height: 3 } },
+      }),
+    );
+    expect(panel.types()).toEqual(["error"]);
+    expect(store.settings()).toEqual(DEFAULT_SETTINGS);
   });
 });

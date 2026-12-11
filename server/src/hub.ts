@@ -1,17 +1,35 @@
 /**
  * The message hub (SPEC.md S-2, S-4). Keeps track of connected clients,
- * relays messages according to ROUTES, and tells operator panels who is
- * connected.
+ * relays messages according to ROUTES, checks the panel password (P-6),
+ * stores settings (S-3) and tells operator panels who is connected.
  *
  * The hub works with a tiny `Connection` interface instead of real sockets,
  * so it can be tested without a network.
  */
-import { createMessage, parseMessage, type Message, type Status } from "@blsc/contract";
+import { createHash, timingSafeEqual } from "node:crypto";
+import {
+  createMessage,
+  parseMessage,
+  type Message,
+  type MessageOf,
+  type MessageType,
+  type Status,
+} from "@blsc/contract";
 import { ROUTES } from "./routes.ts";
 import type { ConfigStore } from "./store.ts";
 
 export interface Connection {
   send(text: string): void;
+}
+
+export interface HubOptions {
+  /**
+   * The staff password for the operator panel (SPEC.md P-6). If unset, no
+   * panel can log in, so camera images and settings changes stay locked.
+   */
+  password?: string;
+  now?: () => number;
+  log?: (text: string) => void;
 }
 
 type Component = Status["component"];
@@ -22,26 +40,26 @@ interface ClientInfo {
   name?: string;
   lastSeen: number;
   status?: Status;
+  /** A panel that has given the right password (SPEC.md P-6). */
+  loggedIn: boolean;
 }
 
 export class Hub {
   private readonly clients = new Map<Connection, ClientInfo>();
   private readonly store: ConfigStore;
+  private readonly password: string | undefined;
   private readonly now: () => number;
   private readonly log: (text: string) => void;
 
-  constructor(
-    store: ConfigStore,
-    now: () => number = () => Date.now() / 1000,
-    log: (text: string) => void = console.log,
-  ) {
+  constructor(store: ConfigStore, options: HubOptions = {}) {
     this.store = store;
-    this.now = now;
-    this.log = log;
+    this.password = options.password || undefined;
+    this.now = options.now ?? (() => Date.now() / 1000);
+    this.log = options.log ?? console.log;
   }
 
   addClient(connection: Connection): void {
-    this.clients.set(connection, { lastSeen: this.now() });
+    this.clients.set(connection, { lastSeen: this.now(), loggedIn: false });
   }
 
   removeClient(connection: Connection): void {
@@ -62,6 +80,7 @@ export class Hub {
     const result = parseMessage(text);
     if (!result.ok) {
       this.log(`Dropped message from ${label(info)}: ${result.error}`);
+      this.reply(connection, "error", { message: result.error });
       return;
     }
     const message = result.message;
@@ -99,6 +118,21 @@ export class Hub {
       case "status":
         info.status = message;
         break;
+      case "auth":
+        this.logIn(connection, info, message.password);
+        break;
+      case "update_settings":
+        if (!info.loggedIn) {
+          this.reply(connection, "error", {
+            message: "Log in on the operator panel to change settings.",
+            rejected_type: "update_settings",
+          });
+          return;
+        }
+        this.store.updateSettings(message.settings);
+        this.log(`Settings changed by ${label(info)}: ${Object.keys(message.settings).join(", ")}`);
+        this.sendTo(ALL_COMPONENTS, this.settingsMessage());
+        break;
       case "set_calibration":
         this.store.setCalibration(message.corners);
         this.log("Calibration saved");
@@ -108,24 +142,82 @@ export class Hub {
 
   /** Bring a newly connected component up to date. */
   private onHello(connection: Connection, info: ClientInfo): void {
+    connection.send(JSON.stringify(this.settingsMessage()));
     const { calibration } = this.store.get();
     if (info.component === "game" && calibration) {
-      connection.send(JSON.stringify(createMessage("set_calibration", { corners: calibration })));
+      this.reply(connection, "set_calibration", { corners: calibration });
     }
   }
 
-  private relay(message: Message, from: Connection): void {
-    this.sendTo(ROUTES[message.type].to, message, from);
+  /** Check the panel password (SPEC.md P-6). Never logs the password itself. */
+  private logIn(connection: Connection, info: ClientInfo, password: string): void {
+    if (info.component !== "panel") {
+      this.reply(connection, "auth_result", {
+        ok: false,
+        message: "Only the operator panel logs in.",
+      });
+      return;
+    }
+    if (!this.password) {
+      this.log(`${label(info)} tried to log in, but no panel password is set (PANEL_PASSWORD)`);
+      this.reply(connection, "auth_result", {
+        ok: false,
+        message: "No panel password is set on the server. Set PANEL_PASSWORD and restart it.",
+      });
+      return;
+    }
+    info.loggedIn = samePassword(password, this.password);
+    this.log(`${label(info)} ${info.loggedIn ? "logged in" : "gave a wrong password"}`);
+    this.reply(
+      connection,
+      "auth_result",
+      info.loggedIn ? { ok: true } : { ok: false, message: "Wrong password." },
+    );
   }
 
-  private sendTo(components: readonly Component[], message: Message, except?: Connection): void {
+  private settingsMessage(): MessageOf<"settings"> {
+    return createMessage("settings", { settings: this.store.settings() });
+  }
+
+  private reply<T extends MessageType>(
+    connection: Connection,
+    type: T,
+    fields: Omit<MessageOf<T>, "v" | "type">,
+  ): void {
+    connection.send(JSON.stringify(createMessage(type, fields)));
+  }
+
+  private relay(message: Message, from: Connection): void {
+    const route = ROUTES[message.type];
+    this.sendTo(route.to, message, from, route.loggedInPanelsOnly);
+  }
+
+  private sendTo(
+    components: readonly Component[],
+    message: Message,
+    except?: Connection,
+    loggedInPanelsOnly = false,
+  ): void {
     if (components.length === 0) return;
     const text = JSON.stringify(message);
     for (const [connection, info] of this.clients) {
       if (connection === except || !info.component) continue;
-      if (components.includes(info.component)) connection.send(text);
+      if (!components.includes(info.component)) continue;
+      if (loggedInPanelsOnly && info.component === "panel" && !info.loggedIn) continue;
+      connection.send(text);
     }
   }
+}
+
+const ALL_COMPONENTS: readonly Component[] = ["vision", "game", "panel", "server", "tool"];
+
+/**
+ * Compare passwords in constant time, so response timing doesn't reveal how
+ * much of a guess was right. Hashing first makes both sides the same length.
+ */
+function samePassword(given: string, expected: string): boolean {
+  const hash = (text: string) => createHash("sha256").update(text).digest();
+  return timingSafeEqual(hash(given), hash(expected));
 }
 
 function label(info: ClientInfo): string {

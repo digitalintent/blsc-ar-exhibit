@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/settings.schema.json",
+  "title": "settings",
+  "description": "The current exhibit settings, all of them. The server sends this to every component when it connects and to everyone after any change (SPEC.md S-3). Server → all.",
+  "type": "object",
+  "required": ["v", "type", "settings"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "settings"
+    },
+    "settings": {
+      "$ref": "common.schema.json#/$defs/exhibitSettings"
+    }
+  }
+}

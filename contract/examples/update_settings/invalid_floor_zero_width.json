@@ -1,0 +1,10 @@
+{
+  "v": 0,
+  "type": "update_settings",
+  "settings": {
+    "floor": {
+      "width": 0,
+      "height": 3
+    }
+  }
+}

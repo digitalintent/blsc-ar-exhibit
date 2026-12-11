@@ -22,7 +22,10 @@ export interface RunningServer {
 
 export function startServer(config: ServerConfig): Promise<RunningServer> {
   const store = new ConfigStore(join(config.dataDir, "config.json"));
-  const hub = new Hub(store);
+  const hub = new Hub(store, { password: config.panelPassword });
+  if (!config.panelPassword) {
+    console.log("No PANEL_PASSWORD set: the operator panel can't log in to see camera images.");
+  }
 
   const servePanel = staticFiles(config.panelDir, "operator panel");
   const serveGame = staticFiles(config.gameDir, "game");

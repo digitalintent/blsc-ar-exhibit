@@ -115,6 +115,10 @@ export function connect(options: ClientOptions): Client {
         console.warn(`Dropped invalid message from server: ${result.error}`);
         return;
       }
+      if (result.message.type === "error") {
+        // The server rejected something we sent. Worth seeing in the console.
+        console.warn(`Server rejected a message: ${result.message.message}`);
+      }
       options.onMessage?.(result.message);
     });
 

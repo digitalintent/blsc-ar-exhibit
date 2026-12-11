@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateMessages, generateSchemas } from "../scripts/generate.ts";
+import { generateDefaults, generateMessages, generateSchemas } from "../scripts/generate.ts";
 
 const GENERATED_DIR = join(dirname(fileURLToPath(import.meta.url)), "../src/generated");
 const read = (file: string) =>
@@ -19,5 +19,9 @@ describe("generated files are up to date", () => {
 
   it("schemas.ts", () => {
     expect(read("schemas.ts")).toBe(generateSchemas());
+  });
+
+  it("defaults.ts", () => {
+    expect(read("defaults.ts")).toBe(generateDefaults());
   });
 });

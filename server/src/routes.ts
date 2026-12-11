@@ -3,7 +3,8 @@
  * logic, and it matches the "From → to" column in contract/README.md.
  *
  * The server never looks inside a message to decide where it goes, only at
- * its type. It holds no game logic (SPEC.md section 5).
+ * its type (and, for camera images, whether a panel has logged in). It holds
+ * no game logic (SPEC.md section 5).
  */
 import type { MessageType } from "@blsc/contract";
 
@@ -11,25 +12,36 @@ type Component = "vision" | "game" | "panel" | "server" | "tool";
 
 /**
  * - `to`: components that receive this message.
- * - `handledByServer`: the server reads it itself (hello, status, calibration).
+ * - `handledByServer`: the server reads it itself (hello, status, auth, settings, calibration).
+ * - `loggedInPanelsOnly`: panels receive it only after logging in (SPEC.md P-6).
  */
 export interface Route {
   to: readonly Component[];
   handledByServer?: boolean;
+  loggedInPanelsOnly?: boolean;
 }
 
 export const ROUTES: Record<MessageType, Route> = {
   // Clients describe themselves to the server. Not relayed.
   hello: { to: [], handledByServer: true },
   status: { to: [], handledByServer: true },
-  // Only the server sends this. Dropped if a client sends it.
+
+  // Staff log in on the panel (SPEC.md P-6) and change settings (S-3). The
+  // server answers these itself.
+  auth: { to: [], handledByServer: true },
+  update_settings: { to: [], handledByServer: true },
+
+  // Only the server sends these. Dropped if a client sends them.
   connections: { to: [] },
+  auth_result: { to: [] },
+  settings: { to: [] },
+  error: { to: [] },
 
   // Vision (or a stand-in source) → game.
   detections: { to: ["game"] },
-  // Camera-derived images go to the game only. Panels will receive them once
-  // the panel password check exists (SPEC.md P-6, C-4a).
-  explain_frame: { to: ["game"] },
+  // Camera-derived images: the game, and panels that have logged in
+  // (SPEC.md C-4a, P-6).
+  explain_frame: { to: ["game", "panel"], loggedInPanelsOnly: true },
 
   // Operator panel → game.
   set_mode: { to: ["game"] },

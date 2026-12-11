@@ -29,9 +29,12 @@ export type FrameSize = [number, number];
  * Every message type in the contract, keyed by its `type`.
  */
 export interface ContractMessages {
+  auth: Auth;
+  auth_result: AuthResult;
   connections: Connections;
   corners_result: CornersResult;
   detections: Detections;
+  error: ErrorMessage;
   explain_frame: ExplainFrame;
   hello: Hello;
   relearn_background: RelearnBackground;
@@ -41,7 +44,38 @@ export interface ContractMessages {
   set_detector: SetDetector;
   set_explain_view: SetExplainView;
   set_mode: SetMode;
+  settings: Settings;
   status: Status;
+  update_settings: UpdateSettings;
+}
+/**
+ * Staff log in on the operator panel. The server checks the password and replies with auth_result. Only logged-in panels receive camera-derived images and may change settings (SPEC.md P-6). Panel → server.
+ */
+export interface Auth {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "auth";
+  /**
+   * The staff password (the server's PANEL_PASSWORD).
+   */
+  password: string;
+}
+/**
+ * Whether an auth attempt succeeded (SPEC.md P-6). Server → the panel that sent auth.
+ */
+export interface AuthResult {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "auth_result";
+  ok: boolean;
+  /**
+   * Why login failed, when ok is false.
+   */
+  message?: string;
 }
 /**
  * Which components are connected to the server, and each one's latest status message. Sent whenever this changes and at least every 2 seconds (S-4). Server → panel.
@@ -199,6 +233,24 @@ export interface Detection {
   confidence: number | null;
 }
 /**
+ * The server rejected a message from this client, and why. Clients show or log it and never reply to it. Server → one client. (Titled error_message so the generated TypeScript type does not shadow the built-in Error.)
+ */
+export interface ErrorMessage {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "error";
+  /**
+   * What went wrong, in plain language.
+   */
+  message: string;
+  /**
+   * The type of the rejected message, if it had a known one.
+   */
+  rejected_type?: string;
+}
+/**
  * A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.
  */
 export interface ExplainFrame {
@@ -319,4 +371,92 @@ export interface SetMode {
    * A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.
    */
   mode: string;
+}
+/**
+ * The current exhibit settings, all of them. The server sends this to every component when it connects and to everyone after any change (SPEC.md S-3). Server → all.
+ */
+export interface Settings {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "settings";
+  settings: ExhibitSettings;
+}
+/**
+ * Every setting staff can change from the operator panel. The server stores them (SPEC.md S-3); defaults are in contract/defaults/settings.json.
+ */
+export interface ExhibitSettings {
+  /**
+   * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
+   */
+  live_image: "raw" | "blurred" | "mask" | "hidden";
+  /**
+   * Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).
+   */
+  attract_after_seconds: number;
+  floor: FloorSize;
+  /**
+   * A colour as #rrggbb.
+   */
+  tape_color: string;
+  /**
+   * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
+   */
+  explain_rate: number;
+  background: BackgroundDetectorSettings;
+}
+/**
+ * Size of the taped play area in metres. The game uses it for the floor's aspect ratio (SPEC.md G-1) and for distances.
+ */
+export interface FloorSize {
+  width: number;
+  height: number;
+}
+/**
+ * Tuning for the background subtraction detector (SPEC.md V-4).
+ */
+export interface BackgroundDetectorSettings {
+  /**
+   * How different a pixel must be from the learned empty floor to count as changed, 1 to 255.
+   */
+  threshold: number;
+  /**
+   * Smallest blob reported as a person, as a fraction of the image area. Smaller blobs are ignored as noise.
+   */
+  min_area: number;
+}
+/**
+ * Change some settings. Only logged-in panels may send this; the server stores the result and sends settings to everyone (SPEC.md S-3, P-6). Panel → server.
+ */
+export interface UpdateSettings {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "update_settings";
+  settings: ExhibitSettingsChange;
+}
+/**
+ * Some of the exhibit settings. Each setting given replaces the stored one whole (floor and background included); settings left out are unchanged.
+ */
+export interface ExhibitSettingsChange {
+  /**
+   * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
+   */
+  live_image?: "raw" | "blurred" | "mask" | "hidden";
+  /**
+   * Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).
+   */
+  attract_after_seconds?: number;
+  floor?: FloorSize;
+  /**
+   * A colour as #rrggbb.
+   */
+  tape_color?: string;
+  /**
+   * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
+   */
+  explain_rate?: number;
+  background?: BackgroundDetectorSettings;
 }

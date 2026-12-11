@@ -4,6 +4,8 @@
  *   src/generated/messages.ts  TypeScript types for every message.
  *   src/generated/schemas.ts   The schemas themselves, inlined, so browser
  *                              pages can validate without loading files.
+ *   src/generated/defaults.ts  Default exhibit settings, from
+ *                              contract/defaults/settings.json.
  *
  * Run with: pnpm --filter @blsc/contract generate
  * A test fails if the committed files are out of date.
@@ -14,7 +16,9 @@ import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
 
 const PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SCHEMA_DIR = join(PACKAGE_DIR, "..", "..", "contract", "schemas");
+const CONTRACT_DIR = join(PACKAGE_DIR, "..", "..", "contract");
+const SCHEMA_DIR = join(CONTRACT_DIR, "schemas");
+const DEFAULT_SETTINGS_FILE = join(CONTRACT_DIR, "defaults", "settings.json");
 const OUT_DIR = join(PACKAGE_DIR, "src", "generated");
 
 const BANNER =
@@ -100,9 +104,20 @@ export function generateSchemas(): string {
   );
 }
 
+export function generateDefaults(): string {
+  const defaults: unknown = JSON.parse(readFileSync(DEFAULT_SETTINGS_FILE, "utf8"));
+  return (
+    BANNER +
+    '\nimport type { ExhibitSettings } from "./messages.ts";\n\n' +
+    "/** Settings used until the server sends `settings`, and stored by the server on first run. */\n" +
+    `export const DEFAULT_SETTINGS: ExhibitSettings = ${JSON.stringify(defaults, null, 2)};\n`
+  );
+}
+
 // When run directly (not imported by a test), write the files.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(join(OUT_DIR, "messages.ts"), await generateMessages());
   writeFileSync(join(OUT_DIR, "schemas.ts"), generateSchemas());
-  console.log(`Wrote ${OUT_DIR}/messages.ts and schemas.ts`);
+  writeFileSync(join(OUT_DIR, "defaults.ts"), generateDefaults());
+  console.log(`Wrote ${OUT_DIR}/messages.ts, schemas.ts and defaults.ts`);
 }
