@@ -2,6 +2,32 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Camera and corners (#11)
+
+**The camera is read on a background thread that keeps only the latest picture.** `capture.read()` blocks until the camera's next picture, which would hold up the asyncio loop (sending, receiving, status). The thread hands pictures over through one shared slot, and `read()` returns each picture once and never waits: None means no new picture yet. So detections go out at the camera's own rate (C-5), and a slow camera slows only itself. Everything else about the camera (opening, retrying, locking) happens on that thread too, so only one thread ever touches the capture object. The exception is the very first open, done on the main thread before the thread starts, because macOS only shows its camera permission prompt for the main thread.
+
+**DirectShow on Windows, AVFoundation on macOS, V4L2 on Linux.** On the test laptop, DirectShow opened the webcam in about a second and gave 1280 × 720 at 30 fps. Media Foundation (OpenCV's default on Windows) didn't open it at all, and is known to take many seconds with some webcams. One backend per system, no fallback: a fallback doubles the time each retry takes when no camera is plugged in.
+
+**Warm-up: the camera source throws pictures away for 2 seconds after opening.** Cameras adjust exposure and colour for the first second or two. Holding pictures back in the source, rather than telling the background detector to wait, keeps every detector and corner finding away from half-adjusted pictures with no detector changes. The background detector then learns from its first 30 settled frames as before. Status says "warming up" meanwhile, with `ok: true`.
+
+**Unplugged means 10 failed reads in a row; retry every 3 seconds.** One failed read can be a hiccup, so it takes about half a second of failures. Then the camera is closed, the latest picture is dropped, status says `camera_connected: false` with the reason, and the thread tries to open it every 3 seconds, waiting on an event in between so it never spins the CPU and stops promptly. A camera that is open but sends nothing for 5 seconds is also reported. If the driver hangs inside `read()` forever, the thread can't be rescued (Python can't stop a thread), so vision reports the stall and someone has to restart it.
+
+**After a reconnect, every detector re-learns.** Sources have a `session` number that goes up each time they start afresh. The camera might have been knocked, or the room changed, while it was unplugged, so the learned floor can't be trusted. A video file looping back to the start is not a fresh start.
+
+**The controls lock checks the picture and undoes any control that changes it.** V-2 wants exposure, white balance and focus locked at their settled values. On the test laptop's webcam (DirectShow), switching auto exposure off made the picture four times darker, and switching auto white balance off turned it blue: the camera jumps to a stored manual value rather than keeping what it settled on, and reading the current value back returns the stored one too, so we can't copy it across. So for each control vision switches it to manual, waits half a second, and compares the average colour; if any channel moved more than 12 levels, it switches back to automatic. Focus can't be checked this way and is kept if the camera accepts it. `camera_controls_locked` is true only if all three ended up locked; otherwise the status message says which were left on automatic, with `ok` still true, since the background detector copes with brightness changes. Auto exposure takes different values per backend (DirectShow 0/1, V4L2 1/3, others 0.25/0.75). Locked controls are switched back to automatic when vision stops, so a laptop webcam isn't left locked for the next app.
+
+**Corners are found from the convex hull of all the tape, simplified to four points.** The spec says the tape marks corners and edges, but not how. The hull of all tape pixels has the play area's corners as its main points either way, whether there are only L-shaped corner marks or full edges, and it ignores people standing inside the area. Simplifying it is one OpenCV call (`approxPolyDP`) with a growing tolerance. Then each corner must have tape running from it along both edges: a hidden corner makes the hull's fourth point land on an arm end or a cut-off edge, which this check catches, giving null and "Found tape in only 3 corners". We chose this over "largest tape quadrilateral outline" (needs full edges taped and unbroken) and "four outermost blobs" (breaks with taped edges, which make one blob).
+
+**Tape is matched in HSV: hue within 30 degrees, saturation at least 90, value at least 60.** Hue tells the tape from a light grey floor whatever the lighting. The saturation and value limits keep out the floor and dark clothes, which can have a bluish hue. A grey, black or white `tape_color` (saturation under 60) has no hue, so those are matched by brightness instead. Anything else of the tape's colour in view can spoil the hull, so the docs say to keep the area clear.
+
+**Corners are reported at the tape's outer edge,** where the hull touches it. That's the outer boundary of the play area. The difference from the tape's centre line is half the tape's width.
+
+**Corners are found in the next frame, not a kept one.** The app keeps no frame except while the how-it-works view is on (#10), so on `request_corners` it notes the request, keeps the next frame only until it's searched, and sends `corners_result` from the detection loop. If the source has a problem it answers at once with the reason; if no frame arrives within 3 seconds it answers null.
+
+**Camera size and status text use "x", not "×".** Windows consoles print "×" as junk when vision runs under `concurrently`.
+
+**`pnpm vision --flag`, not `pnpm vision -- --flag`.** pnpm 10 passes the `--` through to vision, which rejects it. AGENTS.md is updated to match.
+
 ## 2026-12-10: Operator panel (#15)
 
 **The password is kept in memory only, never in `localStorage` or `sessionStorage`.** The server forgets a login when the connection drops, so the panel sends the password again after every reconnect. Reloading or closing the page logs out. On a shared staff phone that's safer than a stored password, and typing it again after a reload is a small cost.
