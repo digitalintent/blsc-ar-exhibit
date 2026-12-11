@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, validateMessage } from "@blsc/contract";
+import { updateSettings } from "../src/messages.ts";
+import { changedSettings, readForm, toForm, type SettingsForm } from "../src/settings.ts";
+
+const form = (changes: Partial<SettingsForm> = {}): SettingsForm => ({
+  ...toForm(DEFAULT_SETTINGS),
+  ...changes,
+});
+
+describe("settings form", () => {
+  it("round-trips the server's settings", () => {
+    expect(readForm(toForm(DEFAULT_SETTINGS))).toEqual({ ok: true, settings: DEFAULT_SETTINGS });
+  });
+
+  it("reports every invalid field with a clear message", () => {
+    const result = readForm(
+      form({
+        live_image: "everything",
+        attract_after_seconds: "",
+        floor_width: "0",
+        floor_height: "101",
+        tape_color: "blue",
+        explain_rate: "abc",
+        threshold: "30.5",
+        min_area: "0.6",
+      }),
+    );
+    expect(result).toEqual({
+      ok: false,
+      errors: {
+        live_image: "Choose how the camera image may appear.",
+        attract_after_seconds: "Enter a number.",
+        floor_width: "Enter a number above 0 and up to 100.",
+        floor_height: "Enter a number above 0 and up to 100.",
+        tape_color: "Use a colour like #0050ff.",
+        explain_rate: "Enter a number.",
+        threshold: "Enter a whole number.",
+        min_area: "Enter a number from 0 to 0.5.",
+      },
+    });
+  });
+
+  it("accepts values at the limits", () => {
+    const result = readForm(
+      form({ attract_after_seconds: "3600", threshold: "255", min_area: "0", explain_rate: "15" }),
+    );
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("changedSettings", () => {
+  it("is empty when nothing changed", () => {
+    expect(changedSettings(DEFAULT_SETTINGS, structuredClone(DEFAULT_SETTINGS))).toEqual({});
+  });
+
+  it("sends only changed top-level settings, each whole", () => {
+    const edited = {
+      ...DEFAULT_SETTINGS,
+      live_image: "hidden" as const,
+      background: { ...DEFAULT_SETTINGS.background, threshold: 40 },
+    };
+    const change = changedSettings(DEFAULT_SETTINGS, edited);
+    expect(change).toEqual({
+      live_image: "hidden",
+      background: { threshold: 40, min_area: DEFAULT_SETTINGS.background.min_area },
+    });
+    expect(validateMessage(updateSettings(change)).ok).toBe(true);
+  });
+
+  it("ignores the case of the tape colour", () => {
+    const edited = { ...DEFAULT_SETTINGS, tape_color: DEFAULT_SETTINGS.tape_color.toUpperCase() };
+    expect(changedSettings(DEFAULT_SETTINGS, edited)).toEqual({});
+  });
+});

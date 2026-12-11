@@ -2,6 +2,24 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Operator panel (#15)
+
+**The password is kept in memory only, never in `localStorage` or `sessionStorage`.** The server forgets a login when the connection drops, so the panel sends the password again after every reconnect. Reloading or closing the page logs out. On a shared staff phone that's safer than a stored password, and typing it again after a reload is a small cost.
+
+**Logging out reconnects.** The contract has no logout message, and the server forgets a login when the connection closes. So "Log out" closes the connection and opens a new one, which also stops camera images arriving.
+
+**While reconnecting, the panel acts as logged out.** Camera images and the settings form are hidden from the moment the connection drops until the server accepts the password again, so the page never shows something the server hasn't allowed.
+
+**The corner preview uses the latest how-it-works picture only when logged in.** Otherwise the corners are drawn on a plain grey box the shape of the camera frame. The panel never asks for camera images: vision only sends explain frames while the how-it-works view is on, so with it off a logged-in panel also sees the plain box.
+
+**Restart mode and re-learn background ask "are you sure?" with the browser's own confirm box.** It's the lightest guard against a mis-tap on a phone. Switching mode doesn't ask: the game ignores `set_mode` for the mode already running, and choosing the wrong mode is easy to undo.
+
+**Mode and detector buttons are only rebuilt when the list changes.** Status arrives every second or two; rebuilding each time could move a button out from under a finger.
+
+**The settings form doesn't refill while staff are editing it.** When new settings arrive from the server, the form is refilled only if nobody has typed in it since the last save. Saving sends only the settings that differ from the server's current ones, each top-level setting whole.
+
+**Accepting corners only needs the server, not the game.** The server stores the calibration and sends it to the game when the game connects, so accepting works even while the game page is closed.
+
 ## 2026-12-10: Mouse and touch stand-in input (#9)
 
 **It runs with `pnpm dev:mouse`, not alongside vision.** Two sources sending `detections` at once would interleave, and the game would see people flicker between the two lists. So `pnpm dev:mouse` starts the server, game and panel with the mouse page instead of vision.
