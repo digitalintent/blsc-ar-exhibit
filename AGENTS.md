@@ -77,7 +77,7 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist` (and the mouse tool into `tools/mouse/dist`, so CI checks it builds). |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
 | `pnpm vision -- --help` | Vision options: server URL, source, detector, number of simulated people, rate. |
-| `pnpm vision -- --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. Keep clips of real people outside the repo (PR-3). |
+| `pnpm vision -- --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. The default `background` detector learns the empty floor from the first second, so start clips with nobody in view (or press "re-learn background"). Keep clips of real people outside the repo (PR-3). |
 
 Server settings come from environment variables:
 
