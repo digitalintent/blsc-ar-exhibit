@@ -3,3 +3,4 @@ packages:
   - game
   - panel
   - packages/*
+  - tools/*
