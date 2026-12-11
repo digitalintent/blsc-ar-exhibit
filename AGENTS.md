@@ -88,6 +88,10 @@ Server settings come from environment variables:
 
 Exhibit settings that staff change from the panel (live image, attract timeout, floor size and so on) are stored by the server in `DATA_DIR/config.json`. Defaults are in `contract/defaults/settings.json`.
 
+## Adding a game mode
+
+A mode is one folder, `game/src/modes/<id>/`, with a `mode.ts` (its name, category, description and rules) and a `scene.ts` (how it looks). The game finds it by itself. Start from `game/src/modes/api.ts`, copy `game/src/modes/dots/`, and test the rules with the harness in `game/test/harness.ts`.
+
 Decisions that aren't obvious from the code or the spec are recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md). Add an entry when you make one.
 
 Pieces marked `WALKING SKELETON` in the code are placeholders for MVP work. Replace them; don't build on them.

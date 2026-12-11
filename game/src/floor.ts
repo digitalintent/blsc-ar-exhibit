@@ -1,29 +1,142 @@
 /**
  * What the game currently knows about people on the floor.
  *
- * Detections arrive at whatever rate vision manages (SPEC.md C-5) and have no
- * identity between messages. This keeps the latest set, and forgets it when
- * detections stop arriving, so a vision disconnect shows an empty floor
- * rather than people frozen in place (SPEC.md G-7).
+ * Detections arrive in camera image coordinates, at whatever rate vision
+ * manages (5 to 60 a second, with gaps: SPEC.md C-5). This class:
+ *
+ *   1. turns each detection into a floor position in metres, using the
+ *      calibration (SPEC.md G-1),
+ *   2. drops anyone outside the floor, allowing a small margin,
+ *   3. smooths the positions so the game can draw at 60 frames a second
+ *      however often detections arrive (SPEC.md G-8), and
+ *   4. forgets everyone when detections stop arriving, so a vision
+ *      disconnect shows an empty floor rather than people frozen in place
+ *      (SPEC.md G-7).
+ *
+ * SMOOTHING, AND WHY IT ISN'T IDENTITY
+ *
+ * Each detection becomes a "marker" that glides towards where that person
+ * was last seen, instead of jumping there. To know which marker to move, we
+ * pair each new detection with the nearest marker from the last message, if
+ * one is close enough (MATCH_DISTANCE). That's all: it only says "this dot
+ * probably moved from there to here". It is not who someone is. When people
+ * cross, merge or split, markers can swap or jump, and that's fine, because
+ * modes never rely on markers being the same person (SPEC.md G-3).
  */
-import type { Detection, Detections } from "@blsc/contract";
+import { DEFAULT_SETTINGS, type Corners, type Detections } from "@blsc/contract";
+import {
+  computeCalibration,
+  FULL_IMAGE_CORNERS,
+  imageToFloor,
+  type Calibration,
+  type CalibrationResult,
+  type FloorPoint,
+  type FloorSize,
+} from "./calibration.ts";
 
 /** After this long without a detections message, treat the floor as unknown. */
 export const STALE_AFTER_SECONDS = 1;
 
-export interface ScreenPoint {
-  x: number;
-  y: number;
+/**
+ * People this far outside the tape (in metres) still count, placed on the
+ * nearest edge. Someone standing on the tape has their middle slightly
+ * outside it, and calibration is never perfect. Further out, they're ignored.
+ */
+export const EDGE_MARGIN_METRES = 0.3;
+
+/**
+ * A new detection continues an existing marker if it is within this
+ * distance (metres). A brisk walk at the slowest detection rate (5 a second)
+ * moves about 0.4 m between messages; 1 m leaves room for running children.
+ */
+export const MATCH_DISTANCE = 1;
+
+/**
+ * How quickly markers catch up with the latest detection, in seconds. After
+ * this long a marker has covered about two thirds of the remaining distance.
+ * Smaller is snappier but jerkier at low detection rates.
+ */
+export const SMOOTHING_SECONDS = 0.08;
+
+/**
+ * Keep a marker this long after its detection disappears. Detectors often
+ * miss someone for a single frame; this stops their dot flickering.
+ */
+export const KEEP_MISSING_SECONDS = 0.3;
+
+const DEFAULT_SIZE: FloorSize = DEFAULT_SETTINGS.floor;
+
+interface Marker {
+  /** Where we draw it now. */
+  position: FloorPoint;
+  /** Where the latest detection says it is. */
+  target: FloorPoint;
+  /** When a detection last matched it, in seconds. */
+  seenAt: number;
 }
 
 export class Floor {
-  private people: Detection[] = [];
+  private corners: Corners = FULL_IMAGE_CORNERS;
+  private calibration: Calibration;
+  private markers: Marker[] = [];
   private receivedAt = -Infinity;
 
-  /** Store the people from a detections message. `now` is in seconds. */
+  constructor(size: FloorSize = DEFAULT_SIZE) {
+    // The full image always calibrates, for any valid floor size.
+    this.calibration = calibrate(FULL_IMAGE_CORNERS, size) ?? fallbackCalibration();
+  }
+
+  /** The floor size in metres. */
+  get size(): FloorSize {
+    return { ...this.calibration.floor };
+  }
+
+  /**
+   * Use new tape corners. If they can't make a floor, the old calibration
+   * stays in place and the result says why.
+   */
+  setCorners(corners: Corners): CalibrationResult {
+    const result = computeCalibration(corners, this.calibration.floor);
+    if (result.ok) {
+      this.corners = corners;
+      this.useCalibration(result.calibration);
+    }
+    return result;
+  }
+
+  /** Change the floor size (from settings). Invalid sizes are refused. */
+  setSize(size: FloorSize): CalibrationResult {
+    const result = computeCalibration(this.corners, size);
+    if (result.ok) this.useCalibration(result.calibration);
+    return result;
+  }
+
+  /** Take in a detections message. `now` is in seconds. */
   update(message: Detections, now: number): void {
-    this.people = message.detections.filter((d) => d.kind === "person");
+    // After a gap, start afresh rather than sliding in from old positions.
+    if (!this.isLive(now)) this.markers = [];
     this.receivedAt = now;
+
+    const positions = message.detections
+      .filter((d) => d.kind === "person")
+      .map((d) => this.toFloor([d.x, d.y]))
+      .filter((p): p is FloorPoint => p !== null);
+    this.matchMarkers(positions, now);
+  }
+
+  /**
+   * Move every marker a little towards its target. Call once per frame
+   * with the time since the last frame, in seconds.
+   */
+  advance(dt: number): void {
+    if (!(dt > 0)) return;
+    // Exponential smoothing: cover the same fraction of the remaining
+    // distance in the same time, whatever the frame rate.
+    const fraction = 1 - Math.exp(-dt / SMOOTHING_SECONDS);
+    for (const marker of this.markers) {
+      marker.position.x += (marker.target.x - marker.position.x) * fraction;
+      marker.position.y += (marker.target.y - marker.position.y) * fraction;
+    }
   }
 
   /** True if detections have arrived recently. */
@@ -31,14 +144,78 @@ export class Floor {
     return now - this.receivedAt <= STALE_AFTER_SECONDS;
   }
 
-  /**
-   * People's positions on a screen of the given size.
-   *
-   * WALKING SKELETON: this stretches the camera image over the screen. Real
-   * floor positions come from calibration (SPEC.md G-1), which replaces this.
-   */
-  peopleOnScreen(width: number, height: number, now: number): ScreenPoint[] {
+  /** People on the floor now, in metres, smoothed. Empty if vision is down. */
+  people(now: number): FloorPoint[] {
     if (!this.isLive(now)) return [];
-    return this.people.map((person) => ({ x: person.x * width, y: person.y * height }));
+    return this.markers.map((marker) => ({ ...marker.position }));
   }
+
+  private useCalibration(calibration: Calibration): void {
+    const sizeChanged =
+      calibration.floor.width !== this.calibration.floor.width ||
+      calibration.floor.height !== this.calibration.floor.height;
+    this.calibration = calibration;
+    // Old markers are in the old floor's metres. The next message brings
+    // everyone back, so just let them go.
+    if (sizeChanged) this.markers = [];
+  }
+
+  /** Image point → floor point, or null if it's off the floor. */
+  private toFloor(point: [number, number]): FloorPoint | null {
+    const p = imageToFloor(this.calibration, point);
+    if (!p) return null;
+    const { width, height } = this.calibration.floor;
+    const m = EDGE_MARGIN_METRES;
+    if (p.x < -m || p.y < -m || p.x > width + m || p.y > height + m) return null;
+    return { x: clamp(p.x, 0, width), y: clamp(p.y, 0, height) };
+  }
+
+  /**
+   * Pair new positions with existing markers, closest pairs first.
+   * Unpaired positions become new markers; unpaired markers are kept for a
+   * moment (KEEP_MISSING_SECONDS) in case the detector briefly missed them.
+   */
+  private matchMarkers(positions: FloorPoint[], now: number): void {
+    const pairs: { marker: number; position: number; distance: number }[] = [];
+    this.markers.forEach((marker, m) => {
+      positions.forEach((position, p) => {
+        const distance = Math.hypot(marker.target.x - position.x, marker.target.y - position.y);
+        if (distance <= MATCH_DISTANCE) pairs.push({ marker: m, position: p, distance });
+      });
+    });
+    pairs.sort((a, b) => a.distance - b.distance);
+
+    const usedMarkers = new Set<number>();
+    const usedPositions = new Set<number>();
+    for (const pair of pairs) {
+      if (usedMarkers.has(pair.marker) || usedPositions.has(pair.position)) continue;
+      usedMarkers.add(pair.marker);
+      usedPositions.add(pair.position);
+      const marker = this.markers[pair.marker]!;
+      marker.target = { ...positions[pair.position]! };
+      marker.seenAt = now;
+    }
+
+    const kept = this.markers.filter(
+      (marker, m) => usedMarkers.has(m) || now - marker.seenAt <= KEEP_MISSING_SECONDS,
+    );
+    const added = positions
+      .filter((_, p) => !usedPositions.has(p))
+      .map((position) => ({ position: { ...position }, target: { ...position }, seenAt: now }));
+    this.markers = [...kept, ...added];
+  }
+}
+
+function calibrate(corners: Corners, size: FloorSize): Calibration | null {
+  const result = computeCalibration(corners, size);
+  return result.ok ? result.calibration : null;
+}
+
+/** Only used if the constructor is given a nonsense floor size. */
+function fallbackCalibration(): Calibration {
+  return calibrate(FULL_IMAGE_CORNERS, DEFAULT_SIZE)!;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
