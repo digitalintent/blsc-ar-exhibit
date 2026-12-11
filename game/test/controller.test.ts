@@ -110,6 +110,87 @@ describe("GameController", () => {
     expect(controller.status().message).toBeUndefined();
   });
 
+  it("reports the how-it-works view as it is switched on and off", () => {
+    const { controller } = setup();
+    controller.handle(createMessage("set_explain_view", { enabled: true }), 0);
+    expect(controller.status().explain_view).toBe(true);
+    controller.handle(
+      createMessage("explain_frame", {
+        t: 0,
+        detector: "background",
+        frame: [320, 240],
+        format: "jpeg",
+        image: "AAAA",
+      }),
+      1,
+    );
+    expect(controller.explain.state(1)).toBe("showing");
+    controller.handle(createMessage("set_explain_view", { enabled: false }), 2);
+    expect(controller.status().explain_view).toBe(false);
+    expect(controller.explain.picture).toBeNull();
+  });
+
+  it("shows attract after the timeout from settings, and restarts the mode for the next group", () => {
+    const { controller, started } = setup();
+    const settings = { ...DEFAULT_SETTINGS, attract_after_seconds: 10 };
+    controller.handle(createMessage("settings", { settings }), 0);
+    const person = createMessage("detections", {
+      t: 0,
+      detector: "simulated",
+      frame: [640, 480],
+      detections: [{ kind: "person", x: 0.5, y: 0.5, confidence: null }],
+    });
+    const nobody = { ...person, detections: [] };
+
+    // Someone plays for a second: attract goes away.
+    for (let t = 0; t <= 1; t += 0.1) {
+      controller.handle(person, t);
+      controller.tick(t);
+    }
+    expect(controller.attract.showing).toBe(false);
+
+    // They leave. Vision keeps sending empty detections.
+    for (let t = 1.1; t <= 12; t += 0.1) {
+      controller.handle(nobody, t);
+      controller.tick(t);
+    }
+    expect(controller.attract.showing).toBe(true);
+
+    // A new group arrives: back to play, with a fresh game.
+    for (let t = 12.1; t <= 13; t += 0.1) {
+      controller.handle(person, t);
+      controller.tick(t);
+    }
+    expect(controller.attract.showing).toBe(false);
+    expect(started).toEqual(["dots", "dots"]);
+  });
+
+  it("shows attract, waiting for the camera, when detections stop", () => {
+    const { controller } = setup();
+    const person = createMessage("detections", {
+      t: 0,
+      detector: "simulated",
+      frame: [640, 480],
+      detections: [{ kind: "person", x: 0.5, y: 0.5, confidence: null }],
+    });
+    for (let t = 0; t <= 1; t += 0.1) {
+      controller.handle(person, t);
+      controller.tick(t);
+    }
+    expect(controller.attract.showing).toBe(false);
+    controller.tick(3); // nothing for 2 s
+    expect(controller.attract.showing).toBe(true);
+    expect(controller.attract.waitingForCamera).toBe(true);
+  });
+
+  it("switches the mode underneath attract on set_mode", () => {
+    const { controller, started } = setup();
+    expect(controller.attract.showing).toBe(true);
+    controller.handle(createMessage("set_mode", { mode: "test" }), 0);
+    expect(started).toEqual(["dots", "test"]);
+    expect(controller.attract.showing).toBe(true);
+  });
+
   it("ignores messages meant for other components", () => {
     const { controller } = setup();
     expect(() => controller.handle(createMessage("request_corners", {}), 0)).not.toThrow();
