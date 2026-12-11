@@ -255,10 +255,14 @@ def test_detectors_receive_new_settings(make_clip) -> None:
     assert all(d.settings["explain_rate"] == 2 for d in app.detectors.values())
 
 
-def test_request_corners_with_a_file_source_gets_a_valid_answer(make_clip) -> None:
-    reply = make_file_app(make_clip).handle({"v": 0, "type": "request_corners"}, now=1.0)
+def test_request_corners_with_a_file_source_looks_in_the_next_frame(make_clip) -> None:
+    app = make_file_app(make_clip)
+    assert app.handle({"v": 0, "type": "request_corners"}, now=1.0) is None
+    app.next_detections(now=1.0)
+    reply = app.next_corners_result(now=1.0)
     assert reply is not None and is_valid(reply)
-    assert reply["corners"] is None
+    assert reply["corners"] is None, "the clip has no tape"
+    assert app.next_corners_result(now=1.1) is None, "one answer per request"
 
 
 # --- Background learning, re-learning and switching (V-4, V-5, V-6) ---
@@ -269,6 +273,8 @@ class FakeSource:
 
     description = "Test frames"
     problem = None
+    session = 1
+    controls_locked = None
 
     def __init__(self, frames: list) -> None:
         self.frames = frames

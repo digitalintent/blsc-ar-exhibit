@@ -4,12 +4,14 @@ Each frame goes through the same steps:
 
     source -> active detector -> detections message
 
-The source is a `FrameSource` (a video file now, the camera in #11). The
+The source is a `FrameSource`: a camera (`camera.py`) or a video file. The
 simulated floor is the exception: it has no frames and makes up detections
 directly, so `pnpm dev` can show moving dots without a camera or a clip.
 
 While the how-it-works view is on, vision also sends a small explain image
 a few times a second (see `explain.py`), with the live image setting applied.
+When staff ask for the tape corners, vision looks for them in the next frame
+(see `corners.py`).
 
 Vision has no opinions (SPEC.md section 5). It reports what it sees in
 normalized image coordinates and answers commands. It knows nothing about
@@ -27,6 +29,7 @@ from websockets.exceptions import ConnectionClosed
 
 from vision import CONTRACT_VERSION
 from vision.contract import ContractError, default_settings, validate
+from vision.corners import find_corners
 from vision.detectors import DEFAULT_DETECTOR, create_detectors
 from vision.explain import encode_jpeg, explain_image
 from vision.simulated import SimulatedFloor
@@ -38,6 +41,8 @@ log = logging.getLogger("vision")
 SIMULATED_FRAME = [1280, 720]
 SIMULATED_DETECTOR = "simulated"
 STATUS_EVERY_SECONDS = 1.0
+# How long to wait for a frame to look for corners in before giving up.
+CORNERS_WAIT_SECONDS = 3.0
 
 
 class VisionApp:
@@ -70,6 +75,10 @@ class VisionApp:
         self._latest_frame_size: list[int] = SIMULATED_FRAME
         self._next_explain_at = 0.0
         self._explain_problem: str | None = None
+        # When staff asked for the tape corners, and the frame to look in.
+        self._corners_requested_at: float | None = None
+        self._corners_frame: np.ndarray | None = None
+        self._session = 0 if isinstance(source, SimulatedFloor) else source.session
 
     def next_detections(self, now: float) -> dict | None:
         """Process one frame and build a detections message (SPEC.md C-3).
@@ -85,6 +94,9 @@ class VisionApp:
             frame = self.source.read()
             if frame is None:
                 return None
+            self._check_for_fresh_start()
+            if self._corners_requested_at is not None:
+                self._corners_frame = frame
             frame_size = [frame.shape[1], frame.shape[0]]
             found = self._detect(frame)
             if found is None:
@@ -163,6 +175,63 @@ class VisionApp:
             self._latest_detections = []
         self._next_explain_at = 0.0
 
+    def _check_for_fresh_start(self) -> None:
+        """If the source started afresh (a camera plugged back in), re-learn.
+
+        The camera may have been moved, or the room changed, while it was
+        unplugged, so what detectors learned before may be wrong.
+        """
+        assert not isinstance(self.source, SimulatedFloor)
+        if self.source.session == self._session:
+            return
+        self._session = self.source.session
+        log.info("%s started afresh, re-learning the empty floor", self.source.description)
+        for detector in self.detectors.values():
+            detector.relearn()
+
+    def request_corners(self, now: float) -> dict | None:
+        """Staff asked for the tape corners (SPEC.md V-7).
+
+        Answers straight away if there's no picture to look in. Otherwise the
+        corners are found in the next frame, by `next_corners_result`.
+        """
+        if isinstance(self.source, SimulatedFloor):
+            return corners_message(
+                now, None, "The simulated source has no camera image to find corners in."
+            )
+        if self.source.problem is not None:
+            return corners_message(
+                now, None, f"No camera picture to look in. {self.source.problem}"
+            )
+        self._corners_requested_at = now
+        self._corners_frame = None
+        return None
+
+    def next_corners_result(self, now: float) -> dict | None:
+        """The corners_result message, once there's a frame to look in."""
+        if self._corners_requested_at is None:
+            return None
+        frame = self._corners_frame
+        if frame is None:
+            if now - self._corners_requested_at < CORNERS_WAIT_SECONDS:
+                return None  # keep waiting for a frame
+            found, reason = None, "No camera picture arrived to look for corners in."
+        else:
+            try:
+                result = find_corners(frame, self.settings["tape_color"])
+                found, reason = result.corners, result.message
+            # Catch everything: a corner-finding bug must not stop detection.
+            except Exception as error:
+                log.exception("Finding corners failed")
+                found, reason = None, f"Finding corners failed: {error}"
+        self._corners_requested_at = None
+        self._corners_frame = None  # don't keep the frame any longer than needed
+        if found is not None:
+            log.info("Found the tape corners: %s", found)
+        else:
+            log.info("No tape corners: %s", reason)
+        return corners_message(now, found, reason)
+
     def _detect(self, frame: np.ndarray) -> list[dict] | None:
         """Run the active detector. A detector error is reported, never fatal."""
         try:
@@ -179,11 +248,13 @@ class VisionApp:
 
     def status(self, now: float) -> dict:
         """Build a status heartbeat (SPEC.md P-5)."""
+        controls_locked = None
         if isinstance(self.source, SimulatedFloor):
             problem = None
             summary = "Simulated people, no camera"
             delivering = False
         else:
+            controls_locked = self.source.controls_locked
             problem = self.source.problem or self.detector_problem
             summary = f"{self.source.description}, detector {self.detector}"
             note = self.detectors[self.detector].status_note()
@@ -192,6 +263,9 @@ class VisionApp:
             delivering = self.source.problem is None
         # Only count messages sent in the last second, in case sending stopped.
         recent = [t for t in self._sent_times if now - t < 1.0]
+        camera_fields = {}
+        if controls_locked is not None:  # only cameras have controls
+            camera_fields["camera_controls_locked"] = controls_locked
         return message(
             "status",
             t=now,
@@ -199,6 +273,7 @@ class VisionApp:
             ok=problem is None,
             message=problem or summary,
             camera_connected=delivering,
+            **camera_fields,
             detector=self.detector,
             detectors=list(self.detectors) or [self.detector],
             detection_rate=float(len(recent)),
@@ -236,7 +311,7 @@ class VisionApp:
         if kind == "set_explain_view":
             self.set_explain_view(incoming["enabled"])
         elif kind == "request_corners":
-            return message("corners_result", t=now, corners=None, message=self._no_corners())
+            return self.request_corners(now)
         elif kind == "set_detector":
             self.switch_detector(incoming["detector"])
         elif kind == "relearn_background":
@@ -247,17 +322,19 @@ class VisionApp:
             log.warning("Server rejected a message from vision: %s", incoming["message"])
         return None
 
-    def _no_corners(self) -> str:
-        if isinstance(self.source, SimulatedFloor):
-            return "The simulated source has no camera image to find corners in."
-        return "Finding tape corners is not available yet."
-
 
 def message(kind: str, **fields: object) -> dict:
     """Build a contract message and check it before it leaves vision."""
     built = {"v": CONTRACT_VERSION, "type": kind, **fields}
     validate(built)
     return built
+
+
+def corners_message(now: float, corners: list | None, reason: str | None) -> dict:
+    """A corners_result message: the corners, or None and the reason why not."""
+    if corners is not None:
+        return message("corners_result", t=now, corners=corners)
+    return message("corners_result", t=now, corners=None, message=reason or "No corners found.")
 
 
 async def run(app: VisionApp, server_url: str) -> None:
@@ -292,6 +369,9 @@ async def _send_detections(app: VisionApp, connection: ClientConnection) -> None
         explain = app.next_explain_frame(time.time())
         if explain is not None:
             await connection.send(json.dumps(explain))
+        corners = app.next_corners_result(time.time())
+        if corners is not None:
+            await connection.send(json.dumps(corners))
         next_frame += 1 / app.rate
         await asyncio.sleep(max(0.0, next_frame - time.monotonic()))
 

@@ -73,11 +73,13 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | Command | What it does |
 |---|---|
 | `pnpm dev` | **Development.** Starts the server, the game and panel dev servers (live reload), and vision with simulated people. Open the game at <http://localhost:5173> and the panel at <http://localhost:5174/panel/>. |
+| `pnpm dev:camera` | **Development with a webcam.** Like `pnpm dev`, but vision reads camera 0 (a laptop webcam or USB camera) and runs the background detector. Set `PANEL_PASSWORD` to log in to the panel and see what vision sees. Steps, and macOS and Windows camera permissions, are in [`vision/README.md`](vision/README.md#using-a-webcam). |
 | `pnpm dev:mouse` | **Development without vision.** Like `pnpm dev`, but people come from the mouse and touch page at <http://localhost:5175> instead of simulated vision: click to place, drag to move, right-click to remove, and each finger on a touchscreen is a person (see `tools/mouse/README.md`). |
 | `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist` (and the mouse tool into `tools/mouse/dist`, so CI checks it builds). |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
-| `pnpm vision -- --help` | Vision options: server URL, source, detector, number of simulated people, rate. |
-| `pnpm vision -- --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. The default `background` detector learns the empty floor from the first second, so start clips with nobody in view (or press "re-learn background"). Keep clips of real people outside the repo (PR-3). |
+| `pnpm vision --help` | Vision options: server URL, source, camera, detector, number of simulated people, rate. |
+| `pnpm vision --list-cameras` | Tries cameras 0 to 5 and says which work and at what size. Use one with `pnpm vision --source camera --camera N` (add `--width` and `--height` to ask for another size; the default is 1280 × 720). |
+| `pnpm vision --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. The default `background` detector learns the empty floor from the first second, so start clips with nobody in view (or press "re-learn background"). Keep clips of real people outside the repo (PR-3). |
 
 Server settings come from environment variables:
 

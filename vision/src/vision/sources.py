@@ -24,13 +24,21 @@ log = logging.getLogger("vision")
 
 
 class FrameSource(Protocol):
-    """What every frame source provides. The camera and webcam (#11) fit here too."""
+    """What every frame source provides: a video file here, a camera in `camera.py`."""
 
     description: str
     """Short human-readable name, e.g. "Video file clip.mp4", shown in status."""
 
     problem: str | None
     """Why the source can't deliver frames right now, or None if it's fine."""
+
+    session: int
+    """Goes up each time the source starts afresh (a camera plugged back in).
+    Vision then re-learns the background, since the view may have changed."""
+
+    controls_locked: bool | None
+    """Whether exposure, white balance and focus are locked (V-2), or None if
+    the source isn't a camera."""
 
     @property
     def frame_size(self) -> tuple[int, int] | None:
@@ -59,6 +67,8 @@ class VideoFileSource:
         self.loop = loop
         self.description = f"Video file {self.path.name}"
         self.problem: str | None = None
+        self.session = 1  # looping back to the start isn't a fresh start
+        self.controls_locked: bool | None = None  # not a camera
         self._size: tuple[int, int] | None = None
         self._capture: cv2.VideoCapture | None = None
         self._open()
