@@ -107,6 +107,19 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
 
+  tools/mouse:
+    dependencies:
+      '@blsc/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@blsc/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
+    devDependencies:
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@24.19.5)
+
 packages:
 
   '@apidevtools/json-schema-ref-parser@11.9.3':

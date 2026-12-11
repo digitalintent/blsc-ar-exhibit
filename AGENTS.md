@@ -66,16 +66,18 @@ Run everything from the repo root.
 | `pnpm py:format` | Auto-format and auto-fix `vision/` with Ruff. |
 | `pnpm py:test` | Pytest for `vision/`. |
 
-Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel`, `contract`, `client`).
+Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel`, `contract`, `client`, `mouse`).
 
 ## Running it
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | **Development.** Starts the server, the game and panel dev servers (live reload), and vision with simulated people. Open the game at <http://localhost:5173> and the panel at <http://localhost:5174/panel/>. |
-| `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist`. |
+| `pnpm dev:mouse` | **Development without vision.** Like `pnpm dev`, but people come from the mouse and touch page at <http://localhost:5175> instead of simulated vision: click to place, drag to move, right-click to remove, and each finger on a touchscreen is a person (see `tools/mouse/README.md`). |
+| `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist` (and the mouse tool into `tools/mouse/dist`, so CI checks it builds). |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
-| `pnpm vision -- --help` | Vision options: server URL, source, number of simulated people, rate. |
+| `pnpm vision -- --help` | Vision options: server URL, source, detector, number of simulated people, rate. |
+| `pnpm vision -- --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. Keep clips of real people outside the repo (PR-3). |
 
 Server settings come from environment variables:
 

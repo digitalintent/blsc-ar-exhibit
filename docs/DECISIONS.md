@@ -2,6 +2,38 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Mouse and touch stand-in input (#9)
+
+**It runs with `pnpm dev:mouse`, not alongside vision.** Two sources sending `detections` at once would interleave, and the game would see people flicker between the two lists. So `pnpm dev:mouse` starts the server, game and panel with the mouse page instead of vision.
+
+**It sends 30 times a second, even when nobody is placed.** Real vision sends a message for every frame, including empty ones, and the game treats silence as a lost camera. Sending only on changes would look like a broken camera.
+
+**Right-click removes a person, and Ctrl-click counts as a right-click.** Right-click is the most familiar "remove". Ctrl-click is how a Mac with a one-button trackpad right-clicks. Double-click was ruled out because its first click would already place or pick up a person.
+
+**Fingers are people only while they touch; the mouse places people who stay.** Each finger on a touchscreen is a person that follows the finger and leaves when it lifts, so several people can play at once on a tablet. A finger can still drag a person placed with the mouse, and that person stays.
+
+**Hit testing is in frame pixels.** Normalized x and y stretch differently on a 16:9 image, so distances are measured in 1280×720 pixels to make the clickable area round.
+
+**No floor area is drawn.** Where the floor sits in the camera image is calibration, which the game owns. The page only shows the plain camera image, like vision would see it.
+
+## 2026-12-10: Vision foundations (#7)
+
+**The `dark_blobs` reference detector stays selectable, not test-only.** It marks pixels darker than a fixed level and reports blob centres. It's too easily fooled for real use (shadows, dark floors, dark tape), but it's a useful contrast to background subtraction in the how-it-works lesson, and it lets vision run on a clip before #10 lands. It's the default detector for frame sources until background subtraction (#10) replaces it. Its threshold and minimum blob size are constants in its file, not exhibit settings, because staff shouldn't need to tune it.
+
+**The simulated source is not a frame source.** It makes up detections directly (no frames, no detector), exactly as before, so `pnpm dev` shows dots without a camera or clip. Vision handles it as a separate branch in `VisionApp`. Its status keeps reporting `detector: "simulated"`, and `set_detector` is ignored (logged) while it runs. Rendering simulated people into frames and running a real detector on them would be neater in theory, but would change what `pnpm dev` shows and couple it to detector quality.
+
+**Vision keeps one instance of every registered detector.** Switching back to a detector finds it as it was, so a background detector won't lose what it learned. Detectors receive exhibit settings in their constructor and through `apply_settings` whenever the server sends new ones, and read them from `self.settings`.
+
+**Registering a detector is an import and a list entry in `vision/detectors/__init__.py`.** We chose an explicit list over automatic discovery (scanning the folder or a decorator) because students can see every detector in one place.
+
+**A source that can't deliver frames is reported, not raised.** `read()` returns None and `problem` holds a plain-words reason, which status sends with `ok: false`. The reason is logged once, not on every frame. A detector that throws is handled the same way.
+
+**Video file sources loop by reopening the file** rather than seeking to frame 0, because seeking isn't reliable for every codec. Playback speed follows vision's `--rate`, not the clip's own frame rate.
+
+**Frames are read on the asyncio event loop.** File reads are quick enough at 30 frames per second. A real camera (#11) blocks while waiting for the next frame, so it may need to run in a thread.
+
+**Tests write synthetic clips to pytest's temporary folder** to exercise the video file source. They are drawings made in code, not camera footage, and pytest deletes them. Vision itself never writes frames (PR-2).
+
 ## 2026-12-10: Game foundations (#8)
 
 **Floor positions are in metres, origin at the top left tape corner, x right, y down.** Modes work in metres, so a mode's sizes and distances mean the same thing whatever the floor size or projector resolution. Without calibration, the whole camera image maps to the floor, so development with simulated people, the mouse or a webcam works with no setup.

@@ -1,0 +1,21 @@
+{
+  "name": "@blsc/mouse",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Developer tool: place people with a mouse or touchscreen instead of a camera (SPEC.md D-1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blsc/client": "workspace:*",
+    "@blsc/contract": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}
