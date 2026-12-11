@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Floor Game – Mouse Input</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 1rem;
+      }
+      #image {
+        display: block;
+        /* Same shape as a 1280×720 camera frame, and small enough to fit the window. */
+        aspect-ratio: 16 / 9;
+        width: min(100%, calc((100vh - 12rem) * 16 / 9));
+        border: 1px solid #999;
+        /* Let fingers place people instead of scrolling or zooming the page. */
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .ok {
+        color: #1b7f3b;
+      }
+      .problem {
+        color: #b26a00;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mouse and touch input</h1>
+    <p id="status" class="problem">Connecting to server…</p>
+    <p>
+      The box below is the camera image. <strong>Click</strong> to place a person,
+      <strong>drag</strong> to move one, <strong>right-click</strong> (or Ctrl-click) to remove one.
+      On a touchscreen, each finger is a person while it touches.
+      <button id="clear" type="button">Clear</button>
+    </p>
+    <canvas id="image"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
