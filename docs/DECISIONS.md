@@ -2,6 +2,32 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Attract mode and how-it-works (#14)
+
+**Attract is an overlay scene above the mode, not a pause.** The mode keeps running underneath, dimmed, so modes don't need to know about attract and empty-floor visuals (like the drifting gas in States of matter) still show through. The timing lives in a plain class (`game/src/attract.ts`) that the scene only reads, so it's tested with fake time.
+
+**Attract replaces the "Waiting for the camera…" overlay.** When vision stops sending detections for longer than `STALE_AFTER_SECONDS` (1 s), attract shows straight away, with a small "Waiting for the camera…" line underneath. One screen means nothing can fight over the middle of the projection, and a lost camera looks calm, like an empty floor.
+
+**Attract goes away once someone has been on the floor for 0.5 s with vision live.** Without that, a one-frame false detection would hide attract and then make the room wait the whole timeout for it to come back. The floor's own smoothing keeps a marker for 0.3 s through a missed detection, so people flickering during play never bring attract up early: the timeout restarts whenever anyone is on the floor.
+
+**After an empty floor, the mode restarts when people step on; after a camera dropout, it carries on.** An empty floor for the whole timeout means the next people are probably a new group, so they get a fresh game (Constellation's count back to zero, for example). If the camera drops out while people are playing and comes back with them still there, the game carries on as if nothing happened. If the floor stays empty for the timeout after a dropout, that counts as a new group too.
+
+**`set_mode` during attract switches the mode underneath, and attract stays up.** Attract shows "Now playing: <name>" for the new mode, so staff can see the change took effect without walking onto the floor.
+
+**How-it-works is a picture-in-picture panel in the bottom right corner, on top of everything, attract included.** It's at most 30% of the screen's width and 40% of its height, keeping the picture's shape (16:9 or 4:3). The game keeps running around it. If staff turned it on, they want visitors to see it, and an idle floor is when it's least in the way.
+
+**The game draws its own detections over vision's picture, plus the tape outline.** Vision's picture already has green rings, but the yellow circles come from the `detections` the game actually uses, and the blue outline is the game's calibration. So the panel shows the link from "what the camera sees" to "what the game plays with". Detections are drawn even before the first picture arrives (for example with the mouse tool, which sends no pictures), on a dark box with "Waiting for the camera picture…".
+
+**Pictures count as stopped after 3 missed pictures, and never sooner than 2 s.** At the default 5 a second that's 2 s; at a low `explain_rate` it waits longer. Then the picture is hidden and "The camera picture has stopped." shows in its place.
+
+**One reused canvas texture, one decode at a time.** Each JPEG is decoded with `createImageBitmap`, painted onto the same Phaser canvas texture and the bitmap is closed. If pictures arrive faster than they decode, the ones in between are skipped. Memory stays flat however long the view is on.
+
+**The picture is forgotten when the view is switched off, and on.** Turning it off drops the latest picture and wipes the texture, so it's gone rather than hidden. Turning it on waits for a new picture, so a picture from last time never reappears. The game never stores, logs or sends pictures.
+
+**Captions are keyed by detector name in `game/src/explainCaptions.ts`, with a fallback.** All how-it-works wording is in that one file so it's easy to change after BLSC feedback.
+
+**The view's state isn't remembered across a game page reload.** The server doesn't store it, so a reloaded game starts with the view off and reports `explain_view: false`. The panel shows the game's real state, so staff can switch it on again.
+
 ## 2026-12-10: Camera and corners (#11)
 
 **The camera is read on a background thread that keeps only the latest picture.** `capture.read()` blocks until the camera's next picture, which would hold up the asyncio loop (sending, receiving, status). The thread hands pictures over through one shared slot, and `read()` returns each picture once and never waits: None means no new picture yet. So detections go out at the camera's own rate (C-5), and a slow camera slows only itself. Everything else about the camera (opening, retrying, locking) happens on that thread too, so only one thread ever touches the capture object. The exception is the very first open, done on the main thread before the thread starts, because macOS only shows its camera permission prompt for the main thread.
