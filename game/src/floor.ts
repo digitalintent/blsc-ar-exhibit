@@ -76,7 +76,7 @@ interface Marker {
 }
 
 export class Floor {
-  private corners: Corners = FULL_IMAGE_CORNERS;
+  private tapeCorners: Corners = FULL_IMAGE_CORNERS;
   private calibration: Calibration;
   private markers: Marker[] = [];
   private receivedAt = -Infinity;
@@ -91,6 +91,11 @@ export class Floor {
     return { ...this.calibration.floor };
   }
 
+  /** The tape corners in use, as fractions of the camera image. */
+  get corners(): Corners {
+    return this.tapeCorners;
+  }
+
   /**
    * Use new tape corners. If they can't make a floor, the old calibration
    * stays in place and the result says why.
@@ -98,7 +103,7 @@ export class Floor {
   setCorners(corners: Corners): CalibrationResult {
     const result = computeCalibration(corners, this.calibration.floor);
     if (result.ok) {
-      this.corners = corners;
+      this.tapeCorners = corners;
       this.useCalibration(result.calibration);
     }
     return result;
@@ -106,7 +111,7 @@ export class Floor {
 
   /** Change the floor size (from settings). Invalid sizes are refused. */
   setSize(size: FloorSize): CalibrationResult {
-    const result = computeCalibration(this.corners, size);
+    const result = computeCalibration(this.tapeCorners, size);
     if (result.ok) this.useCalibration(result.calibration);
     return result;
   }

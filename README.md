@@ -34,7 +34,7 @@ uv sync --directory vision
 pnpm dev
 ```
 
-Open the game at <http://localhost:5173> to see simulated people as dots, and the operator panel at <http://localhost:5174/panel/>. To place people yourself with a mouse or touchscreen instead, run `pnpm dev:mouse` and open <http://localhost:5175>. See [`AGENTS.md`](AGENTS.md) for all commands.
+Open the game at <http://localhost:5173> to see simulated people as dots, and the operator panel at <http://localhost:5174/panel/>. To place people yourself with a mouse or touchscreen instead, run `pnpm dev:mouse` and open <http://localhost:5175>. To try real vision with your laptop webcam, run `pnpm dev:camera` (see [`vision/README.md`](vision/README.md#using-a-webcam)). See [`AGENTS.md`](AGENTS.md) for all commands.
 
 To run the exhibit unattended on its workstation (start on boot, restart after a crash, logs), see [`docs/exhibit-setup.md`](docs/exhibit-setup.md).
 

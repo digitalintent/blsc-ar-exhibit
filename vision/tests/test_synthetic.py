@@ -31,3 +31,21 @@ def test_noise_is_repeatable_with_the_same_seed() -> None:
     first = floor_frame(noise=10, seed=3)
     assert np.array_equal(first, floor_frame(noise=10, seed=3))
     assert not np.array_equal(first, floor_frame(noise=10, seed=4))
+
+
+PLAY_AREA = [(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)]
+
+
+def test_play_area_tape_runs_along_the_edges() -> None:
+    marks = floor_frame(play_area=PLAY_AREA, size=(400, 400))
+    assert marks[40, 50].tolist() == list(TAPE_COLOUR), "an arm of the top left L"
+    assert marks[40, 200].tolist() == list(FLOOR_COLOUR), "no tape mid-edge"
+    edges = floor_frame(play_area=PLAY_AREA, tape_edges=True, size=(400, 400))
+    assert edges[40, 200].tolist() == list(TAPE_COLOUR), "tape all along the edge"
+
+
+def test_play_area_tape_can_be_another_colour() -> None:
+    red = (0, 0, 220)
+    frame = floor_frame(play_area=PLAY_AREA, tape_colour=red)
+    assert (frame == red).all(axis=2).any()
+    assert not (frame == TAPE_COLOUR).all(axis=2).any()
