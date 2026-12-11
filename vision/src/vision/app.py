@@ -8,6 +8,9 @@ The source is a `FrameSource` (a video file now, the camera in #11). The
 simulated floor is the exception: it has no frames and makes up detections
 directly, so `pnpm dev` can show moving dots without a camera or a clip.
 
+While the how-it-works view is on, vision also sends a small explain image
+a few times a second (see `explain.py`), with the live image setting applied.
+
 Vision has no opinions (SPEC.md section 5). It reports what it sees in
 normalized image coordinates and answers commands. It knows nothing about
 the floor or the game.
@@ -25,6 +28,7 @@ from websockets.exceptions import ConnectionClosed
 from vision import CONTRACT_VERSION
 from vision.contract import ContractError, default_settings, validate
 from vision.detectors import DEFAULT_DETECTOR, create_detectors
+from vision.explain import encode_jpeg, explain_image
 from vision.simulated import SimulatedFloor
 from vision.sources import FrameSource
 
@@ -59,6 +63,13 @@ class VisionApp:
             self.detector = detector if detector in self.detectors else DEFAULT_DETECTOR
         self.detector_problem: str | None = None
         self._sent_times: list[float] = []
+        # The latest frame and what was found in it, kept in memory only while
+        # the how-it-works view is on, for the next explain image (PR-2).
+        self._latest_frame: np.ndarray | None = None
+        self._latest_detections: list[dict] = []
+        self._latest_frame_size: list[int] = SIMULATED_FRAME
+        self._next_explain_at = 0.0
+        self._explain_problem: str | None = None
 
     def next_detections(self, now: float) -> dict | None:
         """Process one frame and build a detections message (SPEC.md C-3).
@@ -67,6 +78,7 @@ class VisionApp:
         video file is missing. Status says why.
         """
         if isinstance(self.source, SimulatedFloor):
+            frame = None
             frame_size = SIMULATED_FRAME
             found = self.source.step(1 / self.rate)
         else:
@@ -78,6 +90,10 @@ class VisionApp:
             if found is None:
                 return None
         self._sent_times = [t for t in self._sent_times if now - t < 1.0] + [now]
+        if self.explain_view:
+            self._latest_frame = frame
+            self._latest_detections = found
+            self._latest_frame_size = frame_size
         return message(
             "detections",
             t=now,
@@ -85,6 +101,67 @@ class VisionApp:
             frame=frame_size,
             detections=found,
         )
+
+    def next_explain_frame(self, now: float) -> dict | None:
+        """Build an explain_frame message if one is due (SPEC.md C-4a).
+
+        Only while the how-it-works view is on, at most `explain_rate` times a
+        second. The live image setting (PR-4) is applied before encoding.
+
+        The simulated source has no camera, so its explain image is just the
+        markers on a plain background.
+        """
+        if not self.explain_view or now < self._next_explain_at:
+            return None
+        if self._latest_frame is None and not isinstance(self.source, SimulatedFloor):
+            return None  # no frame yet
+        interval = 1 / self.settings["explain_rate"]
+        # Schedule against the clock so the rate doesn't drift, but after a
+        # pause (or the first time) start afresh rather than catch up.
+        self._next_explain_at += interval
+        if self._next_explain_at <= now:
+            self._next_explain_at = now + interval
+        try:
+            built = self._explain_message(now)
+        # Catch everything: the how-it-works view must never stop detection.
+        except Exception as error:
+            problem = f"Could not build an explain image: {error}"
+            if problem != self._explain_problem:
+                log.exception("%s", problem)
+            self._explain_problem = problem
+            return None
+        self._explain_problem = None
+        return built
+
+    def _explain_message(self, now: float) -> dict:
+        frame = self._latest_frame
+        mask = None
+        if frame is not None:
+            mask = self.detectors[self.detector].explain(frame, self._latest_detections)
+        image = explain_image(
+            self.settings["live_image"],
+            (self._latest_frame_size[0], self._latest_frame_size[1]),
+            self._latest_detections,
+            frame=frame,
+            mask=mask,
+        )
+        height, width = image.shape[:2]
+        return message(
+            "explain_frame",
+            t=now,
+            detector=self.detector,
+            frame=[width, height],
+            format="jpeg",
+            image=encode_jpeg(image),
+        )
+
+    def set_explain_view(self, enabled: bool) -> None:
+        """Turn explain frames on or off. Off forgets the latest frame."""
+        self.explain_view = enabled
+        if not enabled:
+            self._latest_frame = None
+            self._latest_detections = []
+        self._next_explain_at = 0.0
 
     def _detect(self, frame: np.ndarray) -> list[dict] | None:
         """Run the active detector. A detector error is reported, never fatal."""
@@ -109,6 +186,9 @@ class VisionApp:
         else:
             problem = self.source.problem or self.detector_problem
             summary = f"{self.source.description}, detector {self.detector}"
+            note = self.detectors[self.detector].status_note()
+            if note:
+                summary += f": {note}"
             delivering = self.source.problem is None
         # Only count messages sent in the last second, in case sending stopped.
         recent = [t for t in self._sent_times if now - t < 1.0]
@@ -135,6 +215,15 @@ class VisionApp:
         self.detector = name
         self.detector_problem = None
 
+    def relearn_background(self) -> None:
+        """Ask the active detector to learn the empty floor again (SPEC.md V-5)."""
+        if isinstance(self.source, SimulatedFloor):
+            log.info("Nothing to re-learn: simulated people have no background")
+        elif self.detectors[self.detector].relearn():
+            log.info("Detector %r is re-learning the empty floor", self.detector)
+        else:
+            log.info("Detector %r learns nothing, so there is nothing to re-learn", self.detector)
+
     def apply_settings(self, settings: dict) -> None:
         """Keep the new exhibit settings and pass them to every detector."""
         self.settings = settings
@@ -145,13 +234,13 @@ class VisionApp:
         """React to a command from the server. Returns a reply to send, if any."""
         kind = incoming["type"]
         if kind == "set_explain_view":
-            self.explain_view = incoming["enabled"]
+            self.set_explain_view(incoming["enabled"])
         elif kind == "request_corners":
             return message("corners_result", t=now, corners=None, message=self._no_corners())
         elif kind == "set_detector":
             self.switch_detector(incoming["detector"])
         elif kind == "relearn_background":
-            log.info("Nothing to re-learn: no detector here learns a background yet")
+            self.relearn_background()
         elif kind == "settings":
             self.apply_settings(incoming["settings"])
         elif kind == "error":
@@ -200,6 +289,9 @@ async def _send_detections(app: VisionApp, connection: ClientConnection) -> None
         detections = app.next_detections(time.time())
         if detections is not None:
             await connection.send(json.dumps(detections))
+        explain = app.next_explain_frame(time.time())
+        if explain is not None:
+            await connection.send(json.dumps(explain))
         next_frame += 1 / app.rate
         await asyncio.sleep(max(0.0, next_frame - time.monotonic()))
 

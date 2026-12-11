@@ -9,15 +9,17 @@ The panel learns about it from vision's status message. Nothing else changes.
 
 from typing import Any
 
+from vision.detectors.background import BackgroundDetector
 from vision.detectors.base import Detector
 from vision.detectors.dark_blobs import DarkBlobsDetector
 
 DETECTOR_CLASSES: list[type[Detector]] = [
+    BackgroundDetector,
     DarkBlobsDetector,
 ]
 
-DEFAULT_DETECTOR = DarkBlobsDetector.name
-"""The detector vision starts with when reading frames. Background subtraction (#10) replaces it."""
+DEFAULT_DETECTOR = BackgroundDetector.name
+"""The detector vision starts with when reading frames."""
 
 
 def detector_names() -> list[str]:

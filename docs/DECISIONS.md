@@ -16,6 +16,46 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **300 particles, all physics in `mode.ts`.** The particle simulation is cheap (no particle-to-particle forces) and takes an injectable random source, so tests are repeatable. The scene only draws circles with Phaser Graphics and two text objects.
 
+## 2026-12-10: Constellation mode (#12)
+
+**A star is covered when anyone is within 0.4 m of its centre, and stars are at least 1 m apart.** Spacing more than twice the capture radius means one person can never cover two stars, so a constellation of N stars needs N people (or more) standing in the right places. Star centres stay 0.4 m from the tape so nobody has to stand on the edge.
+
+**Every star must be covered at the same moment for 0.8 s, and anyone stepping off restarts the hold from zero.** Someone walking across a star at normal speed is on it for about 0.6 s, so passing through doesn't complete it. We didn't add a grace period for detector blinks: the floor's smoothing already keeps a marker for 0.3 s through a missed detection.
+
+**The number of stars is the number of people (1 to 8), counted when a constellation is made.** The count is the most people seen in the last 1.5 s, because two people standing close can merge into one blob for a moment. On a floor too small for that many stars at 1 m spacing, it places as many as fit.
+
+**Mid-round changes only apply at the next constellation, with one exception.** People joining don't change the stars: they just help. But if there have been too few people to cover every star for 4 s, the round can't be won, so the stars are swapped for a smaller constellation (not counted as completed). An empty floor therefore ends up with a single star, ready for the next visitor. If staff change the floor size, a fresh constellation is placed straight away, because the old stars could be off the floor.
+
+**Stars are placed by throwing random darts and keeping those far enough from the others,** trying several times and keeping the best attempt. It is simple to explain and fast enough for 8 stars. The random source can be passed in, so tests get the same stars every run. Stars are then put in nearest-neighbour order so the lines between lit stars make a tidy shape.
+
+**The completed count is kept in the mode's logic,** so it lasts until the mode is reset or switched (a "session"). It isn't stored anywhere.
+
+## 2026-12-10: Background subtraction (#10)
+
+**The background is the average of the first 30 frames (one second at 30 fps).** Until then the detector reports nobody, and vision's status says "learning the empty floor (n of 30 frames)" with `ok: true`. An average needs one running sum in memory. A median of the first N frames would ignore someone walking through, but means keeping N full frames, too much memory on modest hardware. Staff re-learn with the floor empty, so a person in view while learning is an operator mistake that "re-learn background" fixes.
+
+**The background adapts slowly, but never where something is detected.** Where nothing is found (and a margin around it), the background moves 0.1% of the way towards each new frame, so it follows gradual changes such as daylight with a time constant of about half a minute at 30 fps. Detected pixels are not updated at all, so a person standing still is never absorbed. The cost is that an object left on the floor stays a "person" until staff re-learn (V-5), which we prefer over people fading away.
+
+**Whole-room lighting changes are cancelled by scaling the background to the frame's median colour.** The median of each colour channel is the floor's colour as long as people cover less than half the image. This handles flicker and the room getting brighter or darker in one line, without re-learning.
+
+**Pixels are compared in colour, using whichever channel changed most,** so a red shirt on a grey floor is found even if its brightness matches. The mask is tidied with a small opening (removes specks) and closing (fills holes). The brush is only 3 pixels across at working size, because a bigger one joins people standing side by side.
+
+**The detector works on a copy shrunk to 320 pixels wide.** It's about 5 ms per frame on a laptop, whatever the camera resolution, and positions are fractions of the image, so they don't change. A frame whose working size changes (a different aspect ratio) restarts learning, with a log line. Grey and four-channel frames are converted to BGR rather than rejected.
+
+**`background` is the default detector for frame sources.** `dark_blobs` stays selectable for the lesson.
+
+**Detectors' `explain()` returns a mask, and vision draws the picture.** The image is composed in `vision/explain.py` from three parts: the camera picture (only under `raw` or `blurred`), the detector's mask, and a ring on each detection. Only one function reads the camera frame, and it returns nothing unless the setting is `raw` or `blurred` (an unrecognised value counts as no picture). The mask is reduced to yes/no pixels before use, so even a detector that returned the camera frame from `explain()` could only produce a flat silhouette under `mask`. Tests check that no pixel of a distinctive checked shirt survives under `mask` or `hidden`, including with such a leaky detector.
+
+**`hidden` shows the detection rings on black, with no mask.** "Not shown" means no image of people at all, and a mask is a silhouette. The rings still show that the computer found people, so the how-it-works view isn't blank.
+
+**`blurred` shrinks the picture to 20 pixels wide and stretches it back.** Only patches of colour about 1/16 of the image across survive, so faces and logos can't be made out at any camera resolution. This is stronger and more predictable than a Gaussian blur of a fixed size.
+
+**Explain images are 320 pixels wide, keep the camera's shape, and are JPEG quality 70.** A mask or hidden image is 3 to 5 KB of base64; a detailed camera picture under `raw` will be larger, an estimated 10 to 25 KB. At the default 5 per second that's negligible on the local network.
+
+**Explain frames are produced in the detection loop, at most `explain_rate` per second, from the latest frame.** Vision keeps a reference to the latest frame only while the view is on, and drops it when the view is turned off. Building one never stops detection: an error is logged once and that explain frame is skipped.
+
+**The simulated source sends explain frames too: the rings on black,** as if `hidden`, at 320 × 180. That gives the game's how-it-works view (#14) something to show under `pnpm dev`, at no privacy cost since there's no camera.
+
 ## 2026-12-10: Mouse and touch stand-in input (#9)
 
 **It runs with `pnpm dev:mouse`, not alongside vision.** Two sources sending `detections` at once would interleave, and the game would see people flicker between the two lists. So `pnpm dev:mouse` starts the server, game and panel with the mouse page instead of vision.
