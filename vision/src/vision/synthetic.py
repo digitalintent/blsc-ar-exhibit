@@ -78,5 +78,6 @@ def _adjust(frame: np.ndarray, lighting: float, noise: float, seed: int) -> np.n
     """Apply a lighting change and noise, keeping pixel values within 0 to 255."""
     pixels = frame.astype(np.float32) * lighting
     if noise > 0:
-        pixels += np.random.default_rng(seed).normal(0, noise, frame.shape)
+        rng = np.random.default_rng(seed)
+        pixels += rng.standard_normal(frame.shape, dtype=np.float32) * noise
     return np.clip(pixels, 0, 255).astype(np.uint8)

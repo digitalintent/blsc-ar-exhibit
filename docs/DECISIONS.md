@@ -16,6 +16,32 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **The completed count is kept in the mode's logic,** so it lasts until the mode is reset or switched (a "session"). It isn't stored anywhere.
 
+## 2026-12-10: Background subtraction (#10)
+
+**The background is the average of the first 30 frames (one second at 30 fps).** Until then the detector reports nobody, and vision's status says "learning the empty floor (n of 30 frames)" with `ok: true`. An average needs one running sum in memory. A median of the first N frames would ignore someone walking through, but means keeping N full frames, too much memory on modest hardware. Staff re-learn with the floor empty, so a person in view while learning is an operator mistake that "re-learn background" fixes.
+
+**The background adapts slowly, but never where something is detected.** Where nothing is found (and a margin around it), the background moves 0.1% of the way towards each new frame, so it follows gradual changes such as daylight with a time constant of about half a minute at 30 fps. Detected pixels are not updated at all, so a person standing still is never absorbed. The cost is that an object left on the floor stays a "person" until staff re-learn (V-5), which we prefer over people fading away.
+
+**Whole-room lighting changes are cancelled by scaling the background to the frame's median colour.** The median of each colour channel is the floor's colour as long as people cover less than half the image. This handles flicker and the room getting brighter or darker in one line, without re-learning.
+
+**Pixels are compared in colour, using whichever channel changed most,** so a red shirt on a grey floor is found even if its brightness matches. The mask is tidied with a small opening (removes specks) and closing (fills holes). The brush is only 3 pixels across at working size, because a bigger one joins people standing side by side.
+
+**The detector works on a copy shrunk to 320 pixels wide.** It's about 5 ms per frame on a laptop, whatever the camera resolution, and positions are fractions of the image, so they don't change. A frame whose working size changes (a different aspect ratio) restarts learning, with a log line. Grey and four-channel frames are converted to BGR rather than rejected.
+
+**`background` is the default detector for frame sources.** `dark_blobs` stays selectable for the lesson.
+
+**Detectors' `explain()` returns a mask, and vision draws the picture.** The image is composed in `vision/explain.py` from three parts: the camera picture (only under `raw` or `blurred`), the detector's mask, and a ring on each detection. Only one function reads the camera frame, and it returns nothing unless the setting is `raw` or `blurred` (an unrecognised value counts as no picture). The mask is reduced to yes/no pixels before use, so even a detector that returned the camera frame from `explain()` could only produce a flat silhouette under `mask`. Tests check that no pixel of a distinctive checked shirt survives under `mask` or `hidden`, including with such a leaky detector.
+
+**`hidden` shows the detection rings on black, with no mask.** "Not shown" means no image of people at all, and a mask is a silhouette. The rings still show that the computer found people, so the how-it-works view isn't blank.
+
+**`blurred` shrinks the picture to 20 pixels wide and stretches it back.** Only patches of colour about 1/16 of the image across survive, so faces and logos can't be made out at any camera resolution. This is stronger and more predictable than a Gaussian blur of a fixed size.
+
+**Explain images are 320 pixels wide, keep the camera's shape, and are JPEG quality 70.** A mask or hidden image is 3 to 5 KB of base64; a detailed camera picture under `raw` will be larger, an estimated 10 to 25 KB. At the default 5 per second that's negligible on the local network.
+
+**Explain frames are produced in the detection loop, at most `explain_rate` per second, from the latest frame.** Vision keeps a reference to the latest frame only while the view is on, and drops it when the view is turned off. Building one never stops detection: an error is logged once and that explain frame is skipped.
+
+**The simulated source sends explain frames too: the rings on black,** as if `hidden`, at 320 × 180. That gives the game's how-it-works view (#14) something to show under `pnpm dev`, at no privacy cost since there's no camera.
+
 ## 2026-12-10: Mouse and touch stand-in input (#9)
 
 **It runs with `pnpm dev:mouse`, not alongside vision.** Two sources sending `detections` at once would interleave, and the game would see people flicker between the two lists. So `pnpm dev:mouse` starts the server, game and panel with the mouse page instead of vision.
