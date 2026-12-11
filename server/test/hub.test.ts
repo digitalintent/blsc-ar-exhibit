@@ -330,3 +330,49 @@ describe("settings (SPEC.md S-3)", () => {
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
   });
 });
+
+describe("logging for diagnosing problems later (SPEC.md R-5)", () => {
+  const status = (fields: object) =>
+    JSON.stringify({ v: 0, type: "status", t: 1, ok: true, ...fields });
+
+  it("logs when a component starts or stops working and mode changes, not every status", () => {
+    const game = connectAs("game");
+    logs = [];
+    hub.receive(game, status({ component: "game", mode: "dots" }));
+    hub.receive(game, status({ component: "game", mode: "dots" }));
+    hub.receive(game, status({ component: "game", mode: "constellation" }));
+    hub.receive(
+      game,
+      status({ component: "game", mode: "constellation", ok: false, message: "No camera" }),
+    );
+    expect(logs).toEqual([
+      "game is working: -",
+      "game mode is dots",
+      "game mode is constellation",
+      "game has a problem: No camera",
+    ]);
+  });
+
+  it("logs vision's detector changes", () => {
+    const vision = connectAs("vision");
+    logs = [];
+    hub.receive(vision, status({ component: "vision", detector: "background" }));
+    hub.receive(vision, status({ component: "vision", detector: "dark_blobs" }));
+    expect(logs).toEqual([
+      "vision is working: -",
+      "vision detector is background",
+      "vision detector is dark_blobs",
+    ]);
+  });
+
+  it("logs staff commands", () => {
+    const panel = connectAs("panel");
+    logs = [];
+    hub.receive(panel, JSON.stringify({ v: 0, type: "set_mode", mode: "constellation" }));
+    hub.receive(panel, JSON.stringify({ v: 0, type: "relearn_background" }));
+    expect(logs).toEqual([
+      'panel sent set_mode {"mode":"constellation"}',
+      "panel sent relearn_background {}",
+    ]);
+  });
+});

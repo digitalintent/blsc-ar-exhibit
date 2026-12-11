@@ -86,7 +86,27 @@ export class Hub {
     const message = result.message;
 
     if (ROUTES[message.type].handledByServer) this.handle(connection, info, message);
+    if (LOGGED_COMMANDS.has(message.type)) {
+      const { v: _v, type, ...fields } = message;
+      this.log(`${label(info)} sent ${type} ${JSON.stringify(fields)}`);
+    }
     this.relay(message, connection);
+  }
+
+  /**
+   * Log when a component starts or stops working, and mode or detector
+   * changes. The game runs in a browser with no log file of its own, so this
+   * is where its problems are recorded (SPEC.md R-5).
+   */
+  private logStatusChange(info: ClientInfo, before: Status | undefined, after: Status): void {
+    const who = label(info);
+    if (before?.ok !== after.ok) {
+      this.log(`${who} ${after.ok ? "is working" : "has a problem"}: ${after.message ?? "-"}`);
+    }
+    if (after.mode && after.mode !== before?.mode) this.log(`${who} mode is ${after.mode}`);
+    if (after.detector && after.detector !== before?.detector) {
+      this.log(`${who} detector is ${after.detector}`);
+    }
   }
 
   /** Send the current connection list to every panel (SPEC.md S-4). */
@@ -116,6 +136,7 @@ export class Hub {
         this.broadcastConnections();
         break;
       case "status":
+        this.logStatusChange(info, info.status, message);
         info.status = message;
         break;
       case "auth":
@@ -210,6 +231,16 @@ export class Hub {
 }
 
 const ALL_COMPONENTS: readonly Component[] = ["vision", "game", "panel", "server", "tool"];
+
+/** Staff commands worth a line in the server log, to explain what happened later. */
+const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
+  "set_mode",
+  "reset_mode",
+  "set_detector",
+  "relearn_background",
+  "set_explain_view",
+  "request_corners",
+]);
 
 /**
  * Compare passwords in constant time, so response timing doesn't reveal how
