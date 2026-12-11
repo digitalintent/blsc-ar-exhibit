@@ -2,6 +2,20 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: Constellation mode (#12)
+
+**A star is covered when anyone is within 0.4 m of its centre, and stars are at least 1 m apart.** Spacing more than twice the capture radius means one person can never cover two stars, so a constellation of N stars needs N people (or more) standing in the right places. Star centres stay 0.4 m from the tape so nobody has to stand on the edge.
+
+**Every star must be covered at the same moment for 0.8 s, and anyone stepping off restarts the hold from zero.** Someone walking across a star at normal speed is on it for about 0.6 s, so passing through doesn't complete it. We didn't add a grace period for detector blinks: the floor's smoothing already keeps a marker for 0.3 s through a missed detection.
+
+**The number of stars is the number of people (1 to 8), counted when a constellation is made.** The count is the most people seen in the last 1.5 s, because two people standing close can merge into one blob for a moment. On a floor too small for that many stars at 1 m spacing, it places as many as fit.
+
+**Mid-round changes only apply at the next constellation, with one exception.** People joining don't change the stars: they just help. But if there have been too few people to cover every star for 4 s, the round can't be won, so the stars are swapped for a smaller constellation (not counted as completed). An empty floor therefore ends up with a single star, ready for the next visitor. If staff change the floor size, a fresh constellation is placed straight away, because the old stars could be off the floor.
+
+**Stars are placed by throwing random darts and keeping those far enough from the others,** trying several times and keeping the best attempt. It is simple to explain and fast enough for 8 stars. The random source can be passed in, so tests get the same stars every run. Stars are then put in nearest-neighbour order so the lines between lit stars make a tidy shape.
+
+**The completed count is kept in the mode's logic,** so it lasts until the mode is reset or switched (a "session"). It isn't stored anywhere.
+
 ## 2026-12-10: Mouse and touch stand-in input (#9)
 
 **It runs with `pnpm dev:mouse`, not alongside vision.** Two sources sending `detections` at once would interleave, and the game would see people flicker between the two lists. So `pnpm dev:mouse` starts the server, game and panel with the mouse page instead of vision.
