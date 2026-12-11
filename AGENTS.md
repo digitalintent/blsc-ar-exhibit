@@ -75,7 +75,8 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | `pnpm dev` | **Development.** Starts the server, the game and panel dev servers (live reload), and vision with simulated people. Open the game at <http://localhost:5173> and the panel at <http://localhost:5174/panel/>. |
 | `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist`. |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
-| `pnpm vision -- --help` | Vision options: server URL, source, number of simulated people, rate. |
+| `pnpm vision -- --help` | Vision options: server URL, source, detector, number of simulated people, rate. |
+| `pnpm vision -- --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. Keep clips of real people outside the repo (PR-3). |
 
 Server settings come from environment variables:
 
