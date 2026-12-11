@@ -2,6 +2,20 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-10: States of matter mode (#13)
+
+**How close the group is = the median distance from each person to their nearest neighbour, in metres.** It works for any number of people, and the median ignores one person standing off on their own. It's eased with a 0.3 s time constant so detection jitter doesn't show.
+
+**Solid below 0.6 m, gas above 1.5 m, liquid in between, with 5 cm of hysteresis either side.** 0.6 m is about arm's length, so a huddle is a solid. To change state, the gap has to go 5 cm past a line, so a group standing right on a line doesn't flicker.
+
+**On a crowded floor the gas line comes closer.** Ten people can't stand 1.5 m apart on a 4 × 3 m floor. So the gas line is at most 0.8 of the gap people would have if they spread evenly over the floor (the square root of the floor area per person). It never comes closer than 0.3 m above the solid line, so there's always room to be a liquid. The solid line stays fixed because huddling doesn't need room. As a result, 50 people packed onto a 4 × 3 m floor are a solid, whatever they do.
+
+**0 people: a calm, dim gas drifting slowly, with "Step onto the floor to begin". 1 person: a gas, with "Bring a friend!".** One particle on its own has nothing to be near, so it can only be a gas, and that's also a nudge to play together. A change between nobody, one person and a group only counts once it has lasted 0.5 s. While a group briefly drops below two people (a detection blink), the last measured gap and group size are kept, so the state doesn't jump.
+
+**Players are the heat and the attractors.** Gas particles speed up near players. In a liquid, each particle flows in a swirling pool around its nearest player. In a solid, the particles lock into one honeycomb lattice around the middle of the group and vibrate there. When the group freezes, each lattice place goes to the nearest free particle so they don't criss-cross the floor.
+
+**300 particles, all physics in `mode.ts`.** The particle simulation is cheap (no particle-to-particle forces) and takes an injectable random source, so tests are repeatable. The scene only draws circles with Phaser Graphics and two text objects.
+
 ## 2026-12-10: Constellation mode (#12)
 
 **A star is covered when anyone is within 0.4 m of its centre, and stars are at least 1 m apart.** Spacing more than twice the capture radius means one person can never cover two stars, so a constellation of N stars needs N people (or more) standing in the right places. Star centres stay 0.4 m from the tape so nobody has to stand on the edge.
