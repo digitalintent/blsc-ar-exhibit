@@ -9,7 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from vision.contract import REPO_ROOT, SCHEMA_DIR, ContractError, is_valid, message_types, validate
+from vision.contract import (
+    REPO_ROOT,
+    SCHEMA_DIR,
+    ContractError,
+    default_settings,
+    is_valid,
+    message_types,
+    validate,
+)
 
 EXAMPLES_DIR = REPO_ROOT / "contract" / "examples"
 
@@ -79,3 +87,7 @@ def test_error_message_says_where_the_problem_is() -> None:
     }
     with pytest.raises(ContractError, match="detections/0/x"):
         validate(bad)
+
+
+def test_default_settings_are_complete_and_valid() -> None:
+    validate({"v": 0, "type": "settings", "settings": default_settings()})

@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_SETTINGS,
   createMessage,
   messageTypes,
   parseMessage,
@@ -84,5 +85,13 @@ describe("createMessage", () => {
     const message: MessageOf<"set_mode"> = createMessage("set_mode", { mode: "constellation" });
     expect(message).toEqual({ v: 0, type: "set_mode", mode: "constellation" });
     expect(validateMessage(message).ok).toBe(true);
+  });
+});
+
+describe("DEFAULT_SETTINGS", () => {
+  it("is a complete, valid set of settings", () => {
+    expect(validateMessage(createMessage("settings", { settings: DEFAULT_SETTINGS })).ok).toBe(
+      true,
+    );
   });
 });

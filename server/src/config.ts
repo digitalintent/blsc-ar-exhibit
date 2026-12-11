@@ -7,6 +7,10 @@
  *              the staff network can open the operator panel. The server must
  *              never be exposed to the internet (SPEC.md S-5).
  *   DATA_DIR   Where configuration and calibration are stored (default ./data).
+ *   PANEL_PASSWORD
+ *              Staff password for the operator panel (SPEC.md P-6). Needed to
+ *              see camera images and change settings. If unset, nobody can log
+ *              in: the panel still works, but those parts stay locked.
  */
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +21,7 @@ export interface ServerConfig {
   port: number;
   host: string;
   dataDir: string;
+  panelPassword?: string;
   /** Built game page (game/dist), served at "/". */
   gameDir: string;
   /** Built operator panel (panel/dist), served at "/panel/". */
@@ -28,6 +33,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     port: Number(env.PORT ?? 8080),
     host: env.HOST ?? "127.0.0.1",
     dataDir: resolve(env.DATA_DIR ?? join(REPO_ROOT, "data")),
+    ...(env.PANEL_PASSWORD ? { panelPassword: env.PANEL_PASSWORD } : {}),
     gameDir: join(REPO_ROOT, "game", "dist"),
     panelDir: join(REPO_ROOT, "panel", "dist"),
   };

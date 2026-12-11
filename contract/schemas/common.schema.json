@@ -23,14 +23,23 @@
     "point": {
       "description": "A point in the camera image, normalized 0 to 1, origin top left: [x, y].",
       "type": "array",
-      "prefixItems": [{ "$ref": "#/$defs/unit" }, { "$ref": "#/$defs/unit" }],
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/unit"
+        },
+        {
+          "$ref": "#/$defs/unit"
+        }
+      ],
       "minItems": 2,
       "maxItems": 2
     },
     "corners": {
       "description": "The four tape corners of the play area in the camera image, in order: top left, top right, bottom right, bottom left (as seen in the image).",
       "type": "array",
-      "items": { "$ref": "#/$defs/point" },
+      "items": {
+        "$ref": "#/$defs/point"
+      },
       "minItems": 4,
       "maxItems": 4
     },
@@ -38,8 +47,14 @@
       "description": "Image width and height in pixels: [width, height].",
       "type": "array",
       "prefixItems": [
-        { "type": "integer", "minimum": 1 },
-        { "type": "integer", "minimum": 1 }
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
       ],
       "minItems": 2,
       "maxItems": 2
@@ -54,6 +69,125 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*$",
       "maxLength": 64
+    },
+    "liveImage": {
+      "description": "How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.",
+      "type": "string",
+      "enum": ["raw", "blurred", "mask", "hidden"]
+    },
+    "floorSize": {
+      "description": "Size of the taped play area in metres. The game uses it for the floor's aspect ratio (SPEC.md G-1) and for distances.",
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "color": {
+      "description": "A colour as #rrggbb.",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "backgroundDetectorSettings": {
+      "description": "Tuning for the background subtraction detector (SPEC.md V-4).",
+      "type": "object",
+      "required": ["threshold", "min_area"],
+      "properties": {
+        "threshold": {
+          "description": "How different a pixel must be from the learned empty floor to count as changed, 1 to 255.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "min_area": {
+          "description": "Smallest blob reported as a person, as a fraction of the image area. Smaller blobs are ignored as noise.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        }
+      }
+    },
+    "exhibitSettings": {
+      "title": "ExhibitSettings",
+      "description": "Every setting staff can change from the operator panel. The server stores them (SPEC.md S-3); defaults are in contract/defaults/settings.json.",
+      "type": "object",
+      "required": [
+        "live_image",
+        "attract_after_seconds",
+        "floor",
+        "tape_color",
+        "explain_rate",
+        "background"
+      ],
+      "properties": {
+        "live_image": {
+          "$ref": "#/$defs/liveImage"
+        },
+        "attract_after_seconds": {
+          "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "floor": {
+          "$ref": "#/$defs/floorSize"
+        },
+        "tape_color": {
+          "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",
+          "$ref": "#/$defs/color"
+        },
+        "explain_rate": {
+          "description": "Explain frames per second while the how-it-works view is on (SPEC.md C-4a).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 15
+        },
+        "background": {
+          "$ref": "#/$defs/backgroundDetectorSettings"
+        }
+      }
+    },
+    "exhibitSettingsChange": {
+      "title": "ExhibitSettingsChange",
+      "description": "Some of the exhibit settings. Each setting given replaces the stored one whole (floor and background included); settings left out are unchanged.",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "live_image": {
+          "$ref": "#/$defs/liveImage"
+        },
+        "attract_after_seconds": {
+          "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "floor": {
+          "$ref": "#/$defs/floorSize"
+        },
+        "tape_color": {
+          "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",
+          "$ref": "#/$defs/color"
+        },
+        "explain_rate": {
+          "description": "Explain frames per second while the how-it-works view is on (SPEC.md C-4a).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 15
+        },
+        "background": {
+          "$ref": "#/$defs/backgroundDetectorSettings"
+        }
+      }
     }
   }
 }

@@ -1,0 +1,14 @@
+{
+  "v": 0,
+  "type": "settings",
+  "settings": {
+    "live_image": "mask",
+    "attract_after_seconds": 30,
+    "tape_color": "#0050ff",
+    "explain_rate": 5,
+    "background": {
+      "threshold": 30,
+      "min_area": 0.002
+    }
+  }
+}

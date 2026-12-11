@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/auth_result.schema.json",
+  "title": "auth_result",
+  "description": "Whether an auth attempt succeeded (SPEC.md P-6). Server → the panel that sent auth.",
+  "type": "object",
+  "required": ["v", "type", "ok"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "auth_result"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "message": {
+      "description": "Why login failed, when ok is false.",
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

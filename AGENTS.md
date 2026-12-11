@@ -77,6 +77,15 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
 | `pnpm vision -- --help` | Vision options: server URL, source, number of simulated people, rate. |
 
-Server settings come from environment variables: `PORT` (default 8080), `HOST` (default `127.0.0.1`; use `0.0.0.0` on the exhibit so staff phones can reach the panel) and `DATA_DIR` (default `./data`).
+Server settings come from environment variables:
+
+- `PORT` (default 8080).
+- `HOST` (default `127.0.0.1`). Use `0.0.0.0` on the exhibit so staff phones can reach the panel.
+- `DATA_DIR` (default `./data`).
+- `PANEL_PASSWORD`: the staff password for the operator panel. It's needed to see camera images and change settings (`SPEC.md` P-6). If it isn't set, nobody can log in.
+
+Exhibit settings that staff change from the panel (live image, attract timeout, floor size and so on) are stored by the server in `DATA_DIR/config.json`. Defaults are in `contract/defaults/settings.json`.
+
+Decisions that aren't obvious from the code or the spec are recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md). Add an entry when you make one.
 
 Pieces marked `WALKING SKELETON` in the code are placeholders for MVP work. Replace them; don't build on them.

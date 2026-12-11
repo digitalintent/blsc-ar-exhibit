@@ -17,7 +17,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
 from vision import CONTRACT_VERSION
-from vision.contract import ContractError, validate
+from vision.contract import ContractError, default_settings, validate
 from vision.simulated import SimulatedFloor
 
 log = logging.getLogger("vision")
@@ -35,6 +35,8 @@ class VisionApp:
         self.rate = rate
         self.detector = "simulated"
         self.explain_view = False
+        # Exhibit settings (SPEC.md S-3). Defaults until the server sends its own.
+        self.settings = default_settings()
         self._sent_times: list[float] = []
 
     def next_detections(self, now: float) -> dict:
@@ -78,6 +80,10 @@ class VisionApp:
             log.warning("Detector %r is not available yet", incoming["detector"])
         elif kind == "relearn_background":
             log.info("Nothing to re-learn: the simulated source has no background")
+        elif kind == "settings":
+            self.settings = incoming["settings"]
+        elif kind == "error":
+            log.warning("Server rejected a message from vision: %s", incoming["message"])
         return None
 
 

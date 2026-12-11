@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/error.schema.json",
+  "title": "error_message",
+  "description": "The server rejected a message from this client, and why. Clients show or log it and never reply to it. Server → one client. (Titled error_message so the generated TypeScript type does not shadow the built-in Error.)",
+  "type": "object",
+  "required": ["v", "type", "message"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "error"
+    },
+    "message": {
+      "description": "What went wrong, in plain language.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "rejected_type": {
+      "description": "The type of the rejected message, if it had a known one.",
+      "type": "string",
+      "maxLength": 64
+    }
+  }
+}

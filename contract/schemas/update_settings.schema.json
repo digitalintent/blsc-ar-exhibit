@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/update_settings.schema.json",
+  "title": "update_settings",
+  "description": "Change some settings. Only logged-in panels may send this; the server stores the result and sends settings to everyone (SPEC.md S-3, P-6). Panel → server.",
+  "type": "object",
+  "required": ["v", "type", "settings"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "update_settings"
+    },
+    "settings": {
+      "$ref": "common.schema.json#/$defs/exhibitSettingsChange"
+    }
+  }
+}

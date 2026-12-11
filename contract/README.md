@@ -19,8 +19,15 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 | `corners_result`     | vision → panel, game           | The corners found (or why not)             | V-7, P-4  |
 | `set_calibration`    | panel → server (stored) → game | Accept corners as the calibration          | G-1, S-3  |
 | `set_explain_view`   | panel → game, vision           | Show or hide the how-it-works view         | G-9       |
+| `auth`               | panel → server                 | Staff log in with the panel password       | P-6       |
+| `auth_result`        | server → that panel            | Whether the login worked                   | P-6       |
+| `update_settings`    | logged-in panel → server       | Change some settings                       | C-4b, S-3 |
+| `settings`           | server → all                   | All current settings (on connect, change)  | C-4b, S-3 |
+| `error`              | server → one client            | A message was rejected, and why            | C-4       |
 
-`common.schema.json` holds shared building blocks (points, timestamps, names) and is not a message.
+`common.schema.json` holds shared building blocks (points, timestamps, names, settings) and is not a message.
+
+`defaults/settings.json` holds the default exhibit settings (`SPEC.md` C-4b). Both sides test that it is valid, and TypeScript gets it as `DEFAULT_SETTINGS`.
 
 ## Rules
 
@@ -29,12 +36,16 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 - Within a version, changes are **additive only**: new optional fields or new message types. Consumers ignore fields and message types they do not recognise.
 - A breaking change increments `v` and updates `SPEC.md` section 6.
 
+## Logging in
+
+Camera-derived images (`explain_frame`) reach a panel only after it sends `auth` with the right password, and only logged-in panels may send `update_settings` (`SPEC.md` P-6). The server's password comes from the `PANEL_PASSWORD` environment variable. If it is not set, nobody can log in.
+
 ## Changing the contract
 
 In one pull request:
 
 1. Edit or add the schema in `schemas/`.
 2. Add examples in `examples/<type>/`: at least one `valid_*.json`, and an `invalid_*.json` for each rule worth protecting. Name invalid examples after the rule they break.
-3. Regenerate the TypeScript types: `pnpm --filter @blsc/contract generate`.
+3. Regenerate the TypeScript types (and `DEFAULT_SETTINGS`): `pnpm --filter @blsc/contract generate`.
 4. Update `SPEC.md` section 6 and the table above.
 5. Run `pnpm check`. Both the Python and TypeScript contract tests run every example.

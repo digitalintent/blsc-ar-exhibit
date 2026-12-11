@@ -1,0 +1,7 @@
+{
+  "v": 0,
+  "type": "update_settings",
+  "settings": {
+    "live_image": "hidden"
+  }
+}

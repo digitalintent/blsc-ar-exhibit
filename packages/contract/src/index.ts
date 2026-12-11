@@ -7,12 +7,14 @@
  *   - types for every message (generated from the schemas)
  *   - `parseMessage` / `validateMessage` to check incoming messages
  *   - `createMessage` to build outgoing ones
+ *   - `DEFAULT_SETTINGS`, the exhibit settings used until the server sends its own
  */
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { ContractMessages } from "./generated/messages.ts";
 import { schemas } from "./generated/schemas.ts";
 
 export type * from "./generated/messages.ts";
+export { DEFAULT_SETTINGS } from "./generated/defaults.ts";
 
 /** Contract version carried in every message as `"v"` (SPEC.md C-2). */
 export const CONTRACT_VERSION = 0;

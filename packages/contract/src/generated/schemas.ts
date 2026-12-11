@@ -3,6 +3,60 @@
 
 /** The contract JSON Schemas, keyed by name. */
 export const schemas = {
+  "auth": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/auth.schema.json",
+    "title": "auth",
+    "description": "Staff log in on the operator panel. The server checks the password and replies with auth_result. Only logged-in panels receive camera-derived images and may change settings (SPEC.md P-6). Panel → server.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "password"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "auth"
+      },
+      "password": {
+        "description": "The staff password (the server's PANEL_PASSWORD).",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    }
+  },
+  "auth_result": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/auth_result.schema.json",
+    "title": "auth_result",
+    "description": "Whether an auth attempt succeeded (SPEC.md P-6). Server → the panel that sent auth.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "ok"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "auth_result"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "message": {
+        "description": "Why login failed, when ok is false.",
+        "type": "string",
+        "maxLength": 500
+      }
+    }
+  },
   "common": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/common.schema.json",
@@ -80,6 +134,136 @@ export const schemas = {
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9_-]*$",
         "maxLength": 64
+      },
+      "liveImage": {
+        "description": "How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.",
+        "type": "string",
+        "enum": [
+          "raw",
+          "blurred",
+          "mask",
+          "hidden"
+        ]
+      },
+      "floorSize": {
+        "description": "Size of the taped play area in metres. The game uses it for the floor's aspect ratio (SPEC.md G-1) and for distances.",
+        "type": "object",
+        "required": [
+          "width",
+          "height"
+        ],
+        "properties": {
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "color": {
+        "description": "A colour as #rrggbb.",
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      },
+      "backgroundDetectorSettings": {
+        "description": "Tuning for the background subtraction detector (SPEC.md V-4).",
+        "type": "object",
+        "required": [
+          "threshold",
+          "min_area"
+        ],
+        "properties": {
+          "threshold": {
+            "description": "How different a pixel must be from the learned empty floor to count as changed, 1 to 255.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "min_area": {
+            "description": "Smallest blob reported as a person, as a fraction of the image area. Smaller blobs are ignored as noise.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5
+          }
+        }
+      },
+      "exhibitSettings": {
+        "title": "ExhibitSettings",
+        "description": "Every setting staff can change from the operator panel. The server stores them (SPEC.md S-3); defaults are in contract/defaults/settings.json.",
+        "type": "object",
+        "required": [
+          "live_image",
+          "attract_after_seconds",
+          "floor",
+          "tape_color",
+          "explain_rate",
+          "background"
+        ],
+        "properties": {
+          "live_image": {
+            "$ref": "#/$defs/liveImage"
+          },
+          "attract_after_seconds": {
+            "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "floor": {
+            "$ref": "#/$defs/floorSize"
+          },
+          "tape_color": {
+            "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",
+            "$ref": "#/$defs/color"
+          },
+          "explain_rate": {
+            "description": "Explain frames per second while the how-it-works view is on (SPEC.md C-4a).",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 15
+          },
+          "background": {
+            "$ref": "#/$defs/backgroundDetectorSettings"
+          }
+        }
+      },
+      "exhibitSettingsChange": {
+        "title": "ExhibitSettingsChange",
+        "description": "Some of the exhibit settings. Each setting given replaces the stored one whole (floor and background included); settings left out are unchanged.",
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "live_image": {
+            "$ref": "#/$defs/liveImage"
+          },
+          "attract_after_seconds": {
+            "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "floor": {
+            "$ref": "#/$defs/floorSize"
+          },
+          "tape_color": {
+            "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",
+            "$ref": "#/$defs/color"
+          },
+          "explain_rate": {
+            "description": "Explain frames per second while the how-it-works view is on (SPEC.md C-4a).",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 15
+          },
+          "background": {
+            "$ref": "#/$defs/backgroundDetectorSettings"
+          }
+        }
       }
     }
   },
@@ -252,6 +436,37 @@ export const schemas = {
             ]
           }
         }
+      }
+    }
+  },
+  "error": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/error.schema.json",
+    "title": "error_message",
+    "description": "The server rejected a message from this client, and why. Clients show or log it and never reply to it. Server → one client. (Titled error_message so the generated TypeScript type does not shadow the built-in Error.)",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "message"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "error"
+      },
+      "message": {
+        "description": "What went wrong, in plain language.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "rejected_type": {
+        "description": "The type of the rejected message, if it had a known one.",
+        "type": "string",
+        "maxLength": 64
       }
     }
   },
@@ -477,6 +692,29 @@ export const schemas = {
       }
     }
   },
+  "settings": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/settings.schema.json",
+    "title": "settings",
+    "description": "The current exhibit settings, all of them. The server sends this to every component when it connects and to everyone after any change (SPEC.md S-3). Server → all.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "settings"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "settings"
+      },
+      "settings": {
+        "$ref": "common.schema.json#/$defs/exhibitSettings"
+      }
+    }
+  },
   "status": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/status.schema.json",
@@ -575,6 +813,29 @@ export const schemas = {
       "explain_view": {
         "description": "Game only. Whether the how-it-works view is showing.",
         "type": "boolean"
+      }
+    }
+  },
+  "update_settings": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/update_settings.schema.json",
+    "title": "update_settings",
+    "description": "Change some settings. Only logged-in panels may send this; the server stores the result and sends settings to everyone (SPEC.md S-3, P-6). Panel → server.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "settings"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "update_settings"
+      },
+      "settings": {
+        "$ref": "common.schema.json#/$defs/exhibitSettingsChange"
       }
     }
   }

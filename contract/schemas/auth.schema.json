@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/auth.schema.json",
+  "title": "auth",
+  "description": "Staff log in on the operator panel. The server checks the password and replies with auth_result. Only logged-in panels receive camera-derived images and may change settings (SPEC.md P-6). Panel → server.",
+  "type": "object",
+  "required": ["v", "type", "password"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "auth"
+    },
+    "password": {
+      "description": "The staff password (the server's PANEL_PASSWORD).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  }
+}

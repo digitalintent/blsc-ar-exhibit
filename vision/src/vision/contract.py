@@ -22,6 +22,7 @@ from referencing import Registry, Resource
 # vision/src/vision/contract.py -> repo root is three folders up from this package.
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_DIR = REPO_ROOT / "contract" / "schemas"
+DEFAULT_SETTINGS_FILE = REPO_ROOT / "contract" / "defaults" / "settings.json"
 
 # Files in SCHEMA_DIR that hold shared definitions rather than a message type.
 _NOT_MESSAGES = {"common"}
@@ -88,3 +89,8 @@ def is_valid(message: Any) -> bool:
     except ContractError:
         return False
     return True
+
+
+def default_settings() -> dict[str, Any]:
+    """The exhibit settings to use until the server sends its own (a fresh copy each call)."""
+    return json.loads(DEFAULT_SETTINGS_FILE.read_text(encoding="utf-8"))

@@ -1,0 +1,6 @@
+{
+  "v": 0,
+  "type": "auth_result",
+  "ok": false,
+  "message": "Wrong password."
+}

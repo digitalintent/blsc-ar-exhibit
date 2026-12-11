@@ -5,7 +5,7 @@ import random
 from websockets.asyncio.server import serve
 
 from vision.app import VisionApp, run
-from vision.contract import is_valid
+from vision.contract import default_settings, is_valid
 from vision.simulated import SimulatedFloor
 
 
@@ -41,6 +41,14 @@ def test_explain_view_follows_the_command() -> None:
     app = make_app()
     app.handle({"v": 0, "type": "set_explain_view", "enabled": True}, now=1.0)
     assert app.explain_view is True
+
+
+def test_settings_start_as_defaults_and_follow_the_server() -> None:
+    app = make_app()
+    assert app.settings == default_settings()
+    changed = {**default_settings(), "live_image": "hidden"}
+    app.handle({"v": 0, "type": "settings", "settings": changed}, now=1.0)
+    assert app.settings["live_image"] == "hidden"
 
 
 def test_connects_says_hello_and_sends_detections() -> None:
