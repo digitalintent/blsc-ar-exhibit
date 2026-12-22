@@ -48,7 +48,7 @@ export function cornerPreview(corners: Corners, frame: FrameSize = DEFAULT_FRAME
 }
 
 /** Corners as text, e.g. "Top left: 12%, 8%", for staff who can't see the drawing well. */
-export function describeCorners(corners: Corners): string[] {
+export function describeCorners(corners: Corners | []): string[] {
   return corners.map(
     ([x, y], i) => `${CORNER_NAMES[i]}: ${Math.round(x * 100)}%, ${Math.round(y * 100)}%`,
   );

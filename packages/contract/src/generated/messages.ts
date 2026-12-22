@@ -187,11 +187,11 @@ export interface CornersResult {
   t: number;
   corners: Corners | null;
   /**
-   * Why corners could not be found, when corners is null.
+   * Why corners could not be found, when corners is null. With corners, a warning that they are a best guess staff should check.
    */
   message?: string;
   /**
-   * When corners is null: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is too small to count.
+   * When corners is null or a best guess: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is too small to count.
    *
    * @maxItems 12
    */

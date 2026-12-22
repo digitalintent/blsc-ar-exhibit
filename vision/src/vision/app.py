@@ -230,7 +230,7 @@ class VisionApp:
         self._corners_requested_at = None
         self._corners_frame = None  # don't keep the frame any longer than needed
         if found is not None:
-            log.info("Found the tape corners: %s", found)
+            log.info("Found the tape corners: %s %s", found, reason or "")
         else:
             log.info("No tape corners: %s Tape seen: %s", reason, describe_marks(marks))
         return corners_message(now, found, reason, marks)
@@ -336,13 +336,12 @@ def message(kind: str, **fields: object) -> dict:
 def corners_message(
     now: float, corners: list | None, reason: str | None, marks: Sequence[TapeMark] = ()
 ) -> dict:
-    """A corners_result message: the corners, or None, why not and the tape seen."""
-    if corners is not None:
-        return message("corners_result", t=now, corners=corners)
+    """A corners_result message: the corners, or None, any message for staff and the tape seen."""
     seen = {"marks": [asdict(mark) for mark in marks]} if marks else {}
-    return message(
-        "corners_result", t=now, corners=None, message=reason or "No corners found.", **seen
-    )
+    if corners is None:
+        reason = reason or "No corners found."
+    why = {"message": reason} if reason else {}
+    return message("corners_result", t=now, corners=corners, **why, **seen)
 
 
 def describe_marks(marks: Sequence[TapeMark]) -> str:

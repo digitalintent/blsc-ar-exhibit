@@ -57,7 +57,7 @@ let settings: ExhibitSettings | undefined;
 let settingsEdited = false;
 /** Corners vision found, waiting for staff to accept or reject them. */
 let pendingCorners: Corners | undefined;
-/** The tape vision saw when it couldn't find all four corners. */
+/** The tape vision saw, if it couldn't find all four corners or had to guess. */
 let tapeMarks: TapeMark[] = [];
 let cornersTimer: ReturnType<typeof setTimeout> | undefined;
 /** The latest how-it-works picture, as a data URL. Only kept while logged in. */
@@ -167,9 +167,9 @@ function receive(message: Message): void {
     case "corners_result":
       clearTimeout(cornersTimer);
       pendingCorners = message.corners ?? undefined;
-      tapeMarks = message.corners ? [] : (message.marks ?? []);
+      tapeMarks = message.marks ?? [];
       page.cornersMessage.textContent = message.corners
-        ? "Check the corners sit on the tape, then accept or reject."
+        ? (message.message ?? "Check the corners sit on the tape, then accept or reject.")
         : `No corners found: ${message.message ?? "no reason given"}`;
       break;
     case "explain_frame":
@@ -338,7 +338,8 @@ function renderCorners(): void {
   for (const flag of markFlags(tapeMarks, frame)) parts.push(...flagShapes(flag, width, height));
   svg.replaceChildren(...parts);
 
-  const lines = pendingCorners ? describeCorners(pendingCorners) : describeMarks(tapeMarks);
+  const lines =
+    tapeMarks.length > 0 ? describeMarks(tapeMarks) : describeCorners(pendingCorners ?? []);
   page.cornersList.replaceChildren(
     ...lines.map((text) => {
       const li = document.createElement("li");
@@ -507,6 +508,7 @@ page.acceptCorners.addEventListener("click", () => {
   if (!pendingCorners) return;
   if (sendMessage(send.setCalibration(pendingCorners))) {
     pendingCorners = undefined;
+    tapeMarks = [];
     page.cornersMessage.textContent = "Calibration saved. Check the game status above.";
     render();
   }
@@ -514,6 +516,7 @@ page.acceptCorners.addEventListener("click", () => {
 
 page.rejectCorners.addEventListener("click", () => {
   pendingCorners = undefined;
+  tapeMarks = [];
   page.cornersMessage.textContent = "Corners rejected. The old calibration stays.";
   render();
 });

@@ -140,7 +140,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports each blob as a `person` detection. A setting chooses which point of the blob is reported: its middle, for a camera looking straight down, or its lowest part (the feet), for a camera at an angle. Thresholds and minimum blob size are configurable.
 - **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor).
 - **V-6 (MVP)** Switch the active detector at runtime on command, without restarting the game.
-- **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. If all four can't be found, say why and report the tape that was seen, so staff can tell which corner needs fixing. Tape colour is configurable.
+- **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. If four patches of tape are seen but some are small or unclear, return a best guess with a warning for staff to check. If all four can't be found, say why. In both cases report the tape that was seen, so staff can tell which corner needs fixing. Tape colour is configurable.
 - **V-8 (MVP)** Accept a recorded video file as the frame source in place of a camera, for development and tests.
 - **V-9 (Later)** ML person detector behind the same interface, able to run on CPU. Reports `confidence`.
 - **V-10 (Later)** Additional detectors (fiducial markers, hands, pose) behind the same interface.
