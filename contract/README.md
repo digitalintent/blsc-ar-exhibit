@@ -16,7 +16,7 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 | `set_detector`       | panel → vision                 | Switch detector                            | V-6, P-3  |
 | `relearn_background` | panel → vision                 | Re-learn the empty floor                   | V-5, P-3  |
 | `request_corners`    | panel → vision                 | Find the tape corners                      | V-7, P-4  |
-| `corners_result`     | vision → panel, game           | The corners found (or why not)             | V-7, P-4  |
+| `corners_result`     | vision → panel, game           | The corners found, a best guess or why not | V-7, P-4  |
 | `set_calibration`    | panel → server (stored) → game | Accept corners as the calibration          | G-1, S-3  |
 | `set_explain_view`   | panel → game, vision           | Show or hide the how-it-works view         | G-9       |
 | `auth`               | panel → server                 | Staff log in with the panel password       | P-6       |

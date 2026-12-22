@@ -180,6 +180,13 @@ export const schemas = {
         "type": "string",
         "pattern": "^#[0-9a-fA-F]{6}$"
       },
+      "trackPoint": {
+        "description": "Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.",
+        "enum": [
+          "middle",
+          "feet"
+        ]
+      },
       "backgroundDetectorSettings": {
         "description": "Tuning for the background subtraction detector (SPEC.md V-4).",
         "type": "object",
@@ -213,6 +220,7 @@ export const schemas = {
           "floor_rotation",
           "tape_color",
           "explain_rate",
+          "track_point",
           "background"
         ],
         "properties": {
@@ -240,6 +248,9 @@ export const schemas = {
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 15
+          },
+          "track_point": {
+            "$ref": "#/$defs/trackPoint"
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"
@@ -276,6 +287,9 @@ export const schemas = {
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 15
+          },
+          "track_point": {
+            "$ref": "#/$defs/trackPoint"
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"
@@ -370,9 +384,43 @@ export const schemas = {
         ]
       },
       "message": {
-        "description": "Why corners could not be found, when corners is null.",
+        "description": "Why corners could not be found, when corners is null. With corners, a warning that they are a best guess staff should check.",
         "type": "string",
         "maxLength": 500
+      },
+      "marks": {
+        "description": "When corners is null or a best guess: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "$ref": "#/$defs/tapeMark"
+        }
+      }
+    },
+    "$defs": {
+      "tapeMark": {
+        "description": "A patch of tape colour. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is smaller than tape should look.",
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "kind"
+        ],
+        "properties": {
+          "x": {
+            "$ref": "common.schema.json#/$defs/unit"
+          },
+          "y": {
+            "$ref": "common.schema.json#/$defs/unit"
+          },
+          "kind": {
+            "enum": [
+              "corner",
+              "unclear",
+              "small"
+            ]
+          }
+        }
       }
     }
   },

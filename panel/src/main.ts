@@ -10,7 +10,7 @@
  * after login, and the page only shows them while logged in.
  */
 import { browserServerUrl, connect, type Client } from "@blsc/client";
-import type { Corners, ExhibitSettings, Message } from "@blsc/contract";
+import type { Corners, ExhibitSettings, Message, TapeMark } from "@blsc/contract";
 import {
   controlStates,
   detectorChoices,
@@ -18,7 +18,16 @@ import {
   type Choice,
   type Control,
 } from "./controls.ts";
-import { cornerPreview, describeCorners, DEFAULT_FRAME, explainImageUrl } from "./corners.ts";
+import {
+  cornerPreview,
+  DEFAULT_FRAME,
+  describeCorners,
+  describeMarks,
+  explainImageUrl,
+  markFlags,
+  previewSize,
+  type Flag,
+} from "./corners.ts";
 import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "./login.ts";
 import * as send from "./messages.ts";
 import {
@@ -27,6 +36,7 @@ import {
   LIVE_IMAGE_CHOICES,
   readForm,
   toForm,
+  TRACK_POINT_CHOICES,
   type FieldName,
   type SettingsForm,
 } from "./settings.ts";
@@ -46,6 +56,8 @@ let settings: ExhibitSettings | undefined;
 let settingsEdited = false;
 /** Corners vision found, waiting for staff to accept or reject them. */
 let pendingCorners: Corners | undefined;
+/** The tape vision saw, if it couldn't find all four corners or had to guess. */
+let tapeMarks: TapeMark[] = [];
 let cornersTimer: ReturnType<typeof setTimeout> | undefined;
 /** The latest how-it-works picture, as a data URL. Only kept while logged in. */
 let explainUrl: string | undefined;
@@ -75,6 +87,8 @@ const page = {
   cornersResult: $("corners-result"),
   cornersSvg: document.getElementById("corners-svg") as unknown as SVGSVGElement,
   cornersList: $("corners-list"),
+  cornersButtons: $("corners-buttons"),
+  cornersPictureHint: $("corners-picture-hint"),
   acceptCorners: $<HTMLButtonElement>("accept-corners"),
   rejectCorners: $<HTMLButtonElement>("reject-corners"),
   loginForm: $<HTMLFormElement>("login-form"),
@@ -89,20 +103,19 @@ const page = {
   settingsMessage: $("settings-message"),
   liveImage: $<HTMLSelectElement>("live_image"),
   floorRotation: $<HTMLSelectElement>("floor_rotation"),
+  trackPoint: $<HTMLSelectElement>("track_point"),
 };
 
-for (const choice of LIVE_IMAGE_CHOICES) {
-  const option = document.createElement("option");
-  option.value = choice.value;
-  option.textContent = choice.label;
-  page.liveImage.append(option);
+/** Fill a dropdown in the settings form with its choices. */
+function fillSelect(
+  select: HTMLSelectElement,
+  choices: readonly { value: string | number; label: string }[],
+): void {
+  for (const { value, label } of choices) select.append(new Option(label, String(value)));
 }
-for (const choice of FLOOR_ROTATION_CHOICES) {
-  const option = document.createElement("option");
-  option.value = String(choice.value);
-  option.textContent = choice.label;
-  page.floorRotation.append(option);
-}
+fillSelect(page.liveImage, LIVE_IMAGE_CHOICES);
+fillSelect(page.floorRotation, FLOOR_ROTATION_CHOICES);
+fillSelect(page.trackPoint, TRACK_POINT_CHOICES);
 
 // ---------------------------------------------------------------------------
 // The connection.
@@ -145,8 +158,9 @@ function receive(message: Message): void {
     case "corners_result":
       clearTimeout(cornersTimer);
       pendingCorners = message.corners ?? undefined;
+      tapeMarks = message.marks ?? [];
       page.cornersMessage.textContent = message.corners
-        ? "Check the corners sit on the tape, then accept or reject."
+        ? (message.message ?? "Check the corners sit on the tape, then accept or reject.")
         : `No corners found: ${message.message ?? "no reason given"}`;
       break;
     case "explain_frame":
@@ -269,45 +283,92 @@ function renderChoices(
   );
 }
 
+/** Colours for the flags on tape vision saw, by how sure it was. */
+const FLAG_COLOURS: Record<TapeMark["kind"], string> = {
+  corner: "#5fd38a",
+  unclear: "#ffb347",
+  small: "#ff6b6b",
+};
+
+/** The corners found (if any), and flags on the tape seen if vision had to guess or gave up. */
 function renderCorners(): void {
-  page.cornersResult.hidden = !pendingCorners;
-  if (!pendingCorners) return;
+  page.cornersResult.hidden = !pendingCorners && tapeMarks.length === 0;
+  if (page.cornersResult.hidden) return;
+  page.cornersButtons.hidden = !pendingCorners; // nothing to accept if some are missing
+  // The mask shows no tape, so only a camera picture helps staff find it.
+  const showsCamera = settings?.live_image === "raw" || settings?.live_image === "blurred";
+  page.cornersPictureHint.hidden = !!explainUrl && showsCamera;
 
   // Behind the corners: the latest how-it-works picture if logged in and one
   // has arrived, otherwise a plain rectangle standing in for the camera frame.
   const frame = explainUrl ? explainFrameSize : DEFAULT_FRAME;
-  const preview = cornerPreview(pendingCorners, frame);
+  const { width, height } = previewSize(frame);
   const svg = page.cornersSvg;
-  svg.setAttribute("viewBox", `0 0 ${preview.width} ${preview.height}`);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
   const parts: SVGElement[] = [];
   if (explainUrl) {
-    parts.push(
-      svgElement("image", { href: explainUrl, width: preview.width, height: preview.height }),
-    );
+    parts.push(svgElement("image", { href: explainUrl, width, height }));
   } else {
-    parts.push(svgElement("rect", { width: preview.width, height: preview.height, fill: "#333" }));
+    parts.push(svgElement("rect", { width, height, fill: "#333" }));
   }
-  parts.push(
-    svgElement("polygon", {
-      points: preview.polygon,
-      fill: "rgba(77, 163, 255, 0.25)",
-      stroke: "#4da3ff",
-      "stroke-width": 2,
-    }),
-  );
-  for (const point of preview.points) {
-    parts.push(svgElement("circle", { cx: point.x, cy: point.y, r: 5, fill: "#ffb347" }));
+  if (pendingCorners) {
+    const preview = cornerPreview(pendingCorners, frame);
+    parts.push(
+      svgElement("polygon", {
+        points: preview.polygon,
+        fill: "rgba(77, 163, 255, 0.25)",
+        stroke: "#4da3ff",
+        "stroke-width": 2,
+      }),
+    );
+    for (const point of preview.points) {
+      parts.push(svgElement("circle", { cx: point.x, cy: point.y, r: 5, fill: "#ffb347" }));
+    }
   }
+  for (const flag of markFlags(tapeMarks, frame)) parts.push(...flagShapes(flag, width, height));
   svg.replaceChildren(...parts);
 
+  // With flags on the picture, the list explains them. Otherwise it lists the corners.
+  const lines =
+    pendingCorners && tapeMarks.length === 0
+      ? describeCorners(pendingCorners)
+      : describeMarks(tapeMarks);
   page.cornersList.replaceChildren(
-    ...describeCorners(pendingCorners).map((text) => {
+    ...lines.map((text) => {
       const li = document.createElement("li");
       li.textContent = text;
       return li;
     }),
   );
+}
+
+/** A ring round the tape with a numbered disc beside it, kept inside the picture. */
+function flagShapes(flag: Flag, width: number, height: number): SVGElement[] {
+  const colour = FLAG_COLOURS[flag.kind];
+  const x = flag.x + (flag.x > width / 2 ? -17 : 17);
+  const y = flag.y + (flag.y > height / 2 ? -13 : 13);
+  const number = svgElement("text", {
+    x,
+    y: y + 4,
+    fill: "#111",
+    "font-size": 11,
+    "font-weight": "bold",
+    "text-anchor": "middle",
+  });
+  number.textContent = flag.label;
+  return [
+    svgElement("circle", {
+      cx: flag.x,
+      cy: flag.y,
+      r: 8,
+      fill: "none",
+      stroke: colour,
+      "stroke-width": 2.5,
+    }),
+    svgElement("circle", { cx: x, cy: y, r: 8, fill: colour }),
+    number,
+  ];
 }
 
 function svgElement(tag: string, attributes: Record<string, string | number>): SVGElement {
@@ -346,6 +407,7 @@ const FIELDS: FieldName[] = [
   "floor_rotation",
   "tape_color",
   "explain_rate",
+  "track_point",
   "threshold",
   "min_area",
 ];
@@ -427,6 +489,7 @@ page.relearn.addEventListener("click", () => {
 page.findCorners.addEventListener("click", () => {
   if (!sendMessage(send.requestCorners())) return;
   pendingCorners = undefined;
+  tapeMarks = [];
   page.cornersMessage.textContent = "Looking for the corners…";
   clearTimeout(cornersTimer);
   cornersTimer = setTimeout(() => {
@@ -439,6 +502,7 @@ page.acceptCorners.addEventListener("click", () => {
   if (!pendingCorners) return;
   if (sendMessage(send.setCalibration(pendingCorners))) {
     pendingCorners = undefined;
+    tapeMarks = [];
     page.cornersMessage.textContent = "Calibration saved. Check the game status above.";
     render();
   }
@@ -446,6 +510,7 @@ page.acceptCorners.addEventListener("click", () => {
 
 page.rejectCorners.addEventListener("click", () => {
   pendingCorners = undefined;
+  tapeMarks = [];
   page.cornersMessage.textContent = "Corners rejected. The old calibration stays.";
   render();
 });

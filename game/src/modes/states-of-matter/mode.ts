@@ -5,10 +5,10 @@
  * different is how close together the particles are and how much they move:
  *
  *   - In a SOLID the particles are packed close and locked in a neat
- *     pattern (a lattice). They can only wobble on the spot.
+ *     pattern (a lattice). They can only sway on the spot.
  *   - In a LIQUID they are still close, but they slide past each other,
  *     so the liquid flows.
- *   - In a GAS they are far apart and zoom around, bouncing off the walls.
+ *   - In a GAS they are far apart and fly around, bouncing off the walls.
  *
  * Here the visitors are the particles. Spread out and you're a gas, move
  * closer and you're a liquid, huddle together and you freeze into a solid.
@@ -47,9 +47,11 @@ export const MIN_LIQUID_BAND_M = 0.3;
  * Hysteresis: to change state, the gap has to go this far past a line.
  * Standing right on a line doesn't make the state flicker back and forth.
  */
-export const HYSTERESIS_M = 0.05;
+export const HYSTERESIS_M = 0.08;
 /** How quickly the measured gap follows the players. Bigger is calmer but slower. */
-export const GAP_SMOOTHING_S = 0.3;
+export const GAP_SMOOTHING_S = 0.5;
+/** Once the state has changed, it stays at least this long, so the screen can't flip back and forth. */
+export const MIN_STATE_S = 1.5;
 /**
  * How long the number of players (none, one, a group) must stay changed
  * before we believe it. Stops a detection blink from changing anything.
@@ -58,45 +60,46 @@ export const PRESENCE_HOLD_S = 0.5;
 /** The gap we use when there's nobody to be near (0 or 1 players). Always a gas. */
 export const LONELY_GAP_M = 2.5;
 
-/** How many particles to draw. Keep it modest so old computers manage 60 fps. */
-export const PARTICLE_COUNT = 300;
+/**
+ * How the particles move. The picture often reaches the projector as a
+ * compressed video stream, a moment late. So everything is slow and smooth,
+ * with no random shaking: that looks like noise and breaks up in the stream.
+ * Solid is slowest, liquid flows a bit faster, gas is fastest and steady.
+ */
+
+/** How many particles to draw. Few enough to leave plenty of empty floor. */
+export const PARTICLE_COUNT = 160;
 /** Longest step the particles take at once, so a slow frame can't fling them. */
 export const MAX_STEP_S = 0.1;
+/** No particle in a solid or liquid moves faster than this (m/s), even when the state changes. */
+export const GATHER_SPEED = 0.4;
+/** How strongly particles head for their place (per second). Bigger is quicker. */
+export const PULL_PER_S = 1;
+/** How quickly particles take up a new speed (per second). Smaller is smoother. */
+export const SPEED_EASE_PER_S = 4;
 
-/** Gas: how fast particles fly (m/s). */
-export const GAS_SPEED = 1.2;
-/** Gas with nobody on the floor: a calm, slow drift while we wait. */
-export const CALM_SPEED = 0.25;
-/** Players are the heat: gas particles this close to someone speed up. */
-export const HEAT_RADIUS_M = 0.8;
-/** How much faster particles go right next to a player (1 = twice as fast). */
-export const HEAT_BOOST = 1;
-/** How quickly gas particles get up to speed (per second). */
-export const SPEED_EASE_PER_S = 3;
-/** How much gas particles change direction at random (radians per √second). */
-export const GAS_WOBBLE = 1.5;
+/** Gas: every particle flies at this one steady speed (m/s). */
+export const GAS_SPEED = 0.35;
+/** Gas with nobody on the floor: an even slower drift while we wait. */
+export const CALM_SPEED = 0.12;
+/** How much gas particles drift off a straight line (radians per √second). */
+export const GAS_WOBBLE = 0.2;
 
 /** Liquid: particles flow in a pool this big around each player. */
-export const LIQUID_RADIUS_M = 0.6;
-/** Liquid: how hard particles are pulled to their spot in the pool. */
-export const LIQUID_PULL = 6;
-/** Liquid: how much particles' movement is slowed (stops them overshooting). */
-export const LIQUID_DAMPING = 2.5;
+export const LIQUID_RADIUS_M = 0.5;
 /** Liquid: how fast the pool swirls (radians per second, on average). */
-export const LIQUID_SWIRL = 0.6;
-/** Liquid: random jiggle (m/s per √second). */
-export const LIQUID_JITTER = 0.6;
+export const LIQUID_SWIRL = 0.25;
 
 /** Solid: gap between neighbouring particles in the lattice. Shrinks to fit a small floor. */
-export const LATTICE_GAP_M = 0.14;
+export const LATTICE_GAP_M = 0.09;
 /** Solid: the crystal is never wider than this share of the floor's shorter side. */
 export const CRYSTAL_SHARE_OF_FLOOR = 0.9;
-/** Solid: spring pulling each particle to its place in the lattice. */
-export const SOLID_SPRING = 40;
-/** Solid: slows particles so they settle into place. */
-export const SOLID_DAMPING = 8;
-/** Solid: random shaking that makes the lattice vibrate (m/s per √second). */
-export const SOLID_VIBRATION = 1.2;
+/** Solid: how far each particle sways around its place in the lattice. */
+export const SOLID_SWAY_M = 0.012;
+/** Solid: how long one sway takes. */
+export const SOLID_SWAY_S = 4;
+/** Solid: how slowly the crystal follows the group, so it glides rather than twitches. */
+export const CRYSTAL_FOLLOW_S = 1;
 
 // ---------------------------------------------------------------------------
 
@@ -112,7 +115,10 @@ export interface Particle {
   /** Velocity in metres per second. */
   vx: number;
   vy: number;
-  /** Liquid: where in the pool around a player this particle flows. */
+  /**
+   * Liquid: where in the pool around a player this particle flows. In a
+   * solid, the angle also decides when in its sway this particle starts.
+   */
   poolAngle: number;
   poolRadius: number;
   poolSwirl: number;
@@ -131,7 +137,7 @@ export class StatesOfMatterLogic implements ModeLogic {
   state: MatterState = "gas";
   /** Nobody, one person or a group (held steady for PRESENCE_HOLD_S). */
   presence: Presence = "empty";
-  /** Seconds since the state last changed. Handy for a little flash on screen. */
+  /** Seconds since the state last changed. A new state has to last MIN_STATE_S. */
   timeInState = 0;
   /** How many times the state has changed since the mode started. */
   stateChanges = 0;
@@ -193,7 +199,14 @@ export class StatesOfMatterLogic implements ModeLogic {
     this.updatePresence(players.length, dt);
     this.updateGap(players, dt);
     this.updateState();
-    if (players.length > 0) this.crystalCentre = middle(players);
+    if (players.length > 0) {
+      const target = middle(players);
+      const share = 1 - Math.exp(-dt / CRYSTAL_FOLLOW_S);
+      this.crystalCentre = {
+        x: this.crystalCentre.x + (target.x - this.crystalCentre.x) * share,
+        y: this.crystalCentre.y + (target.y - this.crystalCentre.y) * share,
+      };
+    }
     this.moveParticles(players, dt);
   }
 
@@ -243,7 +256,7 @@ export class StatesOfMatterLogic implements ModeLogic {
 
   private updateState(): void {
     const next = stateWithHysteresis(this.state, this.gap, this.solidLine, this.gasLine);
-    if (next === this.state) return;
+    if (next === this.state || this.timeInState < MIN_STATE_S) return;
     this.state = next;
     this.timeInState = 0;
     this.stateChanges += 1;
@@ -258,7 +271,7 @@ export class StatesOfMatterLogic implements ModeLogic {
     if (dt === 0) return;
     const latticeGap = this.latticeGap();
     for (const particle of this.particles) {
-      if (this.state === "gas") this.moveGas(particle, players, dt);
+      if (this.state === "gas") this.moveGas(particle, dt);
       else if (this.state === "liquid") this.moveLiquid(particle, players, dt);
       else this.moveSolid(particle, latticeGap, dt);
 
@@ -268,17 +281,9 @@ export class StatesOfMatterLogic implements ModeLogic {
     }
   }
 
-  /**
-   * Gas: fly fast in straight-ish lines and bounce off the walls. Players
-   * are the heat: particles near someone go faster.
-   */
-  private moveGas(particle: Particle, players: readonly FloorPoint[], dt: number): void {
-    let wantedSpeed = this.presence === "empty" ? CALM_SPEED : GAS_SPEED;
-    const nearest = nearestTo(particle, players);
-    if (nearest && nearest.distance < HEAT_RADIUS_M) {
-      wantedSpeed *= 1 + HEAT_BOOST * (1 - nearest.distance / HEAT_RADIUS_M);
-    }
-
+  /** Gas: fly at one steady speed in nearly straight lines, and bounce off the walls. */
+  private moveGas(particle: Particle, dt: number): void {
+    const wantedSpeed = this.presence === "empty" ? CALM_SPEED : GAS_SPEED;
     let speed = Math.hypot(particle.vx, particle.vy);
     let heading = speed > 1e-6 ? Math.atan2(particle.vy, particle.vx) : this.random() * 2 * Math.PI;
     heading += (this.random() - 0.5) * GAS_WOBBLE * Math.sqrt(dt);
@@ -288,46 +293,48 @@ export class StatesOfMatterLogic implements ModeLogic {
   }
 
   /**
-   * Liquid: each particle is pulled to a spot in a pool around the nearest
+   * Liquid: each particle heads for a spot in a pool around the nearest
    * player. The spots slowly swirl, so the particles flow past each other.
    */
   private moveLiquid(particle: Particle, players: readonly FloorPoint[], dt: number): void {
     const centre = nearestTo(particle, players)?.point ?? this.crystalCentre;
     const angle = particle.poolAngle + this.time * particle.poolSwirl;
-    const target = {
-      x: centre.x + Math.cos(angle) * particle.poolRadius,
-      y: centre.y + Math.sin(angle) * particle.poolRadius,
-    };
-    this.pullTowards(particle, target, LIQUID_PULL, LIQUID_DAMPING, LIQUID_JITTER, dt);
+    this.headFor(
+      particle,
+      centre.x + Math.cos(angle) * particle.poolRadius,
+      centre.y + Math.sin(angle) * particle.poolRadius,
+      dt,
+    );
   }
 
   /**
    * Solid: each particle is held in its place in a lattice (a honeycomb
-   * pattern) around the middle of the group, and can only vibrate there.
+   * pattern) around the middle of the group, and can only sway gently there.
    */
   private moveSolid(particle: Particle, latticeGap: number, dt: number): void {
     const slot = this.lattice[particle.latticeSlot] ?? { x: 0, y: 0 };
-    const target = {
-      x: this.crystalCentre.x + slot.x * latticeGap,
-      y: this.crystalCentre.y + slot.y * latticeGap,
-    };
-    this.pullTowards(particle, target, SOLID_SPRING, SOLID_DAMPING, SOLID_VIBRATION, dt);
+    // Each particle starts its sway at a different moment (its pool angle).
+    const sway = particle.poolAngle + (this.time * 2 * Math.PI) / SOLID_SWAY_S;
+    this.headFor(
+      particle,
+      this.crystalCentre.x + slot.x * latticeGap + Math.cos(sway) * SOLID_SWAY_M,
+      this.crystalCentre.y + slot.y * latticeGap + Math.sin(sway) * SOLID_SWAY_M,
+      dt,
+    );
   }
 
-  /** A spring towards `target`, some friction, and a random shake. */
-  private pullTowards(
-    particle: Particle,
-    target: FloorPoint,
-    spring: number,
-    damping: number,
-    shake: number,
-    dt: number,
-  ): void {
-    const kick = shake * Math.sqrt(dt);
-    particle.vx += ((target.x - particle.x) * spring - particle.vx * damping) * dt;
-    particle.vy += ((target.y - particle.y) * spring - particle.vy * damping) * dt;
-    particle.vx += (this.random() - 0.5) * 2 * kick;
-    particle.vy += (this.random() - 0.5) * 2 * kick;
+  /** Glide towards a place: slower when nearly there, and never above GATHER_SPEED. */
+  private headFor(particle: Particle, x: number, y: number, dt: number): void {
+    let wantedX = (x - particle.x) * PULL_PER_S;
+    let wantedY = (y - particle.y) * PULL_PER_S;
+    const wantedSpeed = Math.hypot(wantedX, wantedY);
+    if (wantedSpeed > GATHER_SPEED) {
+      wantedX *= GATHER_SPEED / wantedSpeed;
+      wantedY *= GATHER_SPEED / wantedSpeed;
+    }
+    const ease = Math.min(1, SPEED_EASE_PER_S * dt);
+    particle.vx += (wantedX - particle.vx) * ease;
+    particle.vy += (wantedY - particle.vy) * ease;
   }
 
   /** Keep every particle on the floor, bouncing back like a ball off a wall. */

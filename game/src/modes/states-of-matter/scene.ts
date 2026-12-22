@@ -3,14 +3,18 @@
  * with faint graph-paper lines, the particles, a ring on each player, a
  * thermometer, and the state's name in big letters with a short hint.
  *
- * - Particles glow in the state's colour: hot orange-red gas, blue liquid,
+ * - Particles take the state's colour: hot orange-red gas, blue liquid,
  *   icy white solid.
  * - Bonds are drawn between close particles: a tight lattice of lines in a
- *   solid, a few flickering ones in a liquid, none in a gas. It shows the
+ *   solid, a few loose ones in a liquid, none in a gas. It shows the
  *   science rather than only naming it.
  * - The thermometer on the right rises as the players spread out (more
  *   space between particles means hotter), with marks where the substance
  *   freezes and boils.
+ *
+ * The picture often reaches the projector as a compressed video stream, a
+ * moment late. So particles are small with empty bench between them, and
+ * colours and bonds fade rather than flash.
  *
  * All the rules are in `mode.ts`. This file only draws, so the look can be
  * changed freely (SPEC.md section 3). Every colour and size is a constant
@@ -42,15 +46,17 @@ const TEXT_SHADOW = "#0b1620";
 const THERMOMETER_GLASS = 0xdfe9f2;
 const THERMOMETER_MARK = 0x8fb4cf;
 
-const PARTICLE_RADIUS_METRES = 0.04;
+const PARTICLE_RADIUS_METRES = 0.016;
+/** Never smaller than this on screen, or a low-quality stream loses them. */
+const PARTICLE_MIN_PIXELS = 3;
 const PLAYER_RING_METRES = 0.25;
 /** Particles closer than this are joined by a bond: solids and liquids. */
 const SOLID_BOND_METRES = LATTICE_GAP_M * 1.3;
-const LIQUID_BOND_METRES = LATTICE_GAP_M * 0.9;
-/** How long the title grows and shrinks after a change of state, in seconds. */
-const POP_SECONDS = 0.4;
+const LIQUID_BOND_METRES = LATTICE_GAP_M * 1.1;
+/** How long the colour takes to change with the state, in seconds. A slow fade, not a flash. */
+const COLOUR_FADE_SECONDS = 0.7;
 /** How quickly the thermometer catches up with the players, per second. */
-const THERMOMETER_EASE = 3;
+const THERMOMETER_EASE = 1.5;
 
 export default class StatesOfMatterScene extends ModeScene {
   private logic!: StatesOfMatterLogic;
@@ -59,6 +65,8 @@ export default class StatesOfMatterScene extends ModeScene {
   private hint!: Phaser.GameObjects.Text;
   /** Thermometer level, 0 (cold) to 1 (hot), eased so it moves smoothly. */
   private level = 1;
+  /** The colour on screen, fading towards the state's colour. */
+  private colour: Rgb = toRgb(LOOKS.gas.colour);
 
   create(): void {
     this.logic = new StatesOfMatterLogic();
@@ -67,19 +75,30 @@ export default class StatesOfMatterScene extends ModeScene {
     this.title = this.add.text(0, 0, "", font).setOrigin(0.5, 0);
     this.hint = this.add.text(0, 0, "", { ...font, fontStyle: WEIGHT.bold }).setOrigin(0.5, 0);
     this.level = 1;
+    this.colour = toRgb(LOOKS.gas.colour);
   }
 
   updateMode(dt: number): void {
     this.logic.update(this.people, dt, this.floorSize);
     const look = LOOKS[this.logic.state];
 
+    const colour = this.fadeColour(look.colour, dt);
+
     this.graphics.clear();
     this.drawBench();
-    this.drawBonds(look.colour);
-    this.drawParticles(look.colour);
+    this.drawBonds(colour);
+    this.drawParticles(colour);
     this.drawPlayers();
-    this.drawThermometer(dt, look.colour);
+    this.drawThermometer(dt, colour);
     this.drawText(look);
+  }
+
+  private fadeColour(target: number, dt: number): number {
+    const share = 1 - Math.exp(-dt / COLOUR_FADE_SECONDS);
+    const goal = toRgb(target);
+    this.colour = this.colour.map((now, i) => now + (goal[i]! - now) * share) as Rgb;
+    const [red, green, blue] = this.colour.map(Math.round) as Rgb;
+    return (red << 16) | (green << 8) | blue;
   }
 
   /** A dark bench with faint graph-paper lines every half metre. */
@@ -88,7 +107,7 @@ export default class StatesOfMatterScene extends ModeScene {
     const floor = this.floorOnScreen();
     g.fillStyle(BENCH_COLOUR, 1);
     g.fillRect(floor.x, floor.y, floor.width, floor.height);
-    g.lineStyle(1, GRID_COLOUR, 0.18);
+    g.lineStyle(1, GRID_COLOUR, 0.1);
     const step = this.metresToPixels(GRID_METRES);
     if (step < 4) return;
     for (let x = floor.x + step; x < floor.x + floor.width; x += step) {
@@ -106,18 +125,19 @@ export default class StatesOfMatterScene extends ModeScene {
     const reach = state === "solid" ? SOLID_BOND_METRES : LIQUID_BOND_METRES;
     const reach2 = reach * reach;
     const particles = this.logic.particles;
-    this.graphics.lineStyle(
-      Math.max(this.metresToPixels(0.015), 1.5),
-      colour,
-      state === "solid" ? 0.55 : 0.3,
-    );
+    const thickness = Math.max(this.metresToPixels(0.006), 1.5);
+    const strongest = state === "solid" ? 0.45 : 0.35;
     for (let i = 0; i < particles.length; i++) {
       const a = particles[i]!;
       for (let j = i + 1; j < particles.length; j++) {
         const b = particles[j]!;
         const dx = a.x - b.x;
         const dy = a.y - b.y;
-        if (dx * dx + dy * dy > reach2) continue;
+        const distance2 = dx * dx + dy * dy;
+        if (distance2 > reach2) continue;
+        // Bonds fade in as particles come close, so they don't blink on and off.
+        const closeness = Math.min(1, 3 * (1 - Math.sqrt(distance2) / reach));
+        this.graphics.lineStyle(thickness, colour, strongest * closeness);
         const from = this.toScreen(a);
         const to = this.toScreen(b);
         this.graphics.lineBetween(from.x, from.y, to.x, to.y);
@@ -125,16 +145,11 @@ export default class StatesOfMatterScene extends ModeScene {
     }
   }
 
-  /** Each particle as a glowing dot. A calm empty floor is drawn dimmer. */
+  /** Each particle as a small solid dot. A calm empty floor is drawn dimmer. */
   private drawParticles(colour: number): void {
     const g = this.graphics;
     const alpha = this.logic.presence === "empty" ? 0.5 : 1;
-    const radius = Math.max(2, this.metresToPixels(PARTICLE_RADIUS_METRES));
-    g.fillStyle(colour, 0.25 * alpha);
-    for (const particle of this.logic.particles) {
-      const { x, y } = this.toScreen(particle);
-      g.fillCircle(x, y, radius * 1.7);
-    }
+    const radius = Math.max(PARTICLE_MIN_PIXELS, this.metresToPixels(PARTICLE_RADIUS_METRES));
     g.fillStyle(colour, alpha);
     for (const particle of this.logic.particles) {
       const { x, y } = this.toScreen(particle);
@@ -142,10 +157,13 @@ export default class StatesOfMatterScene extends ModeScene {
     }
   }
 
-  /** A ring on each player, so they can see themselves among the particles. */
+  /**
+   * A soft ring on each player, so they can see themselves among the
+   * particles. It's faint because it trails behind them by the stream's delay.
+   */
   private drawPlayers(): void {
     const ring = this.metresToPixels(PLAYER_RING_METRES);
-    this.graphics.lineStyle(Math.max(this.metresToPixels(0.03), 3), PLAYER_COLOUR, 0.85);
+    this.graphics.lineStyle(Math.max(this.metresToPixels(0.02), 3), PLAYER_COLOUR, 0.45);
     for (const person of this.people) {
       const { x, y } = this.toScreen(person);
       this.graphics.strokeCircle(x, y, ring);
@@ -206,26 +224,32 @@ export default class StatesOfMatterScene extends ModeScene {
     const words =
       presence === "group" ? { title: look.name, hint: look.hint } : PRESENCE_TEXT[presence];
 
-    // Big enough to read across a room on a projector.
-    const titleSize = Math.round(Math.min(width * 0.11, height * 0.13));
-    const pop = Math.max(0, 1 - this.logic.timeInState / POP_SECONDS);
+    // Big enough to read across a room, but never wider than the floor.
+    const floorWidth = this.floorOnScreen().width;
+    const titleSize = Math.round(Math.min(floorWidth * 0.085, height * 0.1));
     this.title
       .setText(words.title)
       .setFontSize(titleSize)
       .setColor(presence === "empty" ? "#ffffff" : css(look.colour))
       .setStroke(TEXT_SHADOW, Math.max(4, titleSize / 10))
-      .setScale(1 + 0.25 * pop)
       .setPosition(width / 2, height * 0.04);
 
-    const hintSize = Math.round(titleSize * 0.3);
+    const hintSize = Math.round(titleSize * 0.4);
     this.hint
       .setText(words.hint)
       .setFontSize(hintSize)
       .setStroke(TEXT_SHADOW, Math.max(3, hintSize / 6))
-      .setWordWrapWidth(width * 0.9)
+      .setWordWrapWidth(floorWidth * 0.9)
       .setAlign("center")
       .setPosition(width / 2, height * 0.04 + titleSize * 1.15);
   }
+}
+
+/** Red, green and blue, each 0 to 255. */
+type Rgb = [number, number, number];
+
+function toRgb(colour: number): Rgb {
+  return [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
 }
 
 function clamp01(value: number): number {

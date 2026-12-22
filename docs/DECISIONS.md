@@ -2,6 +2,30 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-22: A calmer States of matter for a streamed projector
+
+**Design for a compressed picture that arrives a moment late.** At the first on-site test the game reached the projector over the internet, and States of matter was hard to look at. Its sizes suited a big floor: on the 2.2 × 1.8 m floor, 300 particles with their glow covered more area than the floor itself. The random shaking on every frame is also what video compression handles worst.
+
+**Small, few and slow.** 160 particles under half the old width, with no glow, so most of the floor is empty. Solid particles only sway in place (about 1 cm/s), liquid flows at about 10 cm/s, and every gas particle flies at a steady 35 cm/s (it was 120, and up to 240 near players). Players no longer heat the gas, because that made its speed uneven. Nothing random shakes. This replaces the particle numbers and "players are the heat" in the #13 entry below.
+
+**Changes are slow fades.** A state lasts at least 1.5 s, the gap is smoothed over 0.5 s and needs to go 8 cm past a line. Colours and bonds fade, and the title no longer jumps. Rings on players are faint, since with a delay they trail behind people. This makes a state change up to a second or so slower to show, which reads better than one that flips.
+
+## 2026-12-22: Corners can be a best guess
+
+**If four patches of tape are seen but fail the strict checks, vision offers them as a best guess instead of refusing.** This loosens "a corner needs tape along both edges" (#11). At the first on-site test the camera was on a ladder. The two far marks were plainly there, but looked too small to pass, so calibration was impossible. Staff already check the corners on the picture before accepting them, so a good guess beats no answer.
+
+**A guess is never presented as certain.** It always comes with a warning and a flag on each patch, and vision still refuses if it can't tell which patches are the corners. The risk is a partly covered corner, where the guess lands on the tape that still shows: up to about 9 cm out in simulation on the 2.2 × 1.8 m floor.
+
+**Each patch is judged by its own shape.** With a corner missing, the outline round all the tape joins up the wrong points. So vision fits the smallest triangle round each patch and calls it a corner if tape runs along two of the sides. That holds however much the angle squashes the L.
+
+## 2026-12-22: Track feet for a camera at an angle
+
+**A `track_point` setting chooses what vision reports for each person: the middle of their outline (the default) or their feet.** The final exhibit's camera should look straight down, where the middle is right. For the proof of concept the camera is on a ladder at one side. From there the middle of a standing person lines up with floor well behind them: in a simulation of the 2.2 × 1.8 m floor, 0.4 to 1 m out, which is enough to miss a star or fall off the floor. Their feet are on the floor, so they land within 20 cm.
+
+**"Feet" is the middle of the lowest 15% of the blob in the picture.** That is simple to explain, and needs no knowledge of where the camera is, so vision still knows nothing about the floor. It needs the camera the right way up. It is a setting rather than automatic because vision can't tell how the camera is mounted.
+
+**What it doesn't fix:** from a low angle, someone in front can hide another person's feet, or their blobs can merge into one. Only a higher camera helps with that.
+
 ## 2026-12-21: Constellation uses real constellations
 
 **The stars on the floor are part of a real constellation, one star per person.** Reed asked for more realism: visitors should feel like small parts of a vast sky. `game/src/modes/constellation/sky.ts` lays out a piece of one of 26 well-known constellations, joined by its real lines, scaled up to fill the floor, north up and east on the left, as the sky looks from the ground. Lines between lit stars are the constellation's own. When it's done, the view zooms out to the whole constellation among its neighbouring stars, with the players' stars still gold, and shows its name ("Auriga, the Charioteer"). The celebration is longer (6.5 s) to make room for this.

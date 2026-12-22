@@ -1,8 +1,8 @@
 """The simplest possible people detector: find dark patches on a bright floor.
 
 It turns the picture grey, marks every pixel darker than a fixed level, groups
-neighbouring marked pixels into blobs and reports the centre of each big
-enough blob as a person.
+neighbouring marked pixels into blobs and reports each big enough blob as a
+person.
 
 It is easy to fool: shadows, dark floor markings and dark clothes on a dark
 floor all go wrong. That is useful for the exhibit's lesson, and it is enough
@@ -13,7 +13,7 @@ subtraction detector (SPEC.md V-4) is the one meant for real use.
 import cv2
 import numpy as np
 
-from vision.detectors.base import Detector, as_bgr, blob_centres
+from vision.detectors.base import Detector, as_bgr, blob_positions
 
 # Pixels darker than this (0 = black, 255 = white) count as "something there".
 DARK_LEVEL = 100
@@ -26,7 +26,7 @@ class DarkBlobsDetector(Detector):
     name = "dark_blobs"
 
     def detect(self, frame: np.ndarray) -> list[dict]:
-        return blob_centres(dark_mask(frame), MIN_AREA)
+        return blob_positions(dark_mask(frame), MIN_AREA, self.settings["track_point"])
 
     def explain(self, frame: np.ndarray, detections: list[dict]) -> np.ndarray:
         """The dark-pixel mask: what this detector counts as "something there"."""

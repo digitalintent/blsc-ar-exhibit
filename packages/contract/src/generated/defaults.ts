@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: ExhibitSettings = {
   "floor_rotation": 0,
   "tape_color": "#0050ff",
   "explain_rate": 5,
+  "track_point": "middle",
   "background": {
     "threshold": 30,
     "min_area": 0.002

@@ -99,25 +99,51 @@ def as_bgr(frame: np.ndarray) -> np.ndarray:
     raise ValueError(f"Not an image: array of shape {frame.shape}")
 
 
-def blob_centres(mask: np.ndarray, min_area: float) -> list[dict]:
+FEET_SHARE = 0.15
+"""For "feet": how much of the bottom of a blob counts as feet, as a share of its height."""
+
+
+def blob_positions(mask: np.ndarray, min_area: float, track_point: str = "middle") -> list[dict]:
     """Group a mask into blobs and report each big enough blob as a person.
 
     `mask` is non-zero where a detector saw something. Each connected group
     of marked pixels is one blob. Blobs covering less than `min_area` (a
-    fraction of the image area) are ignored as noise. The centre of each
-    remaining blob becomes a detection (SPEC.md C-3).
+    fraction of the image area) are ignored as noise. Each remaining blob
+    becomes a detection (SPEC.md C-3).
+
+    `track_point` (a setting) says which point of the blob to report:
+
+    - "middle": the blob's centre. Right for a camera looking straight down.
+    - "feet": the middle of its lowest part. From an angle, a standing person
+      hides the floor behind them, so the middle of their outline lines up
+      with a spot on the floor further away than where they stand. Their feet
+      are on the floor, so they line up with the right spot. The camera has
+      to be the right way up, so that feet are the lowest part.
     """
     height, width = mask.shape[:2]
-    count, _labels, stats, centres = cv2.connectedComponentsWithStats((mask > 0).astype(np.uint8))
+    count, labels, stats, centres = cv2.connectedComponentsWithStats((mask > 0).astype(np.uint8))
     min_pixels = min_area * width * height
-    # Label 0 is everything unmarked, so start at 1.
-    return [
-        {
-            "kind": "person",
-            "x": round(float(centres[label][0]) / width, 4),
-            "y": round(float(centres[label][1]) / height, 4),
-            "confidence": None,  # rule-based, so no confidence (SPEC.md C-3)
-        }
-        for label in range(1, count)
-        if stats[label, cv2.CC_STAT_AREA] >= min_pixels
-    ]
+    found = []
+    for label in range(1, count):  # label 0 is everything unmarked
+        if stats[label, cv2.CC_STAT_AREA] < min_pixels:
+            continue
+        x, y = feet(labels, stats[label], label) if track_point == "feet" else centres[label]
+        found.append(
+            {
+                "kind": "person",
+                "x": round(float(x) / width, 4),
+                "y": round(float(y) / height, 4),
+                "confidence": None,  # rule-based, so no confidence (SPEC.md C-3)
+            }
+        )
+    return found
+
+
+def feet(labels: np.ndarray, stats: np.ndarray, label: int) -> tuple[float, float]:
+    """The middle of the lowest part of one blob, in pixels."""
+    left, top, width, height = (int(value) for value in stats[:4])
+    rows = max(1, round(FEET_SHARE * height))
+    first_row = top + height - rows
+    lowest = labels[first_row : top + height, left : left + width] == label
+    ys, xs = np.nonzero(lowest)
+    return left + float(xs.mean()), first_row + float(ys.mean())

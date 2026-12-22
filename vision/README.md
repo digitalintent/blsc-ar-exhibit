@@ -96,11 +96,17 @@ When staff press **Find corners** (`request_corners`), vision looks in the next 
 3. Check each corner has tape running from it along both edges. A hidden corner fails this.
 4. Order the corners top left, top right, bottom right, bottom left, as seen in the image, in normalized coordinates.
 
-If they can't be found, `corners` is null and `message` says why, e.g. "No tape of colour #0050ff in view." or "Found tape in only 3 corners. Is a corner covered or out of view?". Keep anything else of the tape's colour out of view, since it can spoil the outline. The simulated source has no picture, so it always answers null.
+If that fails, vision looks at each patch of tape on its own, and calls it a clear corner (L-shaped), unclear (not L-shaped, partly covered, or something else of that colour) or small. From a camera at an angle, tape at the far end often looks small or unclear. If there are four likely patches, `corners` is a best guess and `message` asks staff to check it before accepting.
+
+Otherwise `corners` is null and `message` says why, e.g. "No tape of colour #0050ff in view." or "Found only 3 clear corners. Is a corner covered or out of view?". Either way, `marks` lists the tape that was seen, and the panel flags each patch on the camera picture. The log lists them too when no corners are found.
+
+Keep anything else of the tape's colour out of view, since it can spoil the outline. The simulated source has no picture, so it always answers null.
 
 ## Background subtraction
 
 The `background` detector spends its first second (30 frames) learning what the empty floor looks like, and reports nobody until it has. Its status says "learning the empty floor" meanwhile. After that, pixels that differ from the learned floor by more than the `background.threshold` setting are marked, tidied up, grouped into blobs, and blobs bigger than `background.min_area` (a fraction of the image) are reported as people.
+
+The `track_point` setting (**Track each person by** on the panel) says which point of a blob is reported. `middle` suits a camera looking straight down. `feet`, the lowest part of the blob, suits a camera at an angle, such as on a ladder: the middle of a standing person lines up with floor well behind them, up to a metre out, while their feet are on the floor. `feet` needs the camera the right way up. If someone's feet are hidden (by another person, or below the picture), they are placed too far away.
 
 It copes with the whole room getting brighter or darker, and slowly follows gradual changes where nobody is standing. Someone standing still isn't absorbed into the floor, because people keep moving a little. Anything that doesn't change at all for a minute is: an object left on the floor, or a "ghost" where someone stood while the floor was being learned (after a restart or a camera reconnect with visitors on the floor). Staff can still press **re-learn background** on the panel (`relearn_background`), with the floor empty, to clear things straight away.
 

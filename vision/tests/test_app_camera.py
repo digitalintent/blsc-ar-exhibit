@@ -97,6 +97,33 @@ def test_corners_are_found_in_the_camera_picture() -> None:
     source.close()
 
 
+def test_the_answer_says_which_tape_was_seen_when_a_corner_is_missing() -> None:
+    picture = floor_frame(tape_corners=SQUARE[:3], size=(1280, 720))
+    app, source, _ = camera_app(FakeCamera(picture=picture))
+    app.handle(REQUEST_CORNERS, now=1.0)
+    next_frame(app, source)
+    reply = app.next_corners_result(now=1.0)
+    assert reply is not None and is_valid(reply)
+    assert reply["corners"] is None
+    assert [mark["kind"] for mark in reply["marks"]] == ["corner"] * 3
+    source.close()
+
+
+def test_a_best_guess_is_sent_with_its_warning() -> None:
+    picture = floor_frame(tape_corners=SQUARE[:3], size=(1280, 720))
+    x, y = round(SQUARE[3][0] * 1280), round(SQUARE[3][1] * 720)
+    picture[y - 9 : y, x : x + 9] = (255, 80, 0)  # a scrap of tape on the last corner
+    app, source, _ = camera_app(FakeCamera(picture=picture))
+    app.handle(REQUEST_CORNERS, now=1.0)
+    next_frame(app, source)
+    reply = app.next_corners_result(now=1.0)
+    assert reply is not None and is_valid(reply)
+    assert reply["corners"] is not None
+    assert "Best guess" in reply["message"]
+    assert len(reply["marks"]) == 4
+    source.close()
+
+
 def test_corners_use_the_tape_colour_setting() -> None:
     picture = floor_frame(play_area=SQUARE, tape_colour=(0, 0, 220))  # red tape
     app, source, _ = camera_app(FakeCamera(picture=picture))

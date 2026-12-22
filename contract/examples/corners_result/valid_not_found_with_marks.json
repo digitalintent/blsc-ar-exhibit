@@ -1,0 +1,29 @@
+{
+  "v": 0,
+  "type": "corners_result",
+  "t": 1733870000,
+  "corners": null,
+  "message": "Found only 2 clear corners and 2 small or unclear patches of tape.",
+  "marks": [
+    {
+      "x": 0.1,
+      "y": 0.1,
+      "kind": "corner"
+    },
+    {
+      "x": 0.9,
+      "y": 0.12,
+      "kind": "corner"
+    },
+    {
+      "x": 0.5,
+      "y": 0.6,
+      "kind": "unclear"
+    },
+    {
+      "x": 0.12,
+      "y": 0.88,
+      "kind": "small"
+    }
+  ]
+}

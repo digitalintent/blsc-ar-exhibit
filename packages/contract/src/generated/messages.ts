@@ -187,9 +187,29 @@ export interface CornersResult {
   t: number;
   corners: Corners | null;
   /**
-   * Why corners could not be found, when corners is null.
+   * Why corners could not be found, when corners is null. With corners, a warning that they are a best guess staff should check.
    */
   message?: string;
+  /**
+   * When corners is null or a best guess: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't.
+   *
+   * @maxItems 12
+   */
+  marks?: TapeMark[];
+}
+/**
+ * A patch of tape colour. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is smaller than tape should look.
+ */
+export interface TapeMark {
+  /**
+   * A number from 0 to 1.
+   */
+  x: number;
+  /**
+   * A number from 0 to 1.
+   */
+  y: number;
+  kind: "corner" | "unclear" | "small";
 }
 /**
  * What the active detector found in one frame, in normalized image coordinates (SPEC.md C-3). Vision (or any stand-in source) → game. Detections have no identity between messages.
@@ -408,6 +428,10 @@ export interface ExhibitSettings {
    * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
    */
   explain_rate: number;
+  /**
+   * Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.
+   */
+  track_point: "middle" | "feet";
   background: BackgroundDetectorSettings;
 }
 /**
@@ -466,5 +490,9 @@ export interface ExhibitSettingsChange {
    * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
    */
   explain_rate?: number;
+  /**
+   * Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.
+   */
+  track_point?: "middle" | "feet";
   background?: BackgroundDetectorSettings;
 }
