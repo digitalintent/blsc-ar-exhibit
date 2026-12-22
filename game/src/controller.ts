@@ -9,6 +9,26 @@ import { ExplainView } from "./explain.ts";
 import type { Floor } from "./floor.ts";
 import type { ModeSwitcher } from "./modes/switcher.ts";
 
+/**
+ * If no frame has been drawn for this long, the picture on the wall has
+ * stopped: report it in status so staff see it on the panel.
+ */
+export const FROZEN_AFTER_SECONDS = 2;
+
+/**
+ * If no frame has been drawn for this long, reload the page (main.ts).
+ *
+ * Why this is needed: Phaser draws each frame from the browser's
+ * requestAnimationFrame, and only asks for the next frame once the current
+ * one has finished. If anything throws while a frame is being drawn (a bug
+ * in a mode, say), the next frame is never asked for and the picture freezes
+ * for good. The status heartbeat runs on its own timer, so it would keep
+ * saying all is well, and the browser is still running, so the supervisor
+ * wouldn't restart it. Reloading starts the game afresh; the error itself is
+ * in the browser's log.
+ */
+export const RELOAD_AFTER_SECONDS = 5;
+
 export class GameController {
   readonly floor: Floor;
   readonly modes: ModeSwitcher;
@@ -18,6 +38,8 @@ export class GameController {
   readonly explain = new ExplainView();
   /** Why the latest calibration or floor size was refused, by which one it was. */
   private readonly problems = new Map<string, string>();
+  /** When the last frame was drawn, in seconds. Undefined before the first one. */
+  private lastFrameAt: number | undefined;
 
   constructor(floor: Floor, modes: ModeSwitcher) {
     this.floor = floor;
@@ -64,15 +86,34 @@ export class GameController {
    * floor. `now` is in seconds.
    */
   tick(now: number): void {
+    this.lastFrameAt = now;
     const people = this.floor.people(now).length;
     const action = this.attract.update(people, this.floor.isLive(now), now);
     if (action === "restart_mode") this.modes.reset();
   }
 
-  /** The game's part of the status heartbeat (SPEC.md S-4, P-5). */
-  status(): StatusFields {
+  /**
+   * Browsers stop drawing pages that can't be seen (another tab in front, a
+   * minimised window). That's on purpose, not a freeze, so call this while
+   * the page is hidden to keep the clock from running out.
+   */
+  pageHidden(now: number): void {
+    this.lastFrameAt = now;
+  }
+
+  /** True if no frame has been drawn for `seconds` (see RELOAD_AFTER_SECONDS). */
+  stoppedDrawing(now: number, seconds: number): boolean {
+    return this.lastFrameAt !== undefined && now - this.lastFrameAt > seconds;
+  }
+
+  /** The game's part of the status heartbeat (SPEC.md S-4, P-5). `now` is in seconds. */
+  status(now: number = Date.now() / 1000): StatusFields {
+    const problems = [...this.problems.values()];
+    if (this.stoppedDrawing(now, FROZEN_AFTER_SECONDS)) {
+      problems.unshift("The game has stopped drawing; reloading it.");
+    }
     const status: StatusFields = {
-      ok: this.problems.size === 0,
+      ok: problems.length === 0,
       modes: this.modes.modes.map(({ id, name, category, description }) => ({
         id,
         name,
@@ -83,8 +124,7 @@ export class GameController {
     };
     if (this.modes.current) status.mode = this.modes.current;
     // The contract allows status messages up to 500 characters.
-    if (this.problems.size > 0)
-      status.message = [...this.problems.values()].join(" ").slice(0, 500);
+    if (problems.length > 0) status.message = problems.join(" ").slice(0, 500);
     return status;
   }
 
