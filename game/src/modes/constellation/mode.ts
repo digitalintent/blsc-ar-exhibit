@@ -1,8 +1,12 @@
 /**
  * Constellation: a cooperative mode. Stars appear on the floor, and
  * everyone works together to stand on all of them at the same time. Hold it
- * for a moment and the constellation is complete: a short celebration, then
- * a new one appears.
+ * for a moment and the constellation is complete: the view zooms out to show
+ * the real constellation they made, then a new one appears.
+ *
+ * The stars are real: part of a real constellation (see `sky.ts`), one star
+ * per person, scaled up to fill the floor. If no piece that big fits the
+ * floor with the stars far enough apart, fewer stars are used.
  *
  * There is no "who" here (SPEC.md G-3). A star is covered when anyone is
  * close enough to it, whoever they are. People can merge, split, come and go
@@ -12,6 +16,18 @@
  * harness in `game/test/harness.ts`. `scene.ts` only draws what this says.
  */
 import type { FloorPoint, FloorSize, ModeInfo, ModeLogic } from "../api.ts";
+import {
+  chartOf,
+  chartToFloor,
+  CONSTELLATIONS,
+  connectedPart,
+  distance,
+  fitView,
+  linesWithin,
+  wholeView,
+  type Constellation,
+  type SkyView,
+} from "./sky.ts";
 
 export const info: ModeInfo = {
   id: "constellation",
@@ -47,8 +63,11 @@ export const MAX_STARS = 8;
  */
 export const HOLD_SECONDS = 0.8;
 
-/** How long the celebration lasts before the next constellation appears. */
-export const CELEBRATION_SECONDS = 2.5;
+/**
+ * How long the celebration lasts before the next constellation appears:
+ * long enough to zoom out and read the constellation's name.
+ */
+export const CELEBRATION_SECONDS = 6.5;
 
 /**
  * Blobs merge when people stand close together, so a single frame's count
@@ -66,11 +85,51 @@ export const TOO_FEW_PEOPLE_SECONDS = 4;
 /** How many random spots to try when placing stars (see `placeStars`). */
 const PLACEMENT_TRIES = 40;
 
+/** How many different parts of one constellation to try fitting on the floor. */
+const PART_TRIES = 4;
+
+/**
+ * Constellations with up to this many more stars than are needed are tried
+ * first, so groups more often get a whole constellation, or most of one.
+ */
+const PREFER_EXTRA_STARS = 4;
+
+/**
+ * Real star patterns are uneven: a few stars of a figure may sit closer
+ * together than people can stand. Such stars are nudged apart by up to this
+ * many metres, which keeps the shape recognisable.
+ */
+export const MAX_NUDGE = 0.35;
+
+/** Rounds of nudging stars apart (see `nudgeApart`). */
+const NUDGE_ROUNDS = 60;
+
+/** A lone star is drawn this much larger than its whole constellation would be. */
+const LONE_STAR_ZOOM = 1.6;
+
 // ---------------------------------------------------------------------------
 
 /** A star on the floor, and whether someone is on it this frame. */
 export interface Star extends FloorPoint {
   covered: boolean;
+}
+
+/** Which real constellation the stars on the floor come from, and how it's laid out. */
+export interface SkyPlacement {
+  constellation: Constellation;
+  /** For each star on the floor, its index in `constellation.stars`. */
+  part: number[];
+  /** Turns the constellation's chart into floor metres. */
+  view: SkyView;
+}
+
+/** Stars to stand on, the lines between them, and where they come from. */
+export interface Placement {
+  stars: FloorPoint[];
+  /** Lines between stars, as pairs of indexes into `stars`. */
+  lines: [number, number][];
+  /** The real constellation, or `null` for random stars. */
+  sky: SkyPlacement | null;
 }
 
 /** Playing: waiting for every star to be covered. Celebrating: just completed. */
@@ -123,10 +182,151 @@ export function placeStars(count: number, floor: FloorSize, random: RandomSource
   return joinTheDots(best);
 }
 
+/**
+ * Stars from a real constellation, laid out on the floor: a piece of the
+ * figure joined by its lines, as large as fits inside the edge margin, with
+ * the stars at least `STAR_SPACING` apart. One star per person (`count`) if
+ * that fits; if no constellation has a piece that big that fits the floor,
+ * fewer stars, so there's always a real constellation to name at the end.
+ * Constellations are tried in a random order, skipping `avoid` (the one just
+ * played) until last.
+ */
+export function placeConstellation(
+  count: number,
+  floor: FloorSize,
+  random: RandomSource,
+  avoid?: string,
+): Placement {
+  for (let stars = Math.max(1, Math.floor(count)); stars >= 1; stars--) {
+    const placement = placeExactly(stars, floor, random, avoid);
+    if (placement) return placement;
+  }
+  // Only if there were no constellations at all.
+  const stars = placeStars(count, floor, random);
+  return {
+    stars,
+    lines: stars.slice(1).map((_, i): [number, number] => [i, i + 1]),
+    sky: null,
+  };
+}
+
+/** `count` stars from a real constellation, or `null` if no piece that big fits. */
+function placeExactly(
+  count: number,
+  floor: FloorSize,
+  random: RandomSource,
+  avoid?: string,
+): Placement | null {
+  const wanted = Math.max(1, Math.floor(count));
+  const width = usableLength(floor.width);
+  const height = usableLength(floor.height);
+  const marginX = Math.min(EDGE_MARGIN, width / 2);
+  const marginY = Math.min(EDGE_MARGIN, height / 2);
+  const box = {
+    left: marginX,
+    top: marginY,
+    width: width - 2 * marginX,
+    height: height - 2 * marginY,
+  };
+  const usable = { width, height };
+
+  const order = CONSTELLATIONS.map((constellation) => ({ constellation, key: random() }))
+    .sort((a, b) => rank(a.constellation) - rank(b.constellation) || a.key - b.key)
+    .map(({ constellation }) => constellation);
+  function rank(constellation: Constellation): number {
+    if (constellation.id === avoid) return 2;
+    const extra = constellation.stars.length - wanted;
+    return extra >= 0 && extra <= PREFER_EXTRA_STARS ? 0 : 1;
+  }
+
+  for (const constellation of order) {
+    if (constellation.stars.length < wanted) continue;
+    const chart = chartOf(constellation);
+    for (let attempt = 0; attempt < PART_TRIES; attempt++) {
+      const part = connectedPart(constellation, wanted, random);
+      if (part.length < wanted) continue;
+      let view: SkyView | null;
+      if (wanted === 1) {
+        // One star could be any size: put it somewhere random, a little
+        // larger than the whole constellation will be when we zoom out.
+        const spot = { x: box.left + random() * box.width, y: box.top + random() * box.height };
+        const scale = wholeView(constellation, usable).scale * LONE_STAR_ZOOM;
+        const star = chart[part[0]!]!;
+        view = { scale, offsetX: spot.x - star.x * scale, offsetY: spot.y - star.y * scale };
+      } else {
+        view = fitView(
+          part.map((i) => chart[i]!),
+          box,
+        );
+      }
+      if (!view) continue;
+      const placed = view;
+      const stars = nudgeApart(
+        part.map((i) => chartToFloor(chart[i]!, placed)),
+        box,
+      );
+      if (!stars) continue;
+      return { stars, lines: linesWithin(constellation, part), sky: { constellation, part, view } };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Push stars that are closer than `STAR_SPACING` apart, a little at a time,
+ * keeping them inside the box. Returns the new positions, or `null` if that
+ * would move any star more than `MAX_NUDGE` from where it really is.
+ */
+export function nudgeApart(
+  stars: readonly FloorPoint[],
+  box: { left: number; top: number; width: number; height: number },
+): FloorPoint[] | null {
+  const moved = stars.map((star) => ({ ...star }));
+  for (let round = 0; round < NUDGE_ROUNDS && !farEnoughApart(moved); round++) {
+    for (let i = 0; i < moved.length; i++) {
+      for (let j = i + 1; j < moved.length; j++) {
+        const a = moved[i]!;
+        const b = moved[j]!;
+        const gap = distance(a, b);
+        if (gap >= STAR_SPACING) continue;
+        // Two stars in the same spot: push them apart sideways.
+        const dx = gap > 1e-9 ? (b.x - a.x) / gap : 1;
+        const dy = gap > 1e-9 ? (b.y - a.y) / gap : 0;
+        const push = (STAR_SPACING - gap) / 2 + 1e-4;
+        a.x -= dx * push;
+        a.y -= dy * push;
+        b.x += dx * push;
+        b.y += dy * push;
+      }
+    }
+    for (const star of moved) {
+      star.x = Math.min(Math.max(star.x, box.left), box.left + box.width);
+      star.y = Math.min(Math.max(star.y, box.top), box.top + box.height);
+    }
+  }
+  if (!farEnoughApart(moved)) return null;
+  if (moved.some((star, i) => distance(star, stars[i]!) > MAX_NUDGE)) return null;
+  return moved;
+}
+
+function farEnoughApart(stars: readonly FloorPoint[]): boolean {
+  for (let i = 0; i < stars.length; i++) {
+    for (let j = i + 1; j < stars.length; j++) {
+      if (distance(stars[i]!, stars[j]!) < STAR_SPACING - 1e-9) return false;
+    }
+  }
+  return true;
+}
+
 /** The rules of Constellation. The scene reads the public fields to draw. */
 export class ConstellationLogic implements ModeLogic {
-  /** The stars to stand on, in "join the dots" order. */
+  /** The stars to stand on. */
   stars: Star[] = [];
+  /** Lines between stars, as pairs of indexes into `stars`. */
+  lines: [number, number][] = [];
+  /** The real constellation the stars come from, or `null` for random stars. */
+  sky: SkyPlacement | null = null;
   phase: Phase = "playing";
   /** Constellations completed since the mode started (this session). */
   completed = 0;
@@ -202,10 +402,15 @@ export class ConstellationLogic implements ModeLogic {
 
   /** Place new stars, sized for the people here recently. */
   private newConstellation(floor: FloorSize): void {
-    this.stars = placeStars(starsFor(this.recentPeople), floor, this.random).map((spot) => ({
-      ...spot,
-      covered: false,
-    }));
+    const placement = placeConstellation(
+      starsFor(this.recentPeople),
+      floor,
+      this.random,
+      this.sky?.constellation.id,
+    );
+    this.stars = placement.stars.map((spot) => ({ ...spot, covered: false }));
+    this.lines = placement.lines;
+    this.sky = placement.sky;
     this.placedFor = { width: floor.width, height: floor.height };
     this.phase = "playing";
     this.holdSeconds = 0;
@@ -235,10 +440,6 @@ export class ConstellationLogic implements ModeLogic {
       this.secondsSinceRecentPeoplePeak = 0;
     }
   }
-}
-
-function distance(a: FloorPoint, b: FloorPoint): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 /** Whether two floor sizes are the same, treating any unusable length as 0. */
