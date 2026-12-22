@@ -91,6 +91,9 @@ export async function generateMessages(): Promise<string> {
     additionalProperties: false,
     format: true,
     unreachableDefinitions: false,
+    // Arrays that hold up to this many items become exact tuples (points, the four
+    // corners). Longer limits would list every possible length, so they become plain arrays.
+    maxItems: 4,
   });
   return BANNER + "\n" + types;
 }

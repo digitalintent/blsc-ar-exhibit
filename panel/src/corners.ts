@@ -5,10 +5,7 @@
  * Corners are normalized camera coordinates (0 to 1, origin top left). The
  * preview scales them to a box with the camera frame's shape.
  */
-import type { Corners, ExplainFrame, FrameSize, MessageOf } from "@blsc/contract";
-
-/** A patch of tape vision saw when it couldn't find all four corners. */
-export type TapeMark = NonNullable<MessageOf<"corners_result">["marks"]>[number];
+import type { Corners, ExplainFrame, FrameSize, TapeMark } from "@blsc/contract";
 
 /** The preview's shape when no explain frame says otherwise: a 16:9 camera. */
 export const DEFAULT_FRAME: FrameSize = [1280, 720];
@@ -48,7 +45,7 @@ export function cornerPreview(corners: Corners, frame: FrameSize = DEFAULT_FRAME
 }
 
 /** Corners as text, e.g. "Top left: 12%, 8%", for staff who can't see the drawing well. */
-export function describeCorners(corners: Corners | []): string[] {
+export function describeCorners(corners: Corners): string[] {
   return corners.map(
     ([x, y], i) => `${CORNER_NAMES[i]}: ${Math.round(x * 100)}%, ${Math.round(y * 100)}%`,
   );
@@ -75,8 +72,8 @@ export function markFlags(marks: readonly TapeMark[], frame: FrameSize = DEFAULT
 
 const MARK_MEANINGS: Record<TapeMark["kind"], string> = {
   corner: "corner found",
-  unclear: "not a clear L: make both arms longer (about 30 cm), or it may be covered or not tape",
-  small: "too small: use wider or longer tape",
+  unclear: "not a clear L. Is it covered, or not tape? Longer arms (about 30 cm) help",
+  small: "looks small. Wider or longer tape helps",
 };
 
 /** Each flag in words, e.g. "1. Top left of the picture: corner found". */
@@ -87,7 +84,10 @@ export function describeMarks(marks: readonly TapeMark[]): string[] {
   );
 }
 
-/** "Top left", "Bottom", "Middle" and so on. The middle is narrow, as far corners can look close together. */
+/**
+ * "Top left", "Bottom", "Middle" and so on. The middle is narrow, because
+ * far corners can look close together from a camera at an angle.
+ */
 function placeInPicture(x: number, y: number): string {
   const across = x < 0.45 ? "left" : x > 0.55 ? "right" : "";
   const down = y < 0.4 ? "top" : y > 0.6 ? "bottom" : "";

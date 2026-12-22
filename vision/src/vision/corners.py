@@ -20,13 +20,16 @@ The steps, each one a function below:
 4. **Put them in order:** top left, top right, bottom right, bottom left, as
    seen in the image, in normalized coordinates (0 to 1).
 
-If anything fails, the answer is no corners and a plain-words reason, so
-staff know what to fix. It also lists the patches of tape it did see
-(`tape_marks`), which the panel flags on the camera picture: that shows which
-corners were found and which one needs attention. If there are four patches
-but some are small or unclear, the answer is a best guess (`best_guess`) with
-a message asking staff to check it. Anything else of the tape's colour in view (a blue
-bag beside the floor) can spoil the outline, so the area should be clear.
+If that fails, step back and look at each patch of tape on its own
+(`tape_patches`). From a camera at an angle, tape at the far end looks small and
+squashed, so it can fail step 3 though it is plainly there. If there are four
+likely patches, the answer is a best guess (`best_guess`) with a message asking
+staff to check it. Otherwise the answer is no corners and a plain-words reason.
+Either way it lists the tape that was seen, which the panel flags on the camera
+picture, so staff know which corner needs attention.
+
+Anything else of the tape's colour in view (a blue bag beside the floor) can
+spoil the outline, so the area should be clear.
 
 Vision only finds the corners. The game decides what they mean.
 """
@@ -58,7 +61,7 @@ EDGE_CHECK = (0.006, 0.012, 0.018)
 JOIN = 0.05
 """Pieces of tape closer than this fraction of the image width are one patch."""
 
-# For `tape_marks`, which describes the tape seen when corners aren't found.
+# For `tape_patches`, which looks at each patch of tape when the outline doesn't work.
 SMALL_PIECE = MIN_PIECE / 4
 """Pieces from this size up to MIN_PIECE are reported as "small"."""
 L_MAX_FILL = 0.75
@@ -71,7 +74,6 @@ L_MAX_SPAN = 0.4
 """A patch wider or taller than this fraction of the image is tape along an edge."""
 MAX_MARKS = 12
 """The most marks reported (the contract's limit)."""
-
 
 GUESS_MESSAGE = (
     "Best guess: some of the tape is small or unclear. Check each corner sits on its tape."
@@ -92,11 +94,23 @@ class TapeMark:
 
 
 @dataclass
+class TapePatch:
+    """A patch of tape while we work on it, in pixels."""
+
+    x: float
+    y: float
+    kind: str
+    outline: np.ndarray
+    """Points around the edge of the patch."""
+
+
+@dataclass
 class CornersResult:
     """Four corners in TL, TR, BR, BL order, or None and the reason why not."""
 
     corners: list[list[float]] | None
     message: str | None = None
+    """Why there are no corners, or a warning that they are a best guess."""
     marks: list[TapeMark] = field(default_factory=list)
     """The tape that was seen, when there are no corners or they are a best guess."""
 
@@ -109,29 +123,50 @@ def find_corners(frame: np.ndarray, tape_color: str) -> CornersResult:
     frame = as_bgr(frame)
     height, width = frame.shape[:2]
     mask = tape_mask(frame, tape_color)
-    pieces = tape_pieces(mask)
+    corners = outline_corners(mask)
+    confirmed = [
+        corner for i, corner in enumerate(corners) if has_tape_along_both_edges(mask, corners, i)
+    ]
+    big_enough = is_big_enough(corners, width, height)
+    if len(confirmed) == 4 and big_enough:
+        return CornersResult(normalized(corners, width, height))
+
+    patches = tape_patches(mask, confirmed)
+    marks = [
+        TapeMark(round(patch.x / width, 4), round(patch.y / height, 4), patch.kind)
+        for patch in patches[:MAX_MARKS]
+    ]
+    if not patches:
+        return CornersResult(None, f"No tape of colour {tape_color} in view.")
+    if len(confirmed) == 4:
+        reason = "The tape found is too small to be the play area. Is the whole floor in view?"
+        return CornersResult(None, reason, marks)
+    guess = best_guess(patches, width, height)
+    if guess is None:
+        return CornersResult(None, missing_corners_message(patches), marks)
+    return CornersResult(normalized(guess, width, height), GUESS_MESSAGE, marks)
+
+
+def normalized(corners: list[list[float]], width: int, height: int) -> list[list[float]]:
+    """Pixels to normalized coordinates (0 to 1)."""
+    return [[round(x / width, 4), round(y / height, 4)] for x, y in corners]
+
+
+def is_big_enough(corners: list[list[float]], width: int, height: int) -> bool:
+    """True if the corners enclose enough of the picture to be the play area."""
+    if len(corners) < 4:
+        return False
+    return cv2.contourArea(np.array(corners, dtype=np.float32)) >= MIN_AREA * width * height
+
+
+def outline_corners(mask: np.ndarray) -> list[list[float]]:
+    """The four main points of the outline round all the tape, in order, or an empty list."""
+    pieces = tape_pieces(mask, MIN_PIECE)
     if not pieces:
-        return CornersResult(None, f"No tape of colour {tape_color} in view.", tape_marks(mask, []))
-
-    hull = cv2.convexHull(np.vstack(pieces))
-    quad = simplify_to_four(hull)
-    corners = [] if quad is None else clockwise_from_top_left(quad, width, height)
-    confirmed = [i for i in range(len(corners)) if has_tape_along_both_edges(mask, corners, i)]
-
-    if len(confirmed) < 4:
-        marks = tape_marks(mask, [corners[i] for i in confirmed])
-        guess = best_guess(mask, marks)
-        if guess is not None:
-            return CornersResult(guess, GUESS_MESSAGE, marks)
-        return CornersResult(None, missing_corners_message(mask, len(confirmed)), marks)
-    if cv2.contourArea(np.array(corners, dtype=np.float32)) < MIN_AREA * width * height:
-        return CornersResult(
-            None,
-            "The tape found is too small to be the play area. Is the whole floor in view?",
-            tape_marks(mask, corners),
-        )
-    normalized = [[round(x / width, 4), round(y / height, 4)] for x, y in corners]
-    return CornersResult(normalized)
+        return []
+    quad = simplify_to_four(cv2.convexHull(np.vstack(pieces)))
+    height, width = mask.shape
+    return [] if quad is None else clockwise_from_top_left(quad, width, height)
 
 
 def tape_mask(frame: np.ndarray, tape_color: str) -> np.ndarray:
@@ -166,11 +201,11 @@ def hex_to_hsv(color: str) -> tuple[int, int, int]:
     return int(hue), int(saturation), int(value)
 
 
-def tape_pieces(mask: np.ndarray) -> list[np.ndarray]:
-    """Outlines of the separate pieces of tape, ignoring specks."""
+def tape_pieces(mask: np.ndarray, smallest: float) -> list[np.ndarray]:
+    """Outlines of the separate pieces of tape, at least `smallest` (a share of the image)."""
     height, width = mask.shape
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    return [c for c in contours if cv2.contourArea(c) >= MIN_PIECE * width * height]
+    return [c for c in contours if cv2.contourArea(c) >= smallest * width * height]
 
 
 def simplify_to_four(hull: np.ndarray) -> np.ndarray | None:
@@ -224,8 +259,8 @@ def has_tape_along_both_edges(mask: np.ndarray, corners: list[list[float]], i: i
     return True
 
 
-def tape_marks(mask: np.ndarray, confirmed: list[list[float]]) -> list[TapeMark]:
-    """Describe each patch of tape seen, clear corners first.
+def tape_patches(mask: np.ndarray, confirmed: list[list[float]]) -> list[TapePatch]:
+    """Every patch of tape seen, the surest first: corner, unclear, then small.
 
     Each patch is judged by its own shape. The outline of the whole play area
     can't be trusted here: with a corner missing, or a blue bag in view, it
@@ -234,77 +269,65 @@ def tape_marks(mask: np.ndarray, confirmed: list[list[float]]) -> list[TapeMark]
     outline's corners (in pixels) with tape along both edges.
     """
     height, width = mask.shape
-    patches = joined_patches(mask)
-    pieces: dict[int, list[np.ndarray]] = {}
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    for contour in contours:
-        if cv2.contourArea(contour) >= SMALL_PIECE * width * height:
-            x, y = contour[0, 0]
-            pieces.setdefault(int(patches[y, x]), []).append(contour)
+    # Number the patches: pieces close together share a number.
+    join = max(3, round(JOIN * width))
+    numbers = cv2.connectedComponents(cv2.dilate(mask, np.ones((join, join), np.uint8)))[1]
+    groups: dict[int, list[np.ndarray]] = {}
+    for piece in tape_pieces(mask, SMALL_PIECE):
+        x, y = piece[0, 0]
+        groups.setdefault(int(numbers[y, x]), []).append(piece)
 
-    found: list[tuple[float, float, str]] = []
-    biggest_first = sorted(
-        pieces.items(), key=lambda item: -sum(cv2.contourArea(part) for part in item[1])
-    )
-    for patch, parts in biggest_first:
-        points = np.vstack(parts).reshape(-1, 2)
-        x, y = points.mean(axis=0)
-        across, down = np.ptp(points, axis=0)
-        if max(cv2.contourArea(part) for part in parts) < MIN_PIECE * width * height:
-            found.append((x, y, "small"))
+    def area(pieces: list[np.ndarray]) -> float:
+        return sum(cv2.contourArea(piece) for piece in pieces)
+
+    found: list[TapePatch] = []
+    for number, pieces in sorted(groups.items(), key=lambda group: -area(group[1])):
+        outline = np.vstack(pieces).reshape(-1, 2)
+        across, down = np.ptp(outline, axis=0)
+        corners: list[tuple[float, float]] = []
+        kind = "unclear"
+        if max(cv2.contourArea(piece) for piece in pieces) < MIN_PIECE * width * height:
+            kind = "small"
         elif across > L_MAX_SPAN * width or down > L_MAX_SPAN * height:
-            on_patch = [(cx, cy) for cx, cy in confirmed if patches[round(cy), round(cx)] == patch]
-            found += [(cx, cy, "corner") for cx, cy in on_patch] or [(x, y, "unclear")]
-        elif (corner := l_corner(parts, mask)) is not None:
-            found.append((*corner, "corner"))
+            corners = [(x, y) for x, y in confirmed if numbers[round(y), round(x)] == number]
+        elif (corner := l_corner(pieces, mask)) is not None:
+            corners = [corner]
+        if corners:
+            found += [TapePatch(x, y, "corner", outline) for x, y in corners]
         else:
-            found.append((x, y, "unclear"))
-    # The surest first. Sorting is stable, so within each kind the biggest stay first.
-    found.sort(key=lambda mark: ("corner", "unclear", "small").index(mark[2]))
-    return [
-        TapeMark(round(float(x) / width, 4), round(float(y) / height, 4), kind)
-        for x, y, kind in found[:MAX_MARKS]
-    ]
+            x, y = outline.mean(axis=0)
+            found.append(TapePatch(float(x), float(y), kind, outline))
+    # Sorting is stable, so within each kind the biggest stay first.
+    return sorted(found, key=lambda patch: ("corner", "unclear", "small").index(patch.kind))
 
 
-def best_guess(mask: np.ndarray, marks: list[TapeMark]) -> list[list[float]] | None:
-    """Four corners made from the surest patches of tape, or None if that makes no sense.
+def best_guess(patches: list[TapePatch], width: int, height: int) -> list[list[float]] | None:
+    """Four corners (in pixels) from the four surest patches, or None if that makes no sense.
 
-    From a camera at an angle, tape at the far end looks small and squashed,
-    so it can fail the strict checks though it is plainly there. Staff look
-    at the corners before accepting them, so a good guess beats no answer.
+    Staff look at the corners before accepting them, so a good guess beats no answer.
     """
-    height, width = mask.shape
-    kinds = [mark.kind for mark in marks]
+    kinds = [patch.kind for patch in patches]
     still_needed = 4 - kinds.count("corner")
-    if len(marks) < 4 or still_needed < 0:
+    if len(patches) < 4 or still_needed < 0:
         return None  # too few patches, or too many clear corners
     if still_needed > 0 and kinds.count("unclear") > still_needed:
         return None  # no way to tell which of the unclear patches are corners
-    chosen = marks[:4]
-    patches = joined_patches(mask)
-    tape_ys, tape_xs = np.nonzero(mask)
-    middle = np.mean([(mark.x * width, mark.y * height) for mark in chosen], axis=0)
+    # If there are more small patches than we need, use the biggest: the rest are likely specks.
+    chosen = patches[:4]
+    middle = np.mean([(patch.x, patch.y) for patch in chosen], axis=0)
     points = []
-    for mark in chosen:
-        x, y = mark.x * width, mark.y * height
-        if mark.kind != "corner":
-            # The play area's corner is the outermost point of the patch.
-            # The mark is the patch's middle, which can fall between its pieces,
-            # so look up the patch from the nearest tape.
-            nearest = int(np.argmin((tape_xs - x) ** 2 + (tape_ys - y) ** 2))
-            patch = patches[tape_ys[nearest], tape_xs[nearest]]
-            ys, xs = np.nonzero((patches == patch) & (mask > 0))
-            outermost = int(np.argmax((xs - middle[0]) ** 2 + (ys - middle[1]) ** 2))
-            x, y = xs[outermost], ys[outermost]
-        points.append((float(x), float(y)))
+    for patch in chosen:
+        if patch.kind == "corner":
+            points.append((patch.x, patch.y))
+        else:
+            # The play area's corner is the point of the patch furthest from the middle.
+            distances = np.linalg.norm(patch.outline - middle, axis=1)
+            points.append(tuple(patch.outline[np.argmax(distances)]))
     quad = np.array(points, dtype=np.float32)
     if len(cv2.convexHull(quad)) < 4:
         return None  # one is inside the others, so they can't be four corners
-    if cv2.contourArea(cv2.convexHull(quad)) < MIN_AREA * width * height:
-        return None
-    ordered = clockwise_from_top_left(quad.astype(float), width, height)
-    return [[round(x / width, 4), round(y / height, 4)] for x, y in ordered]
+    corners = clockwise_from_top_left(quad.astype(float), width, height)
+    return corners if is_big_enough(corners, width, height) else None
 
 
 def l_corner(parts: list[np.ndarray], mask: np.ndarray) -> tuple[float, float] | None:
@@ -350,25 +373,16 @@ def share_taped(mask: np.ndarray, start: np.ndarray, end: np.ndarray) -> float:
     return hits / len(steps)
 
 
-def joined_patches(mask: np.ndarray) -> np.ndarray:
-    """Number the separate patches of tape: pieces close together share a number."""
-    join = max(3, round(JOIN * mask.shape[1]))
-    return cv2.connectedComponents(cv2.dilate(mask, np.ones((join, join), np.uint8)))[1]
-
-
-def missing_corners_message(mask: np.ndarray, confirmed: int) -> str:
-    """Explain why four corners weren't found, in words staff can act on.
-
-    Counts the separate patches of tape (pieces close together count as one)
-    as another guess at how many corners are visible, since a missing corner
-    can also spoil the check on its neighbours.
-    """
-    patches = int(joined_patches(mask).max())
-    if patches > 4 and confirmed < 3:
+def missing_corners_message(patches: list[TapePatch]) -> str:
+    """Explain why four corners weren't found, in words staff can act on."""
+    if len(patches) >= 4:
         return (
             "Found tape-coloured patches that don't make four clear corners. "
             "Is something else of that colour in view?"
         )
-    seen = min(3, max(confirmed, patches))
-    plural = "corner" if seen == 1 else "corners"
-    return f"Found tape in only {seen} {plural}. Is a corner covered or out of view?"
+    clear = sum(patch.kind == "corner" for patch in patches)
+    others = len(patches) - clear
+    found = f"Found only {clear} clear {'corner' if clear == 1 else 'corners'}"
+    if others:
+        found += f" and {others} small or unclear {'patch' if others == 1 else 'patches'} of tape"
+    return f"{found}. Is a corner covered or out of view?"

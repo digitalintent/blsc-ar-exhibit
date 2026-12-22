@@ -96,7 +96,11 @@ When staff press **Find corners** (`request_corners`), vision looks in the next 
 3. Check each corner has tape running from it along both edges. A hidden corner fails this.
 4. Order the corners top left, top right, bottom right, bottom left, as seen in the image, in normalized coordinates.
 
-If they can't be found, `corners` is null and `message` says why, e.g. "No tape of colour #0050ff in view." or "Found tape in only 3 corners. Is a corner covered or out of view?". `marks` then lists the tape that was seen, and the panel flags each one on the camera picture: a clear corner, an unclear patch (not L-shaped, or something else of that colour) or a patch too small to count. The log lists them too. If four patches are seen but some are small or unclear (usual for the far end from an angled camera), the answer is a best guess with a message, for staff to check before accepting. Keep anything else of the tape's colour out of view, since it can spoil the outline. The simulated source has no picture, so it always answers null.
+If that fails, vision looks at each patch of tape on its own, and calls it a clear corner (L-shaped), unclear (not L-shaped, partly covered, or something else of that colour) or small. From a camera at an angle, tape at the far end often looks small or unclear. If there are four likely patches, `corners` is a best guess and `message` asks staff to check it before accepting.
+
+Otherwise `corners` is null and `message` says why, e.g. "No tape of colour #0050ff in view." or "Found only 3 clear corners. Is a corner covered or out of view?". Either way, `marks` lists the tape that was seen, and the panel flags each patch on the camera picture. The log lists them too when no corners are found.
+
+Keep anything else of the tape's colour out of view, since it can spoil the outline. The simulated source has no picture, so it always answers null.
 
 ## Background subtraction
 

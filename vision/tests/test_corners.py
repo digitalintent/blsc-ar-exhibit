@@ -8,12 +8,10 @@ import pytest
 
 from vision.corners import (
     GUESS_MESSAGE,
-    TapeMark,
+    TapePatch,
     best_guess,
     find_corners,
     hex_to_hsv,
-    tape_marks,
-    tape_mask,
 )
 from vision.synthetic import Point, floor_frame
 
@@ -93,20 +91,20 @@ def test_a_hidden_corner_with_taped_edges_gives_no_corners_and_says_why() -> Non
     frame = floor_frame(play_area=SQUARE, tape_edges=True, people=[(0.15, 0.85)])
     result = find_corners(frame, BLUE)
     assert result.corners is None
-    assert result.message == "Found tape in only 3 corners. Is a corner covered or out of view?"
+    assert result.message == "Found only 3 clear corners. Is a corner covered or out of view?"
 
 
 def test_a_corner_out_of_view_gives_no_corners() -> None:
     frame = floor_frame(tape_corners=SQUARE[:3])
     result = find_corners(frame, BLUE)
     assert result.corners is None
-    assert result.message is not None and "only 3 corners" in result.message
+    assert result.message is not None and "only 3 clear corners" in result.message
 
 
 def test_a_single_corner_says_one_corner() -> None:
     result = find_corners(floor_frame(tape_corners=SQUARE[:1]), BLUE)
     assert result.corners is None
-    assert result.message is not None and "only 1 corner." in result.message
+    assert result.message is not None and "only 1 clear corner." in result.message
 
 
 def test_no_tape_says_so() -> None:
@@ -243,10 +241,32 @@ def test_no_guess_when_a_patch_is_inside_the_others() -> None:
 
 
 def test_no_guess_when_too_many_patches_could_be_corners() -> None:
-    clear = [TapeMark(x, y, "corner") for x, y in SQUARE[:2]]
-    unclear = [TapeMark(x, 0.8, "unclear") for x in (0.2, 0.5, 0.8)]
-    mask = tape_mask(floor_frame(tape_corners=SQUARE), BLUE)
-    assert best_guess(mask, clear + unclear) is None
+    def patch(x: float, y: float, kind: str) -> TapePatch:
+        return TapePatch(x, y, kind, np.array([[x, y]]))
+
+    clear = [patch(100, 100, "corner"), patch(900, 100, "corner")]
+    unclear = [patch(x, 600, "unclear") for x in (100, 500, 900)]
+    assert best_guess(clear + unclear, 1280, 720) is None
+    assert best_guess(clear + [unclear[0], unclear[2]], 1280, 720) is not None
+
+
+def test_four_small_marks_are_a_best_guess() -> None:
+    # A camera far away: every mark is under the size limit.
+    frame = floor_frame(size=(1280, 720))
+    for x, y in SQUARE:
+        px, py = round(x * 1280), round(y * 720)
+        frame[py - 5 : py + 5, px - 5 : px + 5] = (255, 80, 0)
+    result = find_corners(frame, BLUE)
+    assert_corners(result.corners, SQUARE)
+    assert result.message == GUESS_MESSAGE
+
+
+def test_the_message_counts_clear_corners_and_other_tape_separately() -> None:
+    frame = floor_frame(tape_corners=SQUARE[:2], size=(1280, 720))
+    frame[608:617, 190:199] = (255, 80, 0)
+    message = find_corners(frame, BLUE).message
+    assert message is not None
+    assert message.startswith("Found only 2 clear corners and 1 small or unclear patch of tape.")
 
 
 def test_a_straight_strip_of_tape_is_not_a_corner() -> None:
@@ -263,10 +283,13 @@ def test_no_marks_when_all_four_are_found() -> None:
 
 def test_marks_stay_within_the_contract_limit() -> None:
     frame = floor_frame(size=(1280, 720))
-    for i in range(30):
-        x, y = 60 + 200 * (i % 6), 60 + 140 * (i // 6)
-        cv2.rectangle(frame, (x, y), (x + 40, y + 40), (255, 80, 0), thickness=-1)
-    assert len(tape_marks(tape_mask(frame, BLUE), [])) == 12
+    for row in range(5):  # 15 squares in a triangle, so the outline isn't a play area
+        for column in range(row + 1):
+            x, y = 60 + 200 * column, 60 + 140 * row
+            cv2.rectangle(frame, (x, y), (x + 40, y + 40), (255, 80, 0), thickness=-1)
+    result = find_corners(frame, BLUE)
+    assert result.corners is None
+    assert len(result.marks) == 12
 
 
 def test_hex_to_hsv() -> None:

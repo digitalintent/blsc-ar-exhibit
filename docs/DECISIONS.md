@@ -2,6 +2,22 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-22: A calmer States of matter for a streamed projector
+
+**Design for a compressed picture that arrives a moment late.** At the first on-site test the game reached the projector over the internet, and States of matter was hard to look at. Its sizes suited a big floor: on the 2.2 × 1.8 m floor, 300 particles with their glow covered more area than the floor itself. The random shaking on every frame is also what video compression handles worst.
+
+**Small, few and slow.** 160 particles under half the old width, with no glow, so most of the floor is empty. Solid particles only sway in place (about 1 cm/s), liquid flows at about 10 cm/s, and every gas particle flies at a steady 35 cm/s (it was 120, and up to 240 near players). Players no longer heat the gas, because that made its speed uneven. Nothing random shakes. This replaces the particle numbers and "players are the heat" in the #13 entry below.
+
+**Changes are slow fades.** A state lasts at least 1.5 s, the gap is smoothed over 0.5 s and needs to go 8 cm past a line. Colours and bonds fade, and the title no longer jumps. Rings on players are faint, since with a delay they trail behind people. This makes a state change up to a second or so slower to show, which reads better than one that flips.
+
+## 2026-12-22: Corners can be a best guess
+
+**If four patches of tape are seen but fail the strict checks, vision offers them as a best guess instead of refusing.** This loosens "a corner needs tape along both edges" (#11). At the first on-site test the camera was on a ladder. The two far marks were plainly there, but looked too small to pass, so calibration was impossible. Staff already check the corners on the picture before accepting them, so a good guess beats no answer.
+
+**A guess is never presented as certain.** It always comes with a warning and a flag on each patch, and vision still refuses if it can't tell which patches are the corners. The risk is a partly covered corner, where the guess lands on the tape that still shows: up to about 9 cm out in simulation on the 2.2 × 1.8 m floor.
+
+**Each patch is judged by its own shape.** With a corner missing, the outline round all the tape joins up the wrong points. So vision fits the smallest triangle round each patch and calls it a corner if tape runs along two of the sides. That holds however much the angle squashes the L.
+
 ## 2026-12-22: Track feet for a camera at an angle
 
 **A `track_point` setting chooses what vision reports for each person: the middle of their outline (the default) or their feet.** The final exhibit's camera should look straight down, where the middle is right. For the proof of concept the camera is on a ladder at one side. From there the middle of a standing person lines up with floor well behind them: in a simulation of the 2.2 × 1.8 m floor, 0.4 to 1 m out, which is enough to miss a star or fall off the floor. Their feet are on the floor, so they land within 20 cm.
@@ -19,14 +35,6 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 **The data is a 58 KB JSON file built once from d3-celestial (BSD-3-Clause), not a runtime dependency.** `game/scripts/build-sky.mjs` rebuilds it from d3-celestial's data files. The licence is in `SKY-DATA-LICENSE.md` beside it. Positions are Hipparcos catalogue values, accurate far beyond what a floor game needs.
 
 **A quieter look.** Stars are small glowing points with a four-pointed glint, not cartoon stars. There's one faint ring per star showing where to stand. Players get a glow only when they're not on a star. The burst rays, ripples and row of progress stars are gone. Stars nobody is on twinkle more while people are playing, to draw them over. The background has many faint stars drifting slowly, as the sky turns.
-
-## 2026-12-22: A calmer States of matter for a streamed projector
-
-**Design for a compressed picture that arrives a moment late.** At the first on-site test the game reached the projector over the internet, and States of matter was hard to look at. Its sizes suited a big floor: on the 2.2 × 1.8 m floor, 300 particles with their glow covered more area than the floor itself. The random shaking on every frame is also what video compression handles worst.
-
-**Small, few and slow.** 160 particles under half the old width, with no glow, so most of the floor is empty. Solid particles only sway in place (about 1 cm/s), liquid flows at about 10 cm/s, and every gas particle flies at a steady 35 cm/s (it was 120, and up to 240 near players). Players no longer heat the gas, because that made its speed uneven. Nothing random shakes. This replaces the particle numbers and "players are the heat" in the #13 entry below.
-
-**Changes are slow fades.** A state lasts at least 1.5 s, the gap is smoothed over 0.5 s and needs to go 8 cm past a line. Colours and bonds fade, and the title no longer jumps. Rings on players are faint, since with a delay they trail behind people. This makes a state change up to a second or so slower to show, which reads better than one that flips.
 
 ## 2026-12-21: Background detector heals ghosts and left objects
 

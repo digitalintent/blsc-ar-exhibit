@@ -3,7 +3,7 @@
   "type": "corners_result",
   "t": 1733870000,
   "corners": null,
-  "message": "Found tape in only 3 corners.",
+  "message": "Found only 2 clear corners and 2 small or unclear patches of tape.",
   "marks": [
     {
       "x": 0.1,

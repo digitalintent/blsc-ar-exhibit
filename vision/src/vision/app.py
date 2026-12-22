@@ -230,7 +230,7 @@ class VisionApp:
         self._corners_requested_at = None
         self._corners_frame = None  # don't keep the frame any longer than needed
         if found is not None:
-            log.info("Found the tape corners: %s %s", found, reason or "")
+            log.info("Found the tape corners: %s. %s", found, reason or "All four are clear.")
         else:
             log.info("No tape corners: %s Tape seen: %s", reason, describe_marks(marks))
         return corners_message(now, found, reason, marks)

@@ -10,7 +10,7 @@
  * after login, and the page only shows them while logged in.
  */
 import { browserServerUrl, connect, type Client } from "@blsc/client";
-import type { Corners, ExhibitSettings, Message } from "@blsc/contract";
+import type { Corners, ExhibitSettings, Message, TapeMark } from "@blsc/contract";
 import {
   controlStates,
   detectorChoices,
@@ -27,7 +27,6 @@ import {
   markFlags,
   previewSize,
   type Flag,
-  type TapeMark,
 } from "./corners.ts";
 import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "./login.ts";
 import * as send from "./messages.ts";
@@ -107,24 +106,16 @@ const page = {
   trackPoint: $<HTMLSelectElement>("track_point"),
 };
 
-for (const choice of LIVE_IMAGE_CHOICES) {
-  const option = document.createElement("option");
-  option.value = choice.value;
-  option.textContent = choice.label;
-  page.liveImage.append(option);
+/** Fill a dropdown in the settings form with its choices. */
+function fillSelect(
+  select: HTMLSelectElement,
+  choices: readonly { value: string | number; label: string }[],
+): void {
+  for (const { value, label } of choices) select.append(new Option(label, String(value)));
 }
-for (const choice of FLOOR_ROTATION_CHOICES) {
-  const option = document.createElement("option");
-  option.value = String(choice.value);
-  option.textContent = choice.label;
-  page.floorRotation.append(option);
-}
-for (const choice of TRACK_POINT_CHOICES) {
-  const option = document.createElement("option");
-  option.value = choice.value;
-  option.textContent = choice.label;
-  page.trackPoint.append(option);
-}
+fillSelect(page.liveImage, LIVE_IMAGE_CHOICES);
+fillSelect(page.floorRotation, FLOOR_ROTATION_CHOICES);
+fillSelect(page.trackPoint, TRACK_POINT_CHOICES);
 
 // ---------------------------------------------------------------------------
 // The connection.
@@ -299,7 +290,7 @@ const FLAG_COLOURS: Record<TapeMark["kind"], string> = {
   small: "#ff6b6b",
 };
 
-/** The corners found, or, if some are missing, a flag on each patch of tape seen. */
+/** The corners found (if any), and flags on the tape seen if vision had to guess or gave up. */
 function renderCorners(): void {
   page.cornersResult.hidden = !pendingCorners && tapeMarks.length === 0;
   if (page.cornersResult.hidden) return;
@@ -338,8 +329,11 @@ function renderCorners(): void {
   for (const flag of markFlags(tapeMarks, frame)) parts.push(...flagShapes(flag, width, height));
   svg.replaceChildren(...parts);
 
+  // With flags on the picture, the list explains them. Otherwise it lists the corners.
   const lines =
-    tapeMarks.length > 0 ? describeMarks(tapeMarks) : describeCorners(pendingCorners ?? []);
+    pendingCorners && tapeMarks.length === 0
+      ? describeCorners(pendingCorners)
+      : describeMarks(tapeMarks);
   page.cornersList.replaceChildren(
     ...lines.map((text) => {
       const li = document.createElement("li");

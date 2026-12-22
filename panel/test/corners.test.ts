@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Corners, ExplainFrame } from "@blsc/contract";
+import type { Corners, ExplainFrame, TapeMark } from "@blsc/contract";
 import {
   cornerPreview,
   describeCorners,
   describeMarks,
   explainImageUrl,
   markFlags,
-  type TapeMark,
 } from "../src/corners.ts";
 
 const corners: Corners = [
@@ -75,8 +74,8 @@ describe("tape marks, when corners are missing", () => {
   it("says where each one is and what is wrong with it", () => {
     expect(describeMarks(marks)).toEqual([
       "1. Top left of the picture: corner found",
-      "2. Bottom right of the picture: too small: use wider or longer tape",
-      "3. Middle of the picture: not a clear L: make both arms longer (about 30 cm), or it may be covered or not tape",
+      "2. Bottom right of the picture: looks small. Wider or longer tape helps",
+      "3. Middle of the picture: not a clear L. Is it covered, or not tape? Longer arms (about 30 cm) help",
       "4. Top of the picture: corner found",
       "5. Top left of the picture: corner found",
     ]);
