@@ -2,9 +2,29 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-21: Background detector heals ghosts and left objects
+
+**Anything that hasn't changed at all for 60 s becomes part of the floor.** This partly reverses "an object left on the floor stays a person until staff re-learn" (#10). The reason is ghosts. Vision re-learns the empty floor after every restart (the supervisor restarts it after a crash) and every camera reconnect (#11), and with visitors on the floor it learns them as floor. When they walk off, the bare floor where they stood doesn't match, so it shows as a person. Since detected areas never adapt, that ghost would stay all day with nobody there to press re-learn: attract would never come back and modes would count people who aren't there.
+
+**"Not changed" is checked two ways, and a blob only heals when 90% of its pixels pass both for the whole minute.** A pixel starts its minute afresh whenever it isn't part of a blob, or when it differs by more than 8 grey levels from a snapshot taken once a second. People standing "still" sway, shuffle and turn, which keeps changing their edges (outline) and their insides (hair, then shirt), so they never reach 90%. Ghosts and bags don't change at all. Comparing frames a second apart, not one after another, catches slow movement too. The whole blob heals at once (grown slightly, to take its blurry edges), rather than pixel by pixel, which would eat people from the middle out.
+
+**The cost, accepted:** someone truly motionless for a minute fades, and when they move a ghost shows where they stood for another minute. Neither happens in play. 60 s, 8 levels and 90% are first guesses to check on site (#37). Healing adds about 0.1 ms per frame (6.8 to 6.9 ms at 1280 × 720 on the dev laptop).
+
+**Time comes from a clock the detector is given (`time.monotonic` by default), not from counting frames,** since the frame rate depends on the camera and the workstation. Tests pass a fake clock.
+
+**Considered instead:** learning from a median over a longer window (people standing still during learning are still learned, and the first detections would take longer to arrive); and only flagging suspected ghosts on the panel (needs staff, which unattended running can't count on).
+
 ## 2026-12-21: States of matter as a chemistry bench
 
 **Show the science, not just the word.** The bench is dark slate with faint graph-paper lines. Bonds are drawn between close particles: a full lattice in a solid, a few loose ones in a liquid, none in a gas. A thermometer down the right rises as the players spread out (more space between particles means hotter), with marks at the freezing and boiling lines. Gas glows orange-red, liquid blue, solid icy white. The rules are unchanged.
+
+## 2026-12-21: Game drawing watchdog
+
+**The game page reloads itself if it stops drawing for 5 s, and reports a problem in status after 2 s.** Phaser draws from `requestAnimationFrame` and only asks for the next frame once the current one has finished, with no `try`/`catch`. So one exception in any scene's update (a mode bug, an attract or how-it-works bug) stops drawing for good. The status heartbeat runs on its own timer and the browser process stays up, so neither the panel nor the supervisor would notice, and the wall would stay frozen. The game controller notes the time of every frame; a separate timer in `game/src/main.ts` reloads the page when frames stop. A reload restarts the game with its default mode, the server sends settings and calibration again, and the error itself is in `browser.log`.
+
+**Only a stopped picture triggers a reload, not every uncaught error.** Many errors (a bad message, a failed image decode) don't stop the game, and reloading for them would wipe a game in progress. Watching frames catches every kind of freeze, whatever caused it.
+
+**A hidden page doesn't count.** Browsers stop drawing pages that can't be seen, so while the page is hidden the watchdog keeps resetting the clock. The kiosk is always visible; this is for development, where the game is often in a background tab.
 
 ## 2026-12-21: A shared look in BLSC's brand
 

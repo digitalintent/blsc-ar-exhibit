@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMessage, DEFAULT_SETTINGS, validateMessage, type Corners } from "@blsc/contract";
-import { GameController } from "../src/controller.ts";
+import { FROZEN_AFTER_SECONDS, GameController, RELOAD_AFTER_SECONDS } from "../src/controller.ts";
 import { Floor } from "../src/floor.ts";
 import type { ModeInfo } from "../src/modes/api.ts";
 import { ModeSwitcher } from "../src/modes/switcher.ts";
@@ -194,5 +194,50 @@ describe("GameController", () => {
   it("ignores messages meant for other components", () => {
     const { controller } = setup();
     expect(() => controller.handle(createMessage("request_corners", {}), 0)).not.toThrow();
+  });
+});
+
+describe("GameController drawing watchdog", () => {
+  it("is happy before the first frame, while Phaser starts up", () => {
+    const { controller } = setup();
+    expect(controller.stoppedDrawing(1000, RELOAD_AFTER_SECONDS)).toBe(false);
+    expect(controller.status(1000).ok).toBe(true);
+  });
+
+  it("is happy while frames keep coming", () => {
+    const { controller } = setup();
+    for (let t = 0; t <= 10; t += 1 / 60) controller.tick(t);
+    expect(controller.stoppedDrawing(10.1, RELOAD_AFTER_SECONDS)).toBe(false);
+    expect(controller.status(10.1).ok).toBe(true);
+  });
+
+  it("reports a problem when frames stop, then asks for a reload", () => {
+    const { controller } = setup();
+    controller.tick(0);
+    const frozen = controller.status(FROZEN_AFTER_SECONDS + 0.1);
+    expect(frozen.ok).toBe(false);
+    expect(frozen.message).toMatch(/stopped drawing/);
+    expect(controller.stoppedDrawing(FROZEN_AFTER_SECONDS + 0.1, RELOAD_AFTER_SECONDS)).toBe(false);
+    expect(controller.stoppedDrawing(RELOAD_AFTER_SECONDS + 0.1, RELOAD_AFTER_SECONDS)).toBe(true);
+  });
+
+  it("reports the frozen picture alongside other problems, in a valid status", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { controller } = setup();
+    controller.handle(createMessage("set_calibration", { corners: BAD_CORNERS }), 0);
+    controller.tick(0);
+    const status = controller.status(10);
+    expect(status.message).toMatch(/stopped drawing.*Calibration refused/);
+    const message = createMessage("status", { t: 10, component: "game", ...status });
+    expect(validateMessage(message)).toMatchObject({ ok: true });
+  });
+
+  it("doesn't count a hidden page as frozen", () => {
+    const { controller } = setup();
+    controller.tick(0);
+    // The browser draws nothing while the page is hidden; the watchdog says so.
+    for (let t = 0; t <= 60; t += 0.5) controller.pageHidden(t);
+    expect(controller.stoppedDrawing(60.5, RELOAD_AFTER_SECONDS)).toBe(false);
+    expect(controller.status(60.5).ok).toBe(true);
   });
 });
