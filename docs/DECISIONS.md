@@ -2,6 +2,16 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-21: Constellation uses real constellations
+
+**The stars on the floor are part of a real constellation, one star per person.** Reed asked for more realism: visitors should feel like small parts of a vast sky. `game/src/modes/constellation/sky.ts` lays out a piece of one of 26 well-known constellations, joined by its real lines, scaled up to fill the floor, north up and east on the left, as the sky looks from the ground. Lines between lit stars are the constellation's own. When it's done, the view zooms out to the whole constellation among its neighbouring stars, with the players' stars still gold, and shows its name ("Auriga, the Charioteer"). The celebration is longer (6.5 s) to make room for this.
+
+**Stars that sit too close together are nudged apart, by up to 35 cm.** Real star patterns are uneven, but stars on the floor must be at least `STAR_SPACING` (1 m) apart for people to stand on them. Nudging keeps the shape recognisable. The zoom-out moves each nudged star back to its true place. If no piece with one star per person fits (a group of 8 on a 4 × 3 m floor, about half the time), it uses fewer stars rather than random ones, so there is always a real constellation to name; 5 × 4 m fits every group size. When every star of the figure was on the floor, a quieter line under the name says "Constellation fully complete".
+
+**The data is a 58 KB JSON file built once from d3-celestial (BSD-3-Clause), not a runtime dependency.** `game/scripts/build-sky.mjs` rebuilds it from d3-celestial's data files. The licence is in `SKY-DATA-LICENSE.md` beside it. Positions are Hipparcos catalogue values, accurate far beyond what a floor game needs.
+
+**A quieter look.** Stars are small glowing points with a four-pointed glint, not cartoon stars. There's one faint ring per star showing where to stand. Players get a glow only when they're not on a star. The burst rays, ripples and row of progress stars are gone. Stars nobody is on twinkle more while people are playing, to draw them over. The background has many faint stars drifting slowly, as the sky turns.
+
 ## 2026-12-21: Background detector heals ghosts and left objects
 
 **Anything that hasn't changed at all for 60 s becomes part of the floor.** This partly reverses "an object left on the floor stays a person until staff re-learn" (#10). The reason is ghosts. Vision re-learns the empty floor after every restart (the supervisor restarts it after a crash) and every camera reconnect (#11), and with visitors on the floor it learns them as floor. When they walk off, the bare floor where they stood doesn't match, so it shows as a person. Since detected areas never adapt, that ghost would stay all day with nobody there to press re-learn: attract would never come back and modes would count people who aren't there.

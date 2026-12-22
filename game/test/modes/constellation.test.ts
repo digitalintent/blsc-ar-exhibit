@@ -13,7 +13,7 @@ import {
   TOO_FEW_PEOPLE_SECONDS,
   type RandomSource,
 } from "../../src/modes/constellation/mode.ts";
-import { crowd, ModeHarness, walk, type FloorPoint, type FloorSize } from "../harness.ts";
+import { cluster, crowd, ModeHarness, walk, type FloorPoint, type FloorSize } from "../harness.ts";
 
 /** A repeatable random source (mulberry32), so star positions are the same every run. */
 function seeded(seed: number): RandomSource {
@@ -117,8 +117,10 @@ describe("star placement", () => {
     expect(startWith([]).logic.stars).toHaveLength(1);
     expect(startWith(crowd(1)).logic.stars).toHaveLength(1);
     expect(startWith(crowd(5)).logic.stars).toHaveLength(5);
-    expect(startWith(crowd(10)).logic.stars).toHaveLength(MAX_STARS);
-    expect(startWith(crowd(50)).logic.stars).toHaveLength(MAX_STARS);
+    // A floor big enough to fit the largest constellations.
+    const big = { width: 6, height: 4.5 };
+    expect(startWith(crowd(10, big), big).logic.stars).toHaveLength(MAX_STARS);
+    expect(startWith(crowd(50, big), big).logic.stars).toHaveLength(MAX_STARS);
   });
 });
 
@@ -211,7 +213,8 @@ describe("people coming and going", () => {
   it("keeps the stars when more people join mid-round", () => {
     const harness = startWith(crowd(2));
     const stars = harness.logic.stars.map(({ x, y }) => ({ x, y }));
-    harness.run(10, crowd(8));
+    // All eight crowd onto one star, so the round can't be won meanwhile.
+    harness.run(10, cluster(8, stars[0]!, 0.1));
     expect(harness.logic.stars.map(({ x, y }) => ({ x, y }))).toEqual(stars);
   });
 
