@@ -6,7 +6,7 @@ import pytest
 
 from vision.contract import default_settings, is_valid
 from vision.detectors import background
-from vision.detectors.background import LEARN_FRAMES, BackgroundDetector
+from vision.detectors.background import LEARN_FRAMES, STILL_FOR_SECONDS, BackgroundDetector
 from vision.synthetic import floor_frame
 
 # How far a reported centre may be from where the person was drawn,
@@ -180,8 +180,11 @@ def test_uneven_slow_drift_is_followed() -> None:
 
 
 def bag_on_the_floor(frame: np.ndarray) -> np.ndarray:
-    """Draw a dark bag someone left behind."""
-    cv2.rectangle(frame, (500, 380), (560, 430), (40, 40, 90), thickness=-1)
+    """Draw a dark bag someone left behind, near the bottom right."""
+    height, width = frame.shape[:2]
+    top_left = (width * 500 // 640, height * 380 // 480)
+    bottom_right = (width * 560 // 640, height * 430 // 480)
+    cv2.rectangle(frame, top_left, bottom_right, (40, 40, 90), thickness=-1)
     return frame
 
 
@@ -198,6 +201,158 @@ def test_relearn_forgets_an_object_left_on_the_floor() -> None:
     assert detector.detect(bag_on_the_floor(empty_floor(700))) == []
     frame = bag_on_the_floor(with_people([(0.3, 0.3)], seed=701))
     assert_found_people_at(detector.detect(frame), [(0.3, 0.3)])
+
+
+# --- Healing ---
+
+
+class FakeClock:
+    """Time that only moves when a test says so."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+# Frames are fed in once a second of fake time: slow enough to keep the tests
+# quick, often enough for the once-a-second stillness snapshots. They are
+# small too, since the detector shrinks them to 320 pixels wide anyway.
+STEP = 1.0
+SMALL = {"size": (320, 240)}
+
+
+def empty_floor_small(seed: int) -> np.ndarray:
+    return empty_floor(seed, **SMALL)
+
+
+def small_with_people(people, seed: int) -> np.ndarray:
+    return with_people(people, seed=seed, **SMALL)
+
+
+def run_for(detector: BackgroundDetector, clock: FakeClock, seconds: float, frame_at) -> list:
+    """Feed frames for `seconds` of fake time. `frame_at(i)` gives frame i."""
+    found: list = []
+    for i in range(round(seconds / STEP)):
+        clock.now += STEP
+        found = detector.detect(frame_at(i))
+    return found
+
+
+def test_a_ghost_from_learning_with_someone_on_the_floor_heals() -> None:
+    # Vision restarted while someone stood at (0.5, 0.5), so they were learned
+    # as part of the floor. Then they walked off.
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(small_with_people([(0.5, 0.5)], seed=seed))
+    assert_found_people_at(detector.detect(empty_floor_small(100)), [(0.5, 0.5)])  # the ghost
+
+    # Still there just before the time is up...
+    found = run_for(detector, clock, STILL_FOR_SECONDS - 5, lambda i: empty_floor_small(200 + i))
+    assert_found_people_at(found, [(0.5, 0.5)])
+    # ...and gone just after.
+    found = run_for(detector, clock, 10, lambda i: empty_floor_small(400 + i))
+    assert found == []
+
+    # Someone stepping onto the healed spot is found again.
+    assert_found_people_at(detector.detect(small_with_people([(0.5, 0.5)], seed=500)), [(0.5, 0.5)])
+
+
+def test_an_object_left_on_the_floor_heals_without_relearning() -> None:
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(seed))
+    found = run_for(
+        detector,
+        clock,
+        STILL_FOR_SECONDS + 5,
+        lambda i: bag_on_the_floor(empty_floor_small(100 + i)),
+    )
+    assert found == []
+    # People are still found, next to the bag.
+    frame = bag_on_the_floor(small_with_people([(0.3, 0.3)], seed=900))
+    assert_found_people_at(detector.detect(frame), [(0.3, 0.3)])
+
+
+def test_a_person_who_fidgets_is_never_absorbed() -> None:
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(seed))
+
+    # Standing in one place for three minutes, swaying about 1% of the image
+    # (a few centimetres) every second or so.
+    def swaying(i: int) -> np.ndarray:
+        offset = 0.01 * (i % 3 - 1)
+        return small_with_people([(0.5 + offset, 0.5)], seed=100 + i)
+
+    found = run_for(detector, clock, 3 * STILL_FOR_SECONDS, swaying)
+    assert_found_people_at(found, [(0.5, 0.5)])
+    # They were never part of the floor, so walking off leaves no ghost.
+    assert detector.detect(empty_floor_small(999)) == []
+
+
+def test_a_person_who_turns_on_the_spot_is_never_absorbed() -> None:
+    # Their outline stays exactly the same; only what's inside it changes
+    # (turning round shows hair, then a shirt). The once-a-second snapshot
+    # comparison is what keeps them.
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(seed))
+
+    def turning(i: int) -> np.ndarray:
+        frame = small_with_people([(0.5, 0.5)], seed=100 + i)
+        colour = (60, 50, 40) if i % 2 else (40, 40, 200)  # dark hair, red shirt
+        cv2.circle(frame, (160, 120), 8, colour, thickness=-1)
+        return frame
+
+    found = run_for(detector, clock, 3 * STILL_FOR_SECONDS, turning)
+    assert_found_people_at(found, [(0.5, 0.5)])
+    # They were never part of the floor, so walking off leaves no ghost.
+    assert detector.detect(empty_floor_small(999)) == []
+
+
+def test_someone_perfectly_still_for_a_minute_joins_the_floor() -> None:
+    # The cost of healing, accepted on purpose: real people are never this
+    # still for this long, and when they move they are found again.
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(seed))
+    still = run_for(
+        detector,
+        clock,
+        STILL_FOR_SECONDS + 5,
+        lambda i: small_with_people([(0.5, 0.5)], seed=100 + i),
+    )
+    assert still == []
+    moved = detector.detect(small_with_people([(0.2, 0.2)], seed=999))
+    # They are found where they went. Where they stood now shows bare floor
+    # that doesn't match, so a ghost shows there until it heals in turn.
+    assert any(abs(d["x"] - 0.2) < TOLERANCE and abs(d["y"] - 0.2) < TOLERANCE for d in moved)
+
+
+def test_relearning_starts_stillness_afresh() -> None:
+    clock = FakeClock()
+    detector = BackgroundDetector(default_settings(), clock=clock)
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(seed))
+    run_for(
+        detector,
+        clock,
+        STILL_FOR_SECONDS - 10,
+        lambda i: bag_on_the_floor(empty_floor_small(100 + i)),
+    )
+    detector.relearn()
+    for seed in range(LEARN_FRAMES):
+        detector.detect(empty_floor_small(300 + seed))
+    # The bag arrives again after re-learning: it gets the whole minute again.
+    found = run_for(detector, clock, 20, lambda i: bag_on_the_floor(empty_floor_small(400 + i)))
+    assert len(found) == 1
 
 
 # --- Settings ---
