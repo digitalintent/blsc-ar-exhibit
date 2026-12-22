@@ -10,13 +10,14 @@
 import * as Phaser from "phaser";
 import { browserServerUrl, connect } from "@blsc/client";
 import { AttractScene } from "./AttractScene.ts";
-import { GameController } from "./controller.ts";
+import { GameController, RELOAD_AFTER_SECONDS } from "./controller.ts";
 import { ExplainScene } from "./ExplainScene.ts";
 import { Floor } from "./floor.ts";
 import type { ModeSceneData } from "./modes/ModeScene.ts";
 import { discoverModes } from "./modes/registry.ts";
 import { discoverModeScenes } from "./modes/scenes.ts";
 import { ModeSwitcher, type SceneControl } from "./modes/switcher.ts";
+import { loadFonts } from "./theme.ts";
 
 /** Scenes drawn above every mode, bottom to top. */
 const OVERLAYS = ["attract", "explain"];
@@ -46,6 +47,9 @@ const sceneControl: SceneControl = {
 };
 const controller = new GameController(floor, new ModeSwitcher(modes, sceneControl));
 
+// Text drawn before the font arrives would stay in the fallback font.
+await loadFonts();
+
 game = new Phaser.Game({
   type: Phaser.AUTO,
   backgroundColor: "#000000",
@@ -62,9 +66,25 @@ game.events.once(Phaser.Core.Events.READY, () => {
     url: browserServerUrl(window.location),
     component: "game",
     onMessage: (message) => controller.handle(message, Date.now() / 1000),
-    getStatus: () => controller.status(),
+    getStatus: () => controller.status(Date.now() / 1000),
   });
 });
+
+/** How often the watchdog below checks, in milliseconds. */
+const WATCHDOG_EVERY_MS = 500;
+
+// Watchdog: if frames stop being drawn, reload the page so the wall never
+// stays frozen with nobody watching (SPEC.md R-3). See RELOAD_AFTER_SECONDS.
+// Timers keep running when the drawing loop has died, so this still fires.
+setInterval(() => {
+  const now = Date.now() / 1000;
+  if (document.visibilityState !== "visible") {
+    controller.pageHidden(now);
+  } else if (controller.stoppedDrawing(now, RELOAD_AFTER_SECONDS)) {
+    console.error(`No frame drawn for ${RELOAD_AFTER_SECONDS} s, reloading the game page.`);
+    window.location.reload();
+  }
+}, WATCHDOG_EVERY_MS);
 
 // Every frame, before the scenes update: move people's markers smoothly,
 // then decide whether attract should show.

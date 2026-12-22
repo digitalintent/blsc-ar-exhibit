@@ -102,7 +102,7 @@ If they can't be found, `corners` is null and `message` says why, e.g. "No tape 
 
 The `background` detector spends its first second (30 frames) learning what the empty floor looks like, and reports nobody until it has. Its status says "learning the empty floor" meanwhile. After that, pixels that differ from the learned floor by more than the `background.threshold` setting are marked, tidied up, grouped into blobs, and blobs bigger than `background.min_area` (a fraction of the image) are reported as people.
 
-It copes with the whole room getting brighter or darker, and slowly follows gradual changes where nobody is standing. Someone standing still is never absorbed into the floor. An object left on the floor stays visible until staff press **re-learn background** on the panel (`relearn_background`), with the floor empty.
+It copes with the whole room getting brighter or darker, and slowly follows gradual changes where nobody is standing. Someone standing still isn't absorbed into the floor, because people keep moving a little. Anything that doesn't change at all for a minute is: an object left on the floor, or a "ghost" where someone stood while the floor was being learned (after a restart or a camera reconnect with visitors on the floor). Staff can still press **re-learn background** on the panel (`relearn_background`), with the floor empty, to clear things straight away.
 
 ## Explain frames
 
