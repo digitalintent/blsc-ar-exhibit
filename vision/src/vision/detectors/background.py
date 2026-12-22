@@ -15,7 +15,7 @@ It works on a copy of the frame shrunk to WORK_WIDTH pixels wide. People
 are big compared with a pixel, so nothing is lost, and it is many times
 quicker on a modest computer.
 
-Two things make it cope with a real room:
+Three things make it cope with a real room:
 
 - Lighting. If the whole room gets a little brighter or darker, every pixel
   changes. Before comparing, we measure the typical (median) colour of both
@@ -24,10 +24,19 @@ Two things make it cope with a real room:
   the camera, so it keeps up with gradual changes such as daylight. Where
   something is detected it does not change at all, so a person standing still
   never fades into the floor. An object left behind stays too, until staff
-  press "re-learn background" (SPEC.md V-5).
+  press "re-learn background" (SPEC.md V-5), or until it heals (below).
+- Healing. A patch that hasn't changed at all for a minute isn't a person:
+  people fidget. It is something left on the floor, or a "ghost": a spot
+  where someone stood while the floor was being learned, which now shows
+  bare floor that doesn't match what was learned. Either way it becomes part
+  of the floor. This matters because vision re-learns after every restart
+  and every camera reconnect, possibly with visitors on the floor, and
+  nobody may be there to press "re-learn".
 """
 
 import logging
+import time
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -49,6 +58,16 @@ ADAPT_RATE = 0.001
 # reported as fractions of the image, so this doesn't change them.
 WORK_WIDTH = 320
 
+# Healing (see the top of this file). A blob joins the floor once at least
+# STILL_FRACTION of its pixels haven't changed for STILL_FOR_SECONDS. "Not
+# changed" means within STILL_LEVEL grey levels of a snapshot taken every
+# STILL_CHECK_SECONDS. People sway and shuffle, which keeps changing the
+# pixels at their edges, so they stay; ghosts and bags never change at all.
+STILL_FOR_SECONDS = 60.0
+STILL_CHECK_SECONDS = 1.0
+STILL_LEVEL = 8
+STILL_FRACTION = 0.9
+
 # Blur size in pixels. A light blur first means single noisy pixels can't
 # look like a change.
 BLUR = (5, 5)
@@ -57,18 +76,29 @@ BLUR = (5, 5)
 class BackgroundDetector(Detector):
     name = "background"
 
-    def __init__(self, settings: dict) -> None:
+    def __init__(self, settings: dict, clock: Callable[[], float] = time.monotonic) -> None:
         super().__init__(settings)
+        # Seconds, for healing. Tests pass a fake clock.
+        self.clock = clock
         self.background: np.ndarray | None = None
         self._learning_total: np.ndarray | None = None
         self._learned_frames = 0
+        self._forget_stillness()
 
     def relearn(self) -> bool:
         """Forget the empty floor and learn it again from the next frames."""
         self.background = None
         self._learning_total = None
         self._learned_frames = 0
+        self._forget_stillness()
         return True
+
+    def _forget_stillness(self) -> None:
+        # The frame that stillness is measured against, and when it was taken.
+        self._snapshot: np.ndarray | None = None
+        self._snapshot_at = 0.0
+        # For each pixel, when it last changed or was not part of a blob.
+        self._changed_at: np.ndarray | None = None
 
     def status_note(self) -> str | None:
         if self.background is None:
@@ -87,6 +117,7 @@ class BackgroundDetector(Detector):
 
         gain = lighting_gain(image, self.background)
         mask = self._changed(image, gain)
+        mask = self._heal(image, gain, mask)
         self._follow_slow_changes(image, gain, mask)
         return blob_centres(mask, self.settings["background"]["min_area"])
 
@@ -124,6 +155,56 @@ class BackgroundDetector(Detector):
         threshold = self.settings["background"]["threshold"]
         _, mask = cv2.threshold(difference, threshold, 255, cv2.THRESH_BINARY)
         return tidy(mask.astype(np.uint8))
+
+    def _heal(self, image: np.ndarray, gain: np.ndarray, mask: np.ndarray) -> np.ndarray:
+        """Make blobs that haven't changed for STILL_FOR_SECONDS part of the floor.
+
+        Returns the mask without them.
+        """
+        assert self.background is not None
+        now = self.clock()
+        if self._snapshot is None or self._changed_at is None:
+            self._snapshot, self._snapshot_at = image, now
+            self._changed_at = np.full(mask.shape, now)
+            return mask
+
+        # Anything that isn't part of a blob starts its stillness afresh.
+        self._changed_at[mask == 0] = now
+        # Once a second, compare with the snapshot. Comparing frames a second
+        # apart, not one after another, catches slow movement too.
+        if now - self._snapshot_at >= STILL_CHECK_SECONDS:
+            moved = cv2.absdiff(image, self._snapshot).max(axis=2) > STILL_LEVEL
+            self._changed_at[moved] = now
+            self._snapshot, self._snapshot_at = image, now
+
+        count, labels = cv2.connectedComponents((mask > 0).astype(np.uint8))
+        if count <= 1:
+            return mask  # no blobs
+        still = (now - self._changed_at) >= STILL_FOR_SECONDS
+        # For each blob (label), how many pixels it has and how many are still.
+        pixels = np.bincount(labels.ravel(), minlength=count)
+        still_pixels = np.bincount(labels.ravel(), weights=still.ravel(), minlength=count)
+        healed = [
+            label
+            for label in range(1, count)  # label 0 is everything outside the blobs
+            if still_pixels[label] >= STILL_FRACTION * pixels[label]
+        ]
+        if not healed:
+            return mask
+
+        # Grow the area a little, so the blob's blurry edges go too.
+        area = np.isin(labels, healed).astype(np.uint8)
+        area = cv2.dilate(area, kernel_for(mask), iterations=2) > 0
+        self.background[area] = (image / gain)[area]
+        self._changed_at[area] = now
+        log.info(
+            "%d patch(es) unchanged for %d s became part of the empty floor",
+            len(healed),
+            STILL_FOR_SECONDS,
+        )
+        mask = mask.copy()
+        mask[area] = 0
+        return mask
 
     def _follow_slow_changes(self, image: np.ndarray, gain: np.ndarray, mask: np.ndarray) -> None:
         """Nudge the background towards the frame, but only where nothing was found."""
