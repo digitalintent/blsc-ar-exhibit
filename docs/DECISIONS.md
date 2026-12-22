@@ -2,6 +2,10 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-21: States of matter as a chemistry bench
+
+**Show the science, not just the word.** The bench is dark slate with faint graph-paper lines. Bonds are drawn between close particles: a full lattice in a solid, a few loose ones in a liquid, none in a gas. A thermometer down the right rises as the players spread out (more space between particles means hotter), with marks at the freezing and boiling lines. Gas glows orange-red, liquid blue, solid icy white. The rules are unchanged.
+
 ## 2026-12-21: A shared look in BLSC's brand
 
 **The game wears BLSC's brand, not ours.** It's their exhibit. `game/src/theme.ts` holds their colours, sampled from the logo (navy lettering, red microscope) and the yellow accent on blscs.org, and their website's body font, Poppins. Their heading font, Acumin Pro, is a paid Adobe font, so headings are heavy Poppins. These are stand-ins until BLSC sends a brand guide. A small credit to Digital Intent Learning Society comes later.
