@@ -2,10 +2,11 @@
 
 import math
 
+import cv2
 import numpy as np
 import pytest
 
-from vision.corners import find_corners, hex_to_hsv
+from vision.corners import find_corners, hex_to_hsv, tape_marks, tape_mask
 from vision.synthetic import Point, floor_frame
 
 BLUE = "#0050ff"  # the default tape_color, and the synthetic tape's colour
@@ -144,6 +145,80 @@ def test_grey_and_four_channel_frames_do_not_crash() -> None:
     assert find_corners(grey, BLUE).corners is None
     four = np.full((120, 160, 4), 200, np.uint8)
     assert find_corners(four, BLUE).corners is None
+
+
+# --- The tape seen when corners aren't found ---
+
+
+def marks_of(result, kind: str) -> list[Point]:
+    return [(m.x, m.y) for m in result.marks if m.kind == kind]
+
+
+def assert_marks(found: list[Point], expected: list[Point]) -> None:
+    assert len(found) == len(expected), found
+    for ex, ey in expected:
+        assert any(abs(x - ex) < 0.02 and abs(y - ey) < 0.02 for x, y in found), (found, expected)
+
+
+@pytest.mark.parametrize("hidden", range(4))
+def test_a_hidden_corner_still_marks_the_other_three(hidden: int) -> None:
+    # The view from a camera on a ladder: the far edge looks shorter.
+    corners = [(0.3, 0.2), (0.7, 0.2), (0.9, 0.85), (0.1, 0.85)]
+    frame = floor_frame(play_area=corners, size=(1280, 720))
+    x, y = corners[hidden]
+    cv2.rectangle(
+        frame,
+        (int(x * 1280) - 90, int(y * 720) - 90),
+        (int(x * 1280) + 90, int(y * 720) + 90),
+        (200, 200, 200),
+        thickness=-1,
+    )
+    result = find_corners(frame, BLUE)
+    assert result.corners is None
+    assert_marks(marks_of(result, "corner"), [c for i, c in enumerate(corners) if i != hidden])
+
+
+def test_a_taped_outline_with_a_hidden_corner_marks_real_corners_only() -> None:
+    frame = floor_frame(play_area=SQUARE, tape_edges=True, people=[SQUARE[3]])
+    for x, y in marks_of(find_corners(frame, BLUE), "corner"):
+        assert any(abs(x - cx) < 0.02 and abs(y - cy) < 0.02 for cx, cy in SQUARE[:3])
+
+
+def test_a_bag_of_the_tape_colour_is_marked_unclear() -> None:
+    frame = floor_frame(play_area=SQUARE, size=(1280, 720))
+    cv2.rectangle(frame, (20, 330), (90, 400), (255, 80, 0), thickness=-1)
+    result = find_corners(frame, BLUE)
+    assert result.corners is None
+    assert_marks(marks_of(result, "corner"), SQUARE)
+    assert_marks(marks_of(result, "unclear"), [(55 / 1280, 365 / 720)])
+
+
+def test_a_scrap_of_tape_is_marked_small() -> None:
+    frame = floor_frame(tape_corners=SQUARE[:3], size=(1280, 720))
+    cv2.rectangle(frame, (190, 606), (199, 615), (255, 80, 0), thickness=-1)
+    result = find_corners(frame, BLUE)
+    assert_marks(marks_of(result, "corner"), SQUARE[:3])
+    assert_marks(marks_of(result, "small"), [(0.152, 0.848)])
+
+
+def test_a_straight_strip_of_tape_is_not_a_corner() -> None:
+    frame = floor_frame(tape_corners=SQUARE[:2], size=(1280, 720))
+    cv2.line(frame, (900, 600), (1010, 640), (255, 80, 0), thickness=8)
+    result = find_corners(frame, BLUE)
+    assert_marks(marks_of(result, "corner"), SQUARE[:2])
+    assert_marks(marks_of(result, "unclear"), [(955 / 1280, 620 / 720)])
+
+
+def test_no_marks_when_all_four_are_found() -> None:
+    assert find_corners(floor_frame(play_area=SQUARE), BLUE).marks == []
+
+
+def test_marks_stay_within_the_contract_limit() -> None:
+    frame = floor_frame(size=(1280, 720))
+    for i in range(30):
+        x, y = 60 + 200 * (i % 6), 60 + 140 * (i // 6)
+        cv2.rectangle(frame, (x, y), (x + 40, y + 40), (255, 80, 0), thickness=-1)
+    assert len(tape_marks(tape_mask(frame, BLUE), [])) == 12
 
 
 def test_hex_to_hsv() -> None:

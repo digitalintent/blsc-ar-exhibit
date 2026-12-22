@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Corners, ExplainFrame } from "@blsc/contract";
-import { cornerPreview, describeCorners, explainImageUrl } from "../src/corners.ts";
+import {
+  cornerPreview,
+  describeCorners,
+  describeMarks,
+  explainImageUrl,
+  markFlags,
+  type TapeMark,
+} from "../src/corners.ts";
 
 const corners: Corners = [
   [0.1, 0.2],
@@ -45,6 +52,33 @@ describe("describeCorners", () => {
       "Top right: 90%, 20%",
       "Bottom right: 100%, 100%",
       "Bottom left: 0%, 75%",
+    ]);
+  });
+});
+
+describe("tape marks, when corners are missing", () => {
+  const marks: TapeMark[] = [
+    { x: 0.1, y: 0.2, kind: "corner" },
+    { x: 0.9, y: 0.9, kind: "small" },
+    { x: 0.5, y: 0.5, kind: "unclear" },
+    { x: 0.5, y: 0.1, kind: "corner" },
+    { x: 0.38, y: 0.3, kind: "corner" },
+  ];
+
+  it("places a numbered flag on each patch, in the picture's shape", () => {
+    expect(markFlags(marks.slice(0, 2), [640, 480])).toEqual([
+      { label: "1", kind: "corner", x: 32, y: 48 },
+      { label: "2", kind: "small", x: 288, y: 216 },
+    ]);
+  });
+
+  it("says where each one is and what is wrong with it", () => {
+    expect(describeMarks(marks)).toEqual([
+      "1. Top left of the picture: corner found",
+      "2. Bottom right of the picture: too small: use wider or longer tape",
+      "3. Middle of the picture: not a clear L: make both arms longer (about 30 cm), or it may be covered or not tape",
+      "4. Top of the picture: corner found",
+      "5. Top left of the picture: corner found",
     ]);
   });
 });

@@ -5,7 +5,10 @@
  * Corners are normalized camera coordinates (0 to 1, origin top left). The
  * preview scales them to a box with the camera frame's shape.
  */
-import type { Corners, ExplainFrame, FrameSize } from "@blsc/contract";
+import type { Corners, ExplainFrame, FrameSize, MessageOf } from "@blsc/contract";
+
+/** A patch of tape vision saw when it couldn't find all four corners. */
+export type TapeMark = NonNullable<MessageOf<"corners_result">["marks"]>[number];
 
 /** The preview's shape when no explain frame says otherwise: a 16:9 camera. */
 export const DEFAULT_FRAME: FrameSize = [1280, 720];
@@ -30,8 +33,7 @@ export interface Preview {
 }
 
 export function cornerPreview(corners: Corners, frame: FrameSize = DEFAULT_FRAME): Preview {
-  const width = PREVIEW_WIDTH;
-  const height = Math.round((PREVIEW_WIDTH * frame[1]) / frame[0]);
+  const { width, height } = previewSize(frame);
   const points = corners.map(([x, y], i) => ({
     name: CORNER_NAMES[i]!,
     x: round(x * width),
@@ -50,6 +52,52 @@ export function describeCorners(corners: Corners): string[] {
   return corners.map(
     ([x, y], i) => `${CORNER_NAMES[i]}: ${Math.round(x * 100)}%, ${Math.round(y * 100)}%`,
   );
+}
+
+export interface Flag {
+  /** Matches the number in `describeMarks`. */
+  label: string;
+  kind: TapeMark["kind"];
+  x: number;
+  y: number;
+}
+
+/** Where to draw a numbered flag for each patch of tape. */
+export function markFlags(marks: readonly TapeMark[], frame: FrameSize = DEFAULT_FRAME): Flag[] {
+  const { width, height } = previewSize(frame);
+  return marks.map(({ x, y, kind }, i) => ({
+    label: String(i + 1),
+    kind,
+    x: round(x * width),
+    y: round(y * height),
+  }));
+}
+
+const MARK_MEANINGS: Record<TapeMark["kind"], string> = {
+  corner: "corner found",
+  unclear: "not a clear L: make both arms longer (about 30 cm), or it may be covered or not tape",
+  small: "too small: use wider or longer tape",
+};
+
+/** Each flag in words, e.g. "1. Top left of the picture: corner found". */
+export function describeMarks(marks: readonly TapeMark[]): string[] {
+  return marks.map(
+    ({ x, y, kind }, i) =>
+      `${i + 1}. ${placeInPicture(x, y)} of the picture: ${MARK_MEANINGS[kind]}`,
+  );
+}
+
+/** "Top left", "Bottom", "Middle" and so on. The middle is narrow, as far corners can look close together. */
+function placeInPicture(x: number, y: number): string {
+  const across = x < 0.45 ? "left" : x > 0.55 ? "right" : "";
+  const down = y < 0.4 ? "top" : y > 0.6 ? "bottom" : "";
+  const place = [down, across].filter(Boolean).join(" ") || "middle";
+  return place[0]!.toUpperCase() + place.slice(1);
+}
+
+/** The preview box: PREVIEW_WIDTH wide, with the camera frame's shape. */
+export function previewSize(frame: FrameSize): { width: number; height: number } {
+  return { width: PREVIEW_WIDTH, height: Math.round((PREVIEW_WIDTH * frame[1]) / frame[0]) };
 }
 
 /**

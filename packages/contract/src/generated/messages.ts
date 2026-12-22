@@ -190,6 +190,895 @@ export interface CornersResult {
    * Why corners could not be found, when corners is null.
    */
   message?: string;
+  /**
+   * When corners is null: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is too small to count.
+   *
+   * @maxItems 12
+   */
+  marks?:
+    | []
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ]
+    | [
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        },
+        {
+          /**
+           * A number from 0 to 1.
+           */
+          x: number;
+          /**
+           * A number from 0 to 1.
+           */
+          y: number;
+          kind: "corner" | "unclear" | "small";
+        }
+      ];
 }
 /**
  * What the active detector found in one frame, in normalized image coordinates (SPEC.md C-3). Vision (or any stand-in source) → game. Detections have no identity between messages.
