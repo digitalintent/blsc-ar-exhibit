@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: ExhibitSettings = {
     "width": 4,
     "height": 3
   },
+  "floor_rotation": 0,
   "tape_color": "#0050ff",
   "explain_rate": 5,
   "background": {

@@ -260,3 +260,67 @@ describe("Floor", () => {
     });
   });
 });
+
+describe("Floor rotation", () => {
+  // Someone standing near the image's top left corner, 10% in from each edge.
+  const nearImageTopLeft = detections([{ x: 0.1, y: 0.1 }]);
+
+  function personAt(rotation: 0 | 90 | 180 | 270) {
+    const floor = new Floor({ width: 4, height: 3 });
+    expect(floor.setRotation(rotation)).toEqual(expect.objectContaining({ ok: true }));
+    floor.update(nearImageTopLeft, 0);
+    const [person] = floor.people(0);
+    return person!;
+  }
+
+  it("keeps the camera's view as it is at 0 degrees", () => {
+    const person = personAt(0);
+    expect(person.x).toBeCloseTo(0.4); // 10% of 4 m
+    expect(person.y).toBeCloseTo(0.3); // 10% of 3 m
+  });
+
+  it("turns the view a quarter clockwise at 90 degrees: the image's top left is the floor's top right", () => {
+    const person = personAt(90);
+    expect(person.x).toBeCloseTo(4 - 0.4);
+    expect(person.y).toBeCloseTo(0.3);
+  });
+
+  it("turns the view upside down at 180 degrees: the image's top left is the floor's bottom right", () => {
+    const person = personAt(180);
+    expect(person.x).toBeCloseTo(4 - 0.4);
+    expect(person.y).toBeCloseTo(3 - 0.3);
+  });
+
+  it("turns the view a quarter anticlockwise at 270 degrees: the image's top left is the floor's bottom left", () => {
+    const person = personAt(270);
+    expect(person.x).toBeCloseTo(0.4);
+    expect(person.y).toBeCloseTo(3 - 0.3);
+  });
+
+  it("keeps the floor size and the tape corners as given", () => {
+    const floor = new Floor({ width: 4, height: 3 });
+    floor.setCorners(INNER_CORNERS);
+    floor.setRotation(90);
+    expect(floor.size).toEqual({ width: 4, height: 3 });
+    expect(floor.corners).toEqual(INNER_CORNERS);
+  });
+
+  it("keeps the rotation when new corners or a new size arrive", () => {
+    const floor = new Floor({ width: 4, height: 3 });
+    floor.setRotation(180);
+    floor.setCorners(INNER_CORNERS);
+    floor.setSize({ width: 8, height: 6 });
+    // The image's top left tape corner is now the floor's bottom right.
+    floor.update(detections([{ x: 0.1, y: 0.1 }]), 0);
+    const [person] = floor.people(0);
+    expect(person!.x).toBeCloseTo(8);
+    expect(person!.y).toBeCloseTo(6);
+  });
+
+  it("forgets the people it had when the rotation changes", () => {
+    const floor = new Floor({ width: 4, height: 3 });
+    floor.update(nearImageTopLeft, 0);
+    floor.setRotation(90);
+    expect(floor.people(0)).toEqual([]);
+  });
+});

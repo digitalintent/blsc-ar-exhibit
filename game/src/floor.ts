@@ -28,9 +28,11 @@ import {
   computeCalibration,
   FULL_IMAGE_CORNERS,
   imageToFloor,
+  turnCorners,
   type Calibration,
   type CalibrationResult,
   type FloorPoint,
+  type FloorRotation,
   type FloorSize,
 } from "./calibration.ts";
 
@@ -77,6 +79,7 @@ interface Marker {
 
 export class Floor {
   private tapeCorners: Corners = FULL_IMAGE_CORNERS;
+  private rotation: FloorRotation = 0;
   private calibration: Calibration;
   private markers: Marker[] = [];
   private receivedAt = -Infinity;
@@ -101,19 +104,20 @@ export class Floor {
    * stays in place and the result says why.
    */
   setCorners(corners: Corners): CalibrationResult {
-    const result = computeCalibration(corners, this.calibration.floor);
-    if (result.ok) {
-      this.tapeCorners = corners;
-      this.useCalibration(result.calibration);
-    }
-    return result;
+    return this.recalibrate(corners, this.calibration.floor, this.rotation);
   }
 
   /** Change the floor size (from settings). Invalid sizes are refused. */
   setSize(size: FloorSize): CalibrationResult {
-    const result = computeCalibration(this.tapeCorners, size);
-    if (result.ok) this.useCalibration(result.calibration);
-    return result;
+    return this.recalibrate(this.tapeCorners, size, this.rotation);
+  }
+
+  /**
+   * Turn the floor to match the wall (the `floor_rotation` setting), in
+   * degrees clockwise. See `turnCorners`.
+   */
+  setRotation(rotation: FloorRotation): CalibrationResult {
+    return this.recalibrate(this.tapeCorners, this.calibration.floor, rotation);
   }
 
   /** Take in a detections message. `now` is in seconds. */
@@ -155,14 +159,23 @@ export class Floor {
     return this.markers.map((marker) => ({ ...marker.position }));
   }
 
-  private useCalibration(calibration: Calibration): void {
-    const sizeChanged =
-      calibration.floor.width !== this.calibration.floor.width ||
-      calibration.floor.height !== this.calibration.floor.height;
-    this.calibration = calibration;
+  /** Calibrate from these, and keep them only if they make a floor. */
+  private recalibrate(
+    corners: Corners,
+    size: FloorSize,
+    rotation: FloorRotation,
+  ): CalibrationResult {
+    const result = computeCalibration(turnCorners(corners, rotation), size);
+    if (!result.ok) return result;
+    const { width, height } = this.calibration.floor;
+    const moved = size.width !== width || size.height !== height || rotation !== this.rotation;
+    this.tapeCorners = corners;
+    this.rotation = rotation;
+    this.calibration = result.calibration;
     // Old markers are in the old floor's metres. The next message brings
     // everyone back, so just let them go.
-    if (sizeChanged) this.markers = [];
+    if (moved) this.markers = [];
+    return result;
   }
 
   /** Image point → floor point, or null if it's off the floor. */

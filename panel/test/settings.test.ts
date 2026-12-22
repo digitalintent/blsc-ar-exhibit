@@ -20,6 +20,7 @@ describe("settings form", () => {
         attract_after_seconds: "",
         floor_width: "0",
         floor_height: "101",
+        floor_rotation: "45",
         tape_color: "blue",
         explain_rate: "abc",
         threshold: "30.5",
@@ -33,6 +34,7 @@ describe("settings form", () => {
         attract_after_seconds: "Enter a number.",
         floor_width: "Enter a number above 0 and up to 100.",
         floor_height: "Enter a number above 0 and up to 100.",
+        floor_rotation: "Choose how to turn the floor picture.",
         tape_color: "Use a colour like #0050ff.",
         explain_rate: "Enter a number.",
         threshold: "Enter a whole number.",
@@ -46,6 +48,13 @@ describe("settings form", () => {
       form({ attract_after_seconds: "3600", threshold: "255", min_area: "0", explain_rate: "15" }),
     );
     expect(result.ok).toBe(true);
+  });
+
+  it("reads every floor rotation choice as a number", () => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      const result = readForm(form({ floor_rotation: String(rotation) }));
+      expect(result).toMatchObject({ ok: true, settings: { floor_rotation: rotation } });
+    }
   });
 });
 

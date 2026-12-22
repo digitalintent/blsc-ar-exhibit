@@ -397,6 +397,10 @@ export interface ExhibitSettings {
   attract_after_seconds: number;
   floor: FloorSize;
   /**
+   * Degrees to turn the camera's view of the floor clockwise so the projection matches the floor as players see it, facing the wall. 0 keeps the camera's own top edge at the top. The floor size (width across, height up and down) is as seen on the wall, after turning.
+   */
+  floor_rotation: 0 | 90 | 180 | 270;
+  /**
    * A colour as #rrggbb.
    */
   tape_color: string;
@@ -450,6 +454,10 @@ export interface ExhibitSettingsChange {
    */
   attract_after_seconds?: number;
   floor?: FloorSize;
+  /**
+   * Degrees to turn the camera's view of the floor clockwise so the projection matches the floor as players see it, facing the wall. 0 keeps the camera's own top edge at the top. The floor size (width across, height up and down) is as seen on the wall, after turning.
+   */
+  floor_rotation?: 0 | 90 | 180 | 270;
   /**
    * A colour as #rrggbb.
    */

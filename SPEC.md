@@ -101,7 +101,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
-Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the tape colour (V-7), the explain frame rate (C-4a) and the background detector thresholds (V-4).
+Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a) and the background detector thresholds (V-4).
 
 - The server stores settings (S-3). It sends all of them to each component when it connects, and to every component after any change.
 - Only operator panel clients that have passed the password check (P-6) may change settings.
@@ -155,7 +155,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 ### 7.3 Game
 
-- **G-1 (MVP)** Calibration: compute a perspective transform from the four tape corners (image coordinates) to the floor rectangle, and apply it to every detection. The floor's aspect ratio is configurable so positions are not stretched.
+- **G-1 (MVP)** Calibration: compute a perspective transform from the four tape corners (image coordinates) to the floor rectangle, and apply it to every detection. The floor's aspect ratio is configurable so positions are not stretched. The floor can be turned in quarter turns so the projection matches the floor as players see it, however the camera is mounted.
 - **G-2 (MVP)** Mode system: each mode is a self-contained unit (a Phaser scene) with metadata (name, category: cooperative, competitive, game or puzzle; short description). Adding a mode requires no changes to other modes, vision or the server.
 - **G-3 (MVP)** Modes MUST work without knowing who is who. Players may merge, split, appear and disappear at any time. Group and cooperative mechanics are preferred.
 - **G-4 (MVP)** At least two playable modes. Candidate ideas: constellation (everyone on targets at once), states of matter (spread out is gas, cluster is solid), paint the floor before time runs out, magnets (particles streaming between players). Final choice is open.

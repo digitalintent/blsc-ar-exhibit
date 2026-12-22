@@ -11,6 +11,7 @@ import {
   type Calibration,
   type FloorSize,
   type Matrix3,
+  turnCorners,
 } from "../src/calibration.ts";
 
 function calibrate(corners: Corners, floor: FloorSize): Calibration {
@@ -212,5 +213,31 @@ describe("matrix helpers", () => {
 
   it("can't invert a flat matrix", () => {
     expect(invert([1, 2, 3, 2, 4, 6, 0, 0, 1])).toBeNull();
+  });
+});
+
+describe("turnCorners", () => {
+  const corners: Corners = [
+    [0.1, 0.2],
+    [0.8, 0.1],
+    [0.9, 0.9],
+    [0.2, 0.8],
+  ];
+  const [tl, tr, br, bl] = corners;
+
+  it("leaves the corners alone at 0 degrees", () => {
+    expect(turnCorners(corners, 0)).toEqual(corners);
+  });
+
+  it("starts from the bottom left corner at 90 degrees", () => {
+    expect(turnCorners(corners, 90)).toEqual([bl, tl, tr, br]);
+  });
+
+  it("starts from the bottom right corner at 180 degrees", () => {
+    expect(turnCorners(corners, 180)).toEqual([br, bl, tl, tr]);
+  });
+
+  it("starts from the top right corner at 270 degrees", () => {
+    expect(turnCorners(corners, 270)).toEqual([tr, br, bl, tl]);
   });
 });
