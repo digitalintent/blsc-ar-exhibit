@@ -16,6 +16,7 @@ export interface SettingsForm {
   floor_rotation: string;
   tape_color: string;
   explain_rate: string;
+  track_point: string;
   threshold: string;
   min_area: string;
 }
@@ -45,6 +46,12 @@ export const FLOOR_ROTATION_CHOICES: {
   { value: 270, label: "A quarter turn anticlockwise" },
 ];
 
+/** Which part of a person is tracked. */
+export const TRACK_POINT_CHOICES: { value: ExhibitSettings["track_point"]; label: string }[] = [
+  { value: "middle", label: "Their middle (camera looks straight down)" },
+  { value: "feet", label: "Their feet (camera at an angle)" },
+];
+
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
     live_image: settings.live_image,
@@ -54,6 +61,7 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
     floor_rotation: String(settings.floor_rotation),
     tape_color: settings.tape_color,
     explain_rate: String(settings.explain_rate),
+    track_point: settings.track_point,
     threshold: String(settings.background.threshold),
     min_area: String(settings.background.min_area),
   };
@@ -70,6 +78,9 @@ export function readForm(form: SettingsForm): FormResult {
     (c) => String(c.value) === form.floor_rotation,
   )?.value;
   if (rotation === undefined) errors.floor_rotation = "Choose how to turn the floor picture.";
+
+  const trackPoint = TRACK_POINT_CHOICES.find((c) => c.value === form.track_point)?.value;
+  if (!trackPoint) errors.track_point = "Choose which part of a person to track.";
 
   const attract = number(form, "attract_after_seconds", errors, { min: 1, max: 3600 });
   const width = number(form, "floor_width", errors, { above: 0, max: 100 });
@@ -91,6 +102,7 @@ export function readForm(form: SettingsForm): FormResult {
       floor_rotation: rotation!,
       tape_color: color.toLowerCase(),
       explain_rate: rate!,
+      track_point: trackPoint!,
       background: { threshold: threshold!, min_area: minArea! },
     },
   };

@@ -267,6 +267,14 @@
         <input id="explain_rate" name="explain_rate" inputmode="decimal" />
         <p class="error" data-error-for="explain_rate"></p>
 
+        <label for="track_point">Track each person by</label>
+        <select id="track_point" name="track_point"></select>
+        <p class="hint">
+          If people show up further from the camera than they are, choose their feet. The camera
+          must be the right way up.
+        </p>
+        <p class="error" data-error-for="track_point"></p>
+
         <label for="threshold">Background threshold (1 to 255)</label>
         <input id="threshold" name="threshold" inputmode="numeric" />
         <p class="hint">How different from the empty floor a spot must be to count.</p>

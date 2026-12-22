@@ -180,6 +180,13 @@ export const schemas = {
         "type": "string",
         "pattern": "^#[0-9a-fA-F]{6}$"
       },
+      "trackPoint": {
+        "description": "Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.",
+        "enum": [
+          "middle",
+          "feet"
+        ]
+      },
       "backgroundDetectorSettings": {
         "description": "Tuning for the background subtraction detector (SPEC.md V-4).",
         "type": "object",
@@ -213,6 +220,7 @@ export const schemas = {
           "floor_rotation",
           "tape_color",
           "explain_rate",
+          "track_point",
           "background"
         ],
         "properties": {
@@ -240,6 +248,9 @@ export const schemas = {
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 15
+          },
+          "track_point": {
+            "$ref": "#/$defs/trackPoint"
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"
@@ -276,6 +287,9 @@ export const schemas = {
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 15
+          },
+          "track_point": {
+            "$ref": "#/$defs/trackPoint"
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"

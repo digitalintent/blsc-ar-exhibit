@@ -408,6 +408,10 @@ export interface ExhibitSettings {
    * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
    */
   explain_rate: number;
+  /**
+   * Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.
+   */
+  track_point: "middle" | "feet";
   background: BackgroundDetectorSettings;
 }
 /**
@@ -466,5 +470,9 @@ export interface ExhibitSettingsChange {
    * Explain frames per second while the how-it-works view is on (SPEC.md C-4a).
    */
   explain_rate?: number;
+  /**
+   * Which part of each person counts as where they are. 'middle' is the middle of their outline, right for a camera looking straight down. 'feet' is the lowest part of their outline in the picture, right for a camera at an angle: the middle of a standing person looks further from the camera than their feet are. 'feet' needs the camera the right way up.
+   */
+  track_point?: "middle" | "feet";
   background?: BackgroundDetectorSettings;
 }

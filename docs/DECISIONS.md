@@ -2,6 +2,14 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-22: Track feet for a camera at an angle
+
+**A `track_point` setting chooses what vision reports for each person: the middle of their outline (the default) or their feet.** The final exhibit's camera should look straight down, where the middle is right. For the proof of concept the camera is on a ladder at one side. From there the middle of a standing person lines up with floor well behind them: in a simulation of the 2.2 × 1.8 m floor, 0.4 to 1 m out, which is enough to miss a star or fall off the floor. Their feet are on the floor, so they land within 20 cm.
+
+**"Feet" is the middle of the lowest 15% of the blob in the picture.** That is simple to explain, and needs no knowledge of where the camera is, so vision still knows nothing about the floor. It needs the camera the right way up. It is a setting rather than automatic because vision can't tell how the camera is mounted.
+
+**What it doesn't fix:** from a low angle, someone in front can hide another person's feet, or their blobs can merge into one. Only a higher camera helps with that.
+
 ## 2026-12-21: Constellation uses real constellations
 
 **The stars on the floor are part of a real constellation, one star per person.** Reed asked for more realism: visitors should feel like small parts of a vast sky. `game/src/modes/constellation/sky.ts` lays out a piece of one of 26 well-known constellations, joined by its real lines, scaled up to fill the floor, north up and east on the left, as the sky looks from the ground. Lines between lit stars are the constellation's own. When it's done, the view zooms out to the whole constellation among its neighbouring stars, with the players' stars still gold, and shows its name ("Auriga, the Charioteer"). The celebration is longer (6.5 s) to make room for this.

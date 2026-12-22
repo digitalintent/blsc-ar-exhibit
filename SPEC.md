@@ -101,7 +101,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
-Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a) and the background detector thresholds (V-4).
+Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4) and the background detector thresholds (V-4).
 
 - The server stores settings (S-3). It sends all of them to each component when it connects, and to every component after any change.
 - Only operator panel clients that have passed the password check (P-6) may change settings.
@@ -137,7 +137,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **V-1 (MVP)** Capture frames from a USB camera selected by configuration (device index or name, resolution).
 - **V-2 (MVP)** Lock exposure, focus and white balance in software where the camera driver allows it. Report through status when it does not.
 - **V-3 (MVP)** Detectors implement one common interface: a name, a `detect(frame)` method returning detections, and an `explain(frame, detections)` method returning an image that shows how that detector sees the scene.
-- **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports blob centres as `person` detections. Thresholds and minimum blob size are configurable.
+- **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports each blob as a `person` detection. A setting chooses which point of the blob is reported: its middle, for a camera looking straight down, or its lowest part (the feet), for a camera at an angle. Thresholds and minimum blob size are configurable.
 - **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor).
 - **V-6 (MVP)** Switch the active detector at runtime on command, without restarting the game.
 - **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. Tape colour is configurable.

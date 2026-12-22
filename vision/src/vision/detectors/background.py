@@ -41,7 +41,7 @@ from collections.abc import Callable
 import cv2
 import numpy as np
 
-from vision.detectors.base import Detector, as_bgr, blob_centres
+from vision.detectors.base import Detector, as_bgr, blob_positions
 
 log = logging.getLogger("vision")
 
@@ -119,7 +119,9 @@ class BackgroundDetector(Detector):
         mask = self._changed(image, gain)
         mask = self._heal(image, gain, mask)
         self._follow_slow_changes(image, gain, mask)
-        return blob_centres(mask, self.settings["background"]["min_area"])
+        return blob_positions(
+            mask, self.settings["background"]["min_area"], self.settings["track_point"]
+        )
 
     def explain(self, frame: np.ndarray, detections: list[dict]) -> np.ndarray:
         """The changed pixels, as `detect` sees them (all empty while learning).

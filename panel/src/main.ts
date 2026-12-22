@@ -27,6 +27,7 @@ import {
   LIVE_IMAGE_CHOICES,
   readForm,
   toForm,
+  TRACK_POINT_CHOICES,
   type FieldName,
   type SettingsForm,
 } from "./settings.ts";
@@ -89,6 +90,7 @@ const page = {
   settingsMessage: $("settings-message"),
   liveImage: $<HTMLSelectElement>("live_image"),
   floorRotation: $<HTMLSelectElement>("floor_rotation"),
+  trackPoint: $<HTMLSelectElement>("track_point"),
 };
 
 for (const choice of LIVE_IMAGE_CHOICES) {
@@ -102,6 +104,12 @@ for (const choice of FLOOR_ROTATION_CHOICES) {
   option.value = String(choice.value);
   option.textContent = choice.label;
   page.floorRotation.append(option);
+}
+for (const choice of TRACK_POINT_CHOICES) {
+  const option = document.createElement("option");
+  option.value = choice.value;
+  option.textContent = choice.label;
+  page.trackPoint.append(option);
 }
 
 // ---------------------------------------------------------------------------
@@ -346,6 +354,7 @@ const FIELDS: FieldName[] = [
   "floor_rotation",
   "tape_color",
   "explain_rate",
+  "track_point",
   "threshold",
   "min_area",
 ];

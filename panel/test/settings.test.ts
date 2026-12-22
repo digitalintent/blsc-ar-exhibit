@@ -23,6 +23,7 @@ describe("settings form", () => {
         floor_rotation: "45",
         tape_color: "blue",
         explain_rate: "abc",
+        track_point: "head",
         threshold: "30.5",
         min_area: "0.6",
       }),
@@ -37,6 +38,7 @@ describe("settings form", () => {
         floor_rotation: "Choose how to turn the floor picture.",
         tape_color: "Use a colour like #0050ff.",
         explain_rate: "Enter a number.",
+        track_point: "Choose which part of a person to track.",
         threshold: "Enter a whole number.",
         min_area: "Enter a number from 0 to 0.5.",
       },
@@ -54,6 +56,15 @@ describe("settings form", () => {
     for (const rotation of [0, 90, 180, 270] as const) {
       const result = readForm(form({ floor_rotation: String(rotation) }));
       expect(result).toMatchObject({ ok: true, settings: { floor_rotation: rotation } });
+    }
+  });
+});
+
+describe("track point", () => {
+  it("reads both choices", () => {
+    for (const point of ["middle", "feet"] as const) {
+      const result = readForm(form({ track_point: point }));
+      expect(result).toMatchObject({ ok: true, settings: { track_point: point } });
     }
   });
 });
