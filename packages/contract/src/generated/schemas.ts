@@ -165,6 +165,16 @@ export const schemas = {
           }
         }
       },
+      "floorRotation": {
+        "description": "Degrees to turn the camera's view of the floor clockwise so the projection matches the floor as players see it, facing the wall. 0 keeps the camera's own top edge at the top. The floor size (width across, height up and down) is as seen on the wall, after turning.",
+        "type": "integer",
+        "enum": [
+          0,
+          90,
+          180,
+          270
+        ]
+      },
       "color": {
         "description": "A colour as #rrggbb.",
         "type": "string",
@@ -200,6 +210,7 @@ export const schemas = {
           "live_image",
           "attract_after_seconds",
           "floor",
+          "floor_rotation",
           "tape_color",
           "explain_rate",
           "background"
@@ -216,6 +227,9 @@ export const schemas = {
           },
           "floor": {
             "$ref": "#/$defs/floorSize"
+          },
+          "floor_rotation": {
+            "$ref": "#/$defs/floorRotation"
           },
           "tape_color": {
             "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",
@@ -249,6 +263,9 @@ export const schemas = {
           },
           "floor": {
             "$ref": "#/$defs/floorSize"
+          },
+          "floor_rotation": {
+            "$ref": "#/$defs/floorRotation"
           },
           "tape_color": {
             "description": "Colour of the corner tape, for automatic corner finding (SPEC.md V-7).",

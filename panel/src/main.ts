@@ -23,6 +23,7 @@ import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "
 import * as send from "./messages.ts";
 import {
   changedSettings,
+  FLOOR_ROTATION_CHOICES,
   LIVE_IMAGE_CHOICES,
   readForm,
   toForm,
@@ -87,6 +88,7 @@ const page = {
   settingsForm: $<HTMLFormElement>("settings-form"),
   settingsMessage: $("settings-message"),
   liveImage: $<HTMLSelectElement>("live_image"),
+  floorRotation: $<HTMLSelectElement>("floor_rotation"),
 };
 
 for (const choice of LIVE_IMAGE_CHOICES) {
@@ -94,6 +96,12 @@ for (const choice of LIVE_IMAGE_CHOICES) {
   option.value = choice.value;
   option.textContent = choice.label;
   page.liveImage.append(option);
+}
+for (const choice of FLOOR_ROTATION_CHOICES) {
+  const option = document.createElement("option");
+  option.value = String(choice.value);
+  option.textContent = choice.label;
+  page.floorRotation.append(option);
 }
 
 // ---------------------------------------------------------------------------
@@ -335,6 +343,7 @@ const FIELDS: FieldName[] = [
   "attract_after_seconds",
   "floor_width",
   "floor_height",
+  "floor_rotation",
   "tape_color",
   "explain_rate",
   "threshold",

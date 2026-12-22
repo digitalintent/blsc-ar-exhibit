@@ -13,6 +13,7 @@ export interface SettingsForm {
   attract_after_seconds: string;
   floor_width: string;
   floor_height: string;
+  floor_rotation: string;
   tape_color: string;
   explain_rate: string;
   threshold: string;
@@ -33,12 +34,24 @@ export const LIVE_IMAGE_CHOICES: { value: ExhibitSettings["live_image"]; label: 
   { value: "hidden", label: "Not shown" },
 ];
 
+/** The floor rotation choices, in degrees clockwise. */
+export const FLOOR_ROTATION_CHOICES: {
+  value: ExhibitSettings["floor_rotation"];
+  label: string;
+}[] = [
+  { value: 0, label: "As the camera sees it" },
+  { value: 90, label: "A quarter turn clockwise" },
+  { value: 180, label: "Upside down" },
+  { value: 270, label: "A quarter turn anticlockwise" },
+];
+
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
     live_image: settings.live_image,
     attract_after_seconds: String(settings.attract_after_seconds),
     floor_width: String(settings.floor.width),
     floor_height: String(settings.floor.height),
+    floor_rotation: String(settings.floor_rotation),
     tape_color: settings.tape_color,
     explain_rate: String(settings.explain_rate),
     threshold: String(settings.background.threshold),
@@ -52,6 +65,11 @@ export function readForm(form: SettingsForm): FormResult {
 
   const liveImage = LIVE_IMAGE_CHOICES.find((c) => c.value === form.live_image)?.value;
   if (!liveImage) errors.live_image = "Choose how the camera image may appear.";
+
+  const rotation = FLOOR_ROTATION_CHOICES.find(
+    (c) => String(c.value) === form.floor_rotation,
+  )?.value;
+  if (rotation === undefined) errors.floor_rotation = "Choose how to turn the floor picture.";
 
   const attract = number(form, "attract_after_seconds", errors, { min: 1, max: 3600 });
   const width = number(form, "floor_width", errors, { above: 0, max: 100 });
@@ -70,6 +88,7 @@ export function readForm(form: SettingsForm): FormResult {
       live_image: liveImage!,
       attract_after_seconds: attract!,
       floor: { width: width!, height: height! },
+      floor_rotation: rotation!,
       tape_color: color.toLowerCase(),
       explain_rate: rate!,
       background: { threshold: threshold!, min_area: minArea! },

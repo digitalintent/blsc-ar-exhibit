@@ -1,0 +1,11 @@
+{
+  "v": 0,
+  "type": "update_settings",
+  "settings": {
+    "floor": {
+      "width": 3,
+      "height": 4
+    },
+    "floor_rotation": 90
+  }
+}

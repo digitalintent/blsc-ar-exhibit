@@ -61,6 +61,7 @@ export class GameController {
         break;
       case "settings":
         this.checked("Floor size", this.floor.setSize(message.settings.floor));
+        this.checked("Floor rotation", this.floor.setRotation(message.settings.floor_rotation));
         this.attract.setDelay(message.settings.attract_after_seconds);
         this.explain.setExplainRate(message.settings.explain_rate);
         break;

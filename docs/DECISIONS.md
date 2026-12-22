@@ -36,6 +36,16 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **Each mode gets its own palette and feel, sharing the font and brand colours.** Constellation is a night sky; States of matter is a chemistry bench. Palettes live in each mode's `scene.ts`.
 
+## 2026-12-21: Floor rotation
+
+**A `floor_rotation` setting (0, 90, 180 or 270 degrees clockwise) turns the floor to match the wall.** Calibration maps the tape corners in the order they appear in the camera image, so the floor on the wall had the camera's orientation. How the camera ends up mounted relative to the projection wall isn't known until install, and may change between visits while we try mounts, so a quarter-turn setting on the panel lets staff fix a sideways or upside-down projection on the spot, with no code change or ladder.
+
+**The game turns the floor by reordering the tape corners before calibrating** (`turnCorners` in `game/src/calibration.ts`). Vision keeps reporting corners in image order, because it knows nothing about the wall. Reordering a calibration that worked can't break it, so the setting can't be refused for a good calibration.
+
+**Floor width and height are as seen on the wall, after turning.** That's what staff measure and see, so a 90 degree turn doesn't swap the numbers behind their backs.
+
+**No mirror setting.** A camera looking down (or at an angle) sees the floor the right way round, so turning is enough. Add one if a webcam turns out to flip its picture.
+
 ## 2026-12-10: Exhibit run mode (#16)
 
 **A small hand-written supervisor (`ops/`, `pnpm exhibit`), not PM2 or the OS's service manager alone.** The supervisor itself is about 200 lines of TypeScript (`ops/src/supervisor.ts`), with small files beside it for logs, backoff, settings and the browser. Node runs it directly, with no new dependencies. Students can read all of it, it behaves the same on Windows, macOS and Linux, and it owns the logs. PM2 would add a large dependency and its own concepts (daemon, ecosystem file, `pm2 startup`) to learn. The OS's service manager (Task Scheduler, systemd, launchd) only starts the supervisor at login and restarts it if it ever stops.

@@ -34,13 +34,19 @@
  * Positions on the floor are in metres with the origin at the top left tape
  * corner, x to the right (towards top right) and y down (towards bottom left).
  */
-import type { Corners, Point } from "@blsc/contract";
+import type { Corners, ExhibitSettings, Point } from "@blsc/contract";
 
 /** The floor rectangle's size in metres (from settings, SPEC.md C-4b). */
 export interface FloorSize {
   width: number;
   height: number;
 }
+
+/**
+ * How far to turn the camera's view clockwise, in degrees, so the floor on
+ * the wall matches the floor as players see it (the `floor_rotation` setting).
+ */
+export type FloorRotation = ExhibitSettings["floor_rotation"];
 
 /** A position on the floor in metres. Origin top left, x right, y down. */
 export interface FloorPoint {
@@ -265,4 +271,24 @@ export function invert(m: Matrix3): Matrix3 | null {
     a * e - b * d,
   ];
   return adjugate.map((value) => value / det) as unknown as Matrix3;
+}
+
+/**
+ * The tape corners in the order that turns the floor `rotation` degrees
+ * clockwise.
+ *
+ * The camera can end up mounted at any angle to the wall the game is
+ * projected on. Calibration maps the first corner to the floor's top left,
+ * the second to its top right, and so on round. So to turn the floor a
+ * quarter clockwise, start from the corner that was bottom left: it is now
+ * at the top left. Nothing else changes, so turning can never spoil a
+ * calibration that worked.
+ */
+export function turnCorners(corners: Corners, rotation: FloorRotation): Corners {
+  let turned = corners;
+  for (let quarter = 0; quarter < rotation / 90; quarter++) {
+    const [topLeft, topRight, bottomRight, bottomLeft] = turned;
+    turned = [bottomLeft, topLeft, topRight, bottomRight];
+  }
+  return turned;
 }
