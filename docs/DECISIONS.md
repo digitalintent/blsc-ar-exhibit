@@ -13,6 +13,7 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 **Time comes from a clock the detector is given (`time.monotonic` by default), not from counting frames,** since the frame rate depends on the camera and the workstation. Tests pass a fake clock.
 
 **Considered instead:** learning from a median over a longer window (people standing still during learning are still learned, and the first detections would take longer to arrive); and only flagging suspected ghosts on the panel (needs staff, which unattended running can't count on).
+
 ## 2026-12-21: Game drawing watchdog
 
 **The game page reloads itself if it stops drawing for 5 s, and reports a problem in status after 2 s.** Phaser draws from `requestAnimationFrame` and only asks for the next frame once the current one has finished, with no `try`/`catch`. So one exception in any scene's update (a mode bug, an attract or how-it-works bug) stops drawing for good. The status heartbeat runs on its own timer and the browser process stays up, so neither the panel nor the supervisor would notice, and the wall would stay frozen. The game controller notes the time of every frame; a separate timer in `game/src/main.ts` reloads the page when frames stop. A reload restarts the game with its default mode, the server sends settings and calibration again, and the error itself is in `browser.log`.
