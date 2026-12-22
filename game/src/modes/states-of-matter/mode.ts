@@ -115,7 +115,10 @@ export interface Particle {
   /** Velocity in metres per second. */
   vx: number;
   vy: number;
-  /** Liquid: where in the pool around a player this particle flows. */
+  /**
+   * Liquid: where in the pool around a player this particle flows. In a
+   * solid, the angle also decides when in its sway this particle starts.
+   */
   poolAngle: number;
   poolRadius: number;
   poolSwirl: number;
