@@ -17,6 +17,7 @@ import type { ModeSceneData } from "./modes/ModeScene.ts";
 import { discoverModes } from "./modes/registry.ts";
 import { discoverModeScenes } from "./modes/scenes.ts";
 import { ModeSwitcher, type SceneControl } from "./modes/switcher.ts";
+import { loadFonts } from "./theme.ts";
 
 /** Scenes drawn above every mode, bottom to top. */
 const OVERLAYS = ["attract", "explain"];
@@ -45,6 +46,9 @@ const sceneControl: SceneControl = {
   },
 };
 const controller = new GameController(floor, new ModeSwitcher(modes, sceneControl));
+
+// Text drawn before the font arrives would stay in the fallback font.
+await loadFonts();
 
 game = new Phaser.Game({
   type: Phaser.AUTO,

@@ -18,6 +18,8 @@ The floor game (`SPEC.md` 7.3): a fullscreen Phaser page shown on the projector.
 | `src/modes/<id>/`                                   | One folder per mode: `mode.ts` (info and rules) and `scene.ts` (drawing).                          |
 | `src/attract.ts`                                    | When to show the attract screen (G-5, G-7): the timers, no drawing.                                |
 | `src/AttractScene.ts`                               | Draws the attract screen over the mode, with "Waiting for the camera…" when vision is down.        |
+| `src/footprints.ts`                                 | Where the attract screen's wandering footprints are at any moment.                                 |
+| `src/theme.ts`                                      | The shared look: BLSC colours, the bundled font, and notes on designing for a bright room.         |
 | `src/explain.ts`                                    | The how-it-works view's state (G-9): the toggle, the latest picture, stale pictures, layout.       |
 | `src/explainCaptions.ts`                            | **The how-it-works wording**, one caption per detector. Edit freely.                               |
 | `src/ExplainScene.ts`                               | Draws the how-it-works picture, with detections and the tape outline over it.                      |

@@ -3,31 +3,45 @@
  * show it is decided by `Attract` in `attract.ts`; this only draws it.
  *
  * The mode keeps running underneath, dimmed, so modes don't need to know
- * about attract. Over it: slow ripples, "Step onto the floor to play!" and
- * the mode's name. While the camera is lost, a small "Waiting for the
- * camera…" line is added: calm, not an error page.
+ * about attract and visitors can see what they'd be playing. Over it, small
+ * footprints wander about leaving fading trails, like footsteps on an old
+ * magical map (`footprints.ts`): a hint that this is played by walking
+ * around. Then "Step onto the floor to play!" and the mode's name. While the camera is lost, a small "Waiting
+ * for the camera…" line is added: calm, not an error page.
  *
- * The look is a placeholder that's cheap to draw and easy to replace
- * (SPEC.md section 3).
+ * Kept calm on purpose: it shares the room with other exhibits, so it
+ * should invite curiosity, not shout. The look is easy to change (SPEC.md
+ * section 3).
  */
 import * as Phaser from "phaser";
 import type { GameController } from "./controller.ts";
+import shoePrintUrl from "./assets/shoe-print.svg";
+import { footprintsAt } from "./footprints.ts";
+import { BRAND, textStyle, WEIGHT } from "./theme.ts";
 
 const INVITATION = "Step onto the floor to play!";
 const WAITING_FOR_CAMERA = "Waiting for the camera…";
-/** How dark the mode underneath gets: 0 not at all, 1 hidden. */
-const DIM = 0.6;
-const RIPPLE_COLOUR = 0x4fc3f7;
-/** Seconds for one ripple to grow and fade. */
-const RIPPLE_SECONDS = 4;
-const RIPPLES = 3;
+/** How much the backdrop hides the mode underneath: 0 not at all, 1 hidden. */
+const DIM = 0.55;
+const BACKDROP_COLOUR = BRAND.deepNavy;
+/** Warm, like ink on old paper. */
+const FOOTPRINT_COLOUR = 0xf3e6c4;
+/** The shoe print picture (a Font Awesome icon, see assets/ASSETS-LICENSE.md): toe to the right. */
+const SHOE_TEXTURE = "shoe-print";
+const SHOE_ASPECT = 224 / 512;
+/** A print's length, as a fraction of the screen's shorter side. */
+const FOOTPRINT_LENGTH = 0.034;
+const MODE_NAME_COLOUR = BRAND.yellow;
+const NOTE_COLOUR = 0xc5cae9;
+
 /** Seconds to fade the whole screen in or out. */
 const FADE_SECONDS = 0.4;
 
 export class AttractScene extends Phaser.Scene {
   private readonly controller: GameController;
   private backdrop!: Phaser.GameObjects.Rectangle;
-  private ripples!: Phaser.GameObjects.Graphics;
+  /** Reused shoe-print images, one per visible print. */
+  private prints: Phaser.GameObjects.Image[] = [];
   private invitation!: Phaser.GameObjects.Text;
   private modeName!: Phaser.GameObjects.Text;
   private cameraNote!: Phaser.GameObjects.Text;
@@ -41,12 +55,16 @@ export class AttractScene extends Phaser.Scene {
   }
 
   create(): void {
-    const font = { fontFamily: "sans-serif", color: "#ffffff", align: "center" };
-    this.backdrop = this.add.rectangle(0, 0, 1, 1, 0x000000).setOrigin(0);
-    this.ripples = this.add.graphics();
-    this.invitation = this.add.text(0, 0, INVITATION, { ...font, fontStyle: "bold" });
-    this.modeName = this.add.text(0, 0, "", { ...font, color: "#b3e5fc" });
-    this.cameraNote = this.add.text(0, 0, WAITING_FOR_CAMERA, { ...font, color: "#9e9e9e" });
+    this.backdrop = this.add.rectangle(0, 0, 1, 1, BACKDROP_COLOUR).setOrigin(0).setDepth(-2);
+    this.loadShoePrint();
+    this.invitation = this.add.text(0, 0, INVITATION, textStyle(BRAND.white, WEIGHT.heavy));
+    this.modeName = this.add.text(0, 0, "", textStyle(MODE_NAME_COLOUR, WEIGHT.bold));
+    this.cameraNote = this.add.text(
+      0,
+      0,
+      WAITING_FOR_CAMERA,
+      textStyle(NOTE_COLOUR, WEIGHT.regular),
+    );
     for (const text of [this.invitation, this.modeName, this.cameraNote]) text.setOrigin(0.5);
   }
 
@@ -66,32 +84,55 @@ export class AttractScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const unit = Math.min(width, height);
     this.backdrop.setSize(width, height).setAlpha(DIM);
-    this.drawRipples(width / 2, height / 2, unit);
+    this.drawFootprints(width, height, unit);
 
-    this.invitation.setFontSize(Math.round(unit / 12)).setPosition(width / 2, height * 0.42);
+    this.invitation.setFontSize(Math.round(unit / 11)).setPosition(width / 2, height * 0.3);
     // Re-wrapping redraws the text, so only do it when the screen size changes.
     const wrap = Math.round(width * 0.9);
     if (this.invitation.style.wordWrapWidth !== wrap) this.invitation.setWordWrapWidth(wrap);
     this.modeName
       .setText(this.currentModeName())
-      .setFontSize(Math.round(unit / 22))
-      .setPosition(width / 2, height * 0.56);
+      .setFontSize(Math.round(unit / 20))
+      .setPosition(width / 2, height * 0.45);
     this.cameraNote
       .setFontSize(Math.round(unit / 36))
-      .setPosition(width / 2, height * 0.9)
+      .setPosition(width / 2, height * 0.95)
       .setVisible(attract.waitingForCamera);
   }
 
-  /** Rings that grow slowly from the middle and fade, like footsteps in water. */
-  private drawRipples(x: number, y: number, unit: number): void {
-    this.ripples.clear();
-    for (let i = 0; i < RIPPLES; i += 1) {
-      const progress = (this.elapsed / RIPPLE_SECONDS + i / RIPPLES) % 1;
-      const radius = unit * (0.1 + 0.45 * progress);
-      const alpha = (1 - progress) * 0.5;
-      this.ripples.lineStyle(Math.max(2, unit / 150), RIPPLE_COLOUR, alpha);
-      this.ripples.strokeCircle(x, y, radius);
+  /** The shoe-print picture, drawn from its SVG once; prints appear when it's ready. */
+  private loadShoePrint(): void {
+    if (this.textures.exists(SHOE_TEXTURE)) return;
+    const image = new Image();
+    image.onload = () => {
+      if (!this.textures.exists(SHOE_TEXTURE)) this.textures.addImage(SHOE_TEXTURE, image);
+    };
+    image.src = shoePrintUrl;
+  }
+
+  /** The wandering trails of footprints. */
+  private drawFootprints(width: number, height: number, unit: number): void {
+    if (!this.textures.exists(SHOE_TEXTURE)) return;
+    const length = unit * FOOTPRINT_LENGTH;
+    const visible = footprintsAt(this.elapsed, width / height);
+    while (this.prints.length < visible.length) {
+      // Behind the words, added in order so the newest print is on top.
+      const print = this.add.image(0, 0, SHOE_TEXTURE).setTint(FOOTPRINT_COLOUR);
+      print.setDepth(-1);
+      this.prints.push(print);
     }
+    this.prints.forEach((image, i) => {
+      const print = visible[i];
+      image.setVisible(print !== undefined);
+      if (!print) return;
+      image
+        .setPosition(print.x * width, print.y * height)
+        .setRotation(print.angle)
+        .setDisplaySize(length, length * SHOE_ASPECT)
+        // Mirror every other print, so left and right shoes alternate.
+        .setFlipY(print.left)
+        .setAlpha(0.8 * print.strength);
+    });
   }
 
   private currentModeName(): string {

@@ -20,6 +20,7 @@ import * as Phaser from "phaser";
 import type { GameController } from "./controller.ts";
 import { base64ToBytes, cornersToRect, imageToRect, pictureRect } from "./explain.ts";
 import { LEGEND, PICTURE_STOPPED, WAITING_FOR_PICTURE } from "./explainCaptions.ts";
+import { FONT_FAMILY } from "./theme.ts";
 
 const TEXTURE_KEY = "explain-picture";
 const PERSON_COLOUR = 0xffeb3b;
@@ -53,7 +54,7 @@ export class ExplainScene extends Phaser.Scene {
     this.panel.setStrokeStyle(2, 0xffffff, 0.6);
     this.picture = this.add.image(0, 0, TEXTURE_KEY).setOrigin(0);
     this.overlay = this.add.graphics();
-    const font = { fontFamily: "sans-serif", color: "#ffffff" };
+    const font = { fontFamily: FONT_FAMILY, color: "#ffffff" };
     // A dark band behind the caption keeps it readable over any mode.
     const band = { backgroundColor: "#000000cc", padding: { x: 6, y: 4 } };
     this.caption = this.add.text(0, 0, "", { ...font, ...band }).setOrigin(0, 1);

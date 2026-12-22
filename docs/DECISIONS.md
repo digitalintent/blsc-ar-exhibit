@@ -2,6 +2,20 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-21: A shared look in BLSC's brand
+
+**The game wears BLSC's brand, not ours.** It's their exhibit. `game/src/theme.ts` holds their colours, sampled from the logo (navy lettering, red microscope) and the yellow accent on blscs.org, and their website's body font, Poppins. Their heading font, Acumin Pro, is a paid Adobe font, so headings are heavy Poppins. These are stand-ins until BLSC sends a brand guide. A small credit to Digital Intent Learning Society comes later.
+
+**Poppins is bundled (`@fontsource/poppins`), not loaded from Google Fonts.** The exhibit must work with no internet. Only the Latin 500, 700 and 800 weights are bundled (about 8 KB each). The game waits up to 3 s for them before starting, because Phaser draws text once and wouldn't redraw it when a late font arrives; if they fail, it starts with the fallback.
+
+**Designed for a projector in a bright room.** BLSC's room is lit by white fluorescent lights, so on the wall "black" is lit-up wall and dark colours come out as pale greys. Contrast has to come from bright, saturated colour, thick shapes and big type, and dark colours are only for backgrounds. Visitors watch from 4 to 5 m away.
+
+**Calm, shown not told.** The exhibit shares a room with others and should invite curiosity rather than look like an arcade. Motion is slow when nobody is playing and livelier in response to people. Instructions are shown with animation (and later sound) and kept to a few words, pitched at grades 5 to 7. The attract screen shows footprints walking about.
+
+**Attract footprints are small shoe prints that wander about leaving fading trails, like footsteps on an old magical map** (`game/src/footprints.ts`). They hint that the game is played by walking about. The print is Font Awesome's free shoe-prints icon (CC BY 4.0, credited in `game/src/assets/ASSETS-LICENSE.md`) because shapes built from circles looked homemade.
+
+**Each mode gets its own palette and feel, sharing the font and brand colours.** Constellation is a night sky; States of matter is a chemistry bench. Palettes live in each mode's `scene.ts`.
+
 ## 2026-12-10: Exhibit run mode (#16)
 
 **A small hand-written supervisor (`ops/`, `pnpm exhibit`), not PM2 or the OS's service manager alone.** The supervisor itself is about 200 lines of TypeScript (`ops/src/supervisor.ts`), with small files beside it for logs, backoff, settings and the browser. Node runs it directly, with no new dependencies. Students can read all of it, it behaves the same on Windows, macOS and Linux, and it owns the logs. PM2 would add a large dependency and its own concepts (daemon, ecosystem file, `pm2 startup`) to learn. The OS's service manager (Task Scheduler, systemd, launchd) only starts the supervisor at login and restarts it if it ever stops.
