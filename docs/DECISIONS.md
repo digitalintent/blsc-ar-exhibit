@@ -24,6 +24,10 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **Considered instead:** learning from a median over a longer window (people standing still during learning are still learned, and the first detections would take longer to arrive); and only flagging suspected ghosts on the panel (needs staff, which unattended running can't count on).
 
+## 2026-12-21: States of matter as a chemistry bench
+
+**Show the science, not just the word.** The bench is dark slate with faint graph-paper lines. Bonds are drawn between close particles: a full lattice in a solid, a few loose ones in a liquid, none in a gas. A thermometer down the right rises as the players spread out (more space between particles means hotter), with marks at the freezing and boiling lines. Gas glows orange-red, liquid blue, solid icy white. The rules are unchanged.
+
 ## 2026-12-21: Game drawing watchdog
 
 **The game page reloads itself if it stops drawing for 5 s, and reports a problem in status after 2 s.** Phaser draws from `requestAnimationFrame` and only asks for the next frame once the current one has finished, with no `try`/`catch`. So one exception in any scene's update (a mode bug, an attract or how-it-works bug) stops drawing for good. The status heartbeat runs on its own timer and the browser process stays up, so neither the panel nor the supervisor would notice, and the wall would stay frozen. The game controller notes the time of every frame; a separate timer in `game/src/main.ts` reloads the page when frames stop. A reload restarts the game with its default mode, the server sends settings and calibration again, and the error itself is in `browser.log`.
