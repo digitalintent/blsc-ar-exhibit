@@ -22,6 +22,8 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import Sequence
+from dataclasses import asdict
 
 import numpy as np
 from websockets.asyncio.client import ClientConnection, connect
@@ -29,7 +31,7 @@ from websockets.exceptions import ConnectionClosed
 
 from vision import CONTRACT_VERSION
 from vision.contract import ContractError, default_settings, validate
-from vision.corners import find_corners
+from vision.corners import TapeMark, find_corners
 from vision.detectors import DEFAULT_DETECTOR, create_detectors
 from vision.explain import encode_jpeg, explain_image
 from vision.simulated import SimulatedFloor
@@ -212,6 +214,7 @@ class VisionApp:
         if self._corners_requested_at is None:
             return None
         frame = self._corners_frame
+        marks: list[TapeMark] = []
         if frame is None:
             if now - self._corners_requested_at < CORNERS_WAIT_SECONDS:
                 return None  # keep waiting for a frame
@@ -219,7 +222,7 @@ class VisionApp:
         else:
             try:
                 result = find_corners(frame, self.settings["tape_color"])
-                found, reason = result.corners, result.message
+                found, reason, marks = result.corners, result.message, result.marks
             # Catch everything: a corner-finding bug must not stop detection.
             except Exception as error:
                 log.exception("Finding corners failed")
@@ -229,8 +232,8 @@ class VisionApp:
         if found is not None:
             log.info("Found the tape corners: %s", found)
         else:
-            log.info("No tape corners: %s", reason)
-        return corners_message(now, found, reason)
+            log.info("No tape corners: %s Tape seen: %s", reason, describe_marks(marks))
+        return corners_message(now, found, reason, marks)
 
     def _detect(self, frame: np.ndarray) -> list[dict] | None:
         """Run the active detector. A detector error is reported, never fatal."""
@@ -330,11 +333,21 @@ def message(kind: str, **fields: object) -> dict:
     return built
 
 
-def corners_message(now: float, corners: list | None, reason: str | None) -> dict:
-    """A corners_result message: the corners, or None and the reason why not."""
+def corners_message(
+    now: float, corners: list | None, reason: str | None, marks: Sequence[TapeMark] = ()
+) -> dict:
+    """A corners_result message: the corners, or None, why not and the tape seen."""
     if corners is not None:
         return message("corners_result", t=now, corners=corners)
-    return message("corners_result", t=now, corners=None, message=reason or "No corners found.")
+    seen = {"marks": [asdict(mark) for mark in marks]} if marks else {}
+    return message(
+        "corners_result", t=now, corners=None, message=reason or "No corners found.", **seen
+    )
+
+
+def describe_marks(marks: Sequence[TapeMark]) -> str:
+    """The tape seen, for the log: "corner at 12%, 10%; small at 88%, 9%"."""
+    return "; ".join(f"{m.kind} at {m.x:.0%}, {m.y:.0%}" for m in marks) or "none"
 
 
 async def run(app: VisionApp, server_url: str) -> None:

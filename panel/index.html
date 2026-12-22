@@ -111,7 +111,7 @@
         color: var(--muted);
         font-size: 0.9rem;
       }
-      .row {
+      .row:not([hidden]) {
         display: flex;
         gap: 0.5rem;
       }
@@ -204,8 +204,12 @@
       <p id="corners-message"></p>
       <div id="corners-result" hidden>
         <svg id="corners-svg" role="img" aria-label="The corners vision found"></svg>
+        <p id="corners-picture-hint" class="hint">
+          To see the camera picture here, log in, turn how-it-works on and set "Camera image in
+          how-it-works" to the camera picture. Change it back afterwards.
+        </p>
         <ul id="corners-list"></ul>
-        <div class="row">
+        <div id="corners-buttons" class="row">
           <button id="accept-corners" type="button" class="primary">Accept</button>
           <button id="reject-corners" type="button">Reject</button>
         </div>

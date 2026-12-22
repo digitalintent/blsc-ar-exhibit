@@ -373,6 +373,34 @@ export const schemas = {
         "description": "Why corners could not be found, when corners is null.",
         "type": "string",
         "maxLength": 500
+      },
+      "marks": {
+        "description": "When corners is null: the patches of tape colour vision saw, so staff can see which corners it found and which it didn't. 'corner' is a clear corner, 'unclear' is a patch that isn't corner-shaped (or something else of that colour), 'small' is too small to count.",
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "kind"
+          ],
+          "properties": {
+            "x": {
+              "$ref": "common.schema.json#/$defs/unit"
+            },
+            "y": {
+              "$ref": "common.schema.json#/$defs/unit"
+            },
+            "kind": {
+              "enum": [
+                "corner",
+                "unclear",
+                "small"
+              ]
+            }
+          }
+        }
       }
     }
   },

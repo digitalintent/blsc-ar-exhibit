@@ -140,7 +140,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports blob centres as `person` detections. Thresholds and minimum blob size are configurable.
 - **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor).
 - **V-6 (MVP)** Switch the active detector at runtime on command, without restarting the game.
-- **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. Tape colour is configurable.
+- **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. If all four can't be found, say why and report the tape that was seen, so staff can tell which corner needs fixing. Tape colour is configurable.
 - **V-8 (MVP)** Accept a recorded video file as the frame source in place of a camera, for development and tests.
 - **V-9 (Later)** ML person detector behind the same interface, able to run on CPU. Reports `confidence`.
 - **V-10 (Later)** Additional detectors (fiducial markers, hands, pose) behind the same interface.
@@ -171,7 +171,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-1 (MVP)** Works on a phone browser on the staff network.
 - **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the how-it-works view.
 - **P-3 (MVP)** Switch the active detector and trigger a background re-learn.
-- **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it.
+- **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails, show which corners were found on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
