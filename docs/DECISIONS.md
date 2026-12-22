@@ -2,6 +2,14 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-21: Game drawing watchdog
+
+**The game page reloads itself if it stops drawing for 5 s, and reports a problem in status after 2 s.** Phaser draws from `requestAnimationFrame` and only asks for the next frame once the current one has finished, with no `try`/`catch`. So one exception in any scene's update (a mode bug, an attract or how-it-works bug) stops drawing for good. The status heartbeat runs on its own timer and the browser process stays up, so neither the panel nor the supervisor would notice, and the wall would stay frozen. The game controller notes the time of every frame; a separate timer in `game/src/main.ts` reloads the page when frames stop. A reload restarts the game with its default mode, the server sends settings and calibration again, and the error itself is in `browser.log`.
+
+**Only a stopped picture triggers a reload, not every uncaught error.** Many errors (a bad message, a failed image decode) don't stop the game, and reloading for them would wipe a game in progress. Watching frames catches every kind of freeze, whatever caused it.
+
+**A hidden page doesn't count.** Browsers stop drawing pages that can't be seen, so while the page is hidden the watchdog keeps resetting the clock. The kiosk is always visible; this is for development, where the game is often in a background tab.
+
 ## 2026-12-21: A shared look in BLSC's brand
 
 **The game wears BLSC's brand, not ours.** It's their exhibit. `game/src/theme.ts` holds their colours, sampled from the logo (navy lettering, red microscope) and the yellow accent on blscs.org, and their website's body font, Poppins. Their heading font, Acumin Pro, is a paid Adobe font, so headings are heavy Poppins. These are stand-ins until BLSC sends a brand guide. A small credit to Digital Intent Learning Society comes later.
