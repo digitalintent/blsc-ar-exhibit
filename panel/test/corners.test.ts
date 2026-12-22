@@ -62,6 +62,7 @@ describe("tape marks, when corners are missing", () => {
     { x: 0.9, y: 0.9, kind: "small" },
     { x: 0.5, y: 0.5, kind: "unclear" },
     { x: 0.5, y: 0.1, kind: "corner" },
+    { x: 0.38, y: 0.3, kind: "corner" },
   ];
 
   it("places a numbered flag on each patch, in the picture's shape", () => {
@@ -77,6 +78,7 @@ describe("tape marks, when corners are missing", () => {
       "2. Bottom right of the picture: too small: use wider or longer tape",
       "3. Middle of the picture: not a clear L: make both arms longer (about 30 cm), or it may be covered or not tape",
       "4. Top of the picture: corner found",
+      "5. Top left of the picture: corner found",
     ]);
   });
 });

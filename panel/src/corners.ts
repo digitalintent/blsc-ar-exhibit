@@ -87,10 +87,10 @@ export function describeMarks(marks: readonly TapeMark[]): string[] {
   );
 }
 
-/** "Top left", "Bottom", "Middle" and so on, by thirds of the picture. */
+/** "Top left", "Bottom", "Middle" and so on. The middle is narrow, as far corners can look close together. */
 function placeInPicture(x: number, y: number): string {
-  const across = x < 1 / 3 ? "left" : x > 2 / 3 ? "right" : "";
-  const down = y < 1 / 3 ? "top" : y > 2 / 3 ? "bottom" : "";
+  const across = x < 0.45 ? "left" : x > 0.55 ? "right" : "";
+  const down = y < 0.4 ? "top" : y > 0.6 ? "bottom" : "";
   const place = [down, across].filter(Boolean).join(" ") || "middle";
   return place[0]!.toUpperCase() + place.slice(1);
 }
