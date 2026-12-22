@@ -23,7 +23,9 @@ The steps, each one a function below:
 If anything fails, the answer is no corners and a plain-words reason, so
 staff know what to fix. It also lists the patches of tape it did see
 (`tape_marks`), which the panel flags on the camera picture: that shows which
-corners were found and which one needs attention. Anything else of the tape's colour in view (a blue
+corners were found and which one needs attention. If there are four patches
+but some are small or unclear, the answer is a best guess (`best_guess`) with
+a message asking staff to check it. Anything else of the tape's colour in view (a blue
 bag beside the floor) can spoil the outline, so the area should be clear.
 
 Vision only finds the corners. The game decides what they mean.
@@ -71,6 +73,11 @@ MAX_MARKS = 12
 """The most marks reported (the contract's limit)."""
 
 
+GUESS_MESSAGE = (
+    "Best guess: some of the tape is small or unclear. Check each corner sits on its tape."
+)
+
+
 @dataclass
 class TapeMark:
     """A patch of tape colour seen, in normalized coordinates.
@@ -91,7 +98,7 @@ class CornersResult:
     corners: list[list[float]] | None
     message: str | None = None
     marks: list[TapeMark] = field(default_factory=list)
-    """When there are no corners: the tape that was seen."""
+    """The tape that was seen, when there are no corners or they are a best guess."""
 
 
 def find_corners(frame: np.ndarray, tape_color: str) -> CornersResult:
@@ -113,6 +120,9 @@ def find_corners(frame: np.ndarray, tape_color: str) -> CornersResult:
 
     if len(confirmed) < 4:
         marks = tape_marks(mask, [corners[i] for i in confirmed])
+        guess = best_guess(mask, marks)
+        if guess is not None:
+            return CornersResult(guess, GUESS_MESSAGE, marks)
         return CornersResult(None, missing_corners_message(mask, len(confirmed)), marks)
     if cv2.contourArea(np.array(corners, dtype=np.float32)) < MIN_AREA * width * height:
         return CornersResult(
@@ -249,11 +259,52 @@ def tape_marks(mask: np.ndarray, confirmed: list[list[float]]) -> list[TapeMark]
             found.append((*corner, "corner"))
         else:
             found.append((x, y, "unclear"))
-    found.sort(key=lambda mark: mark[2] != "corner")  # stable: keeps the biggest first
+    # The surest first. Sorting is stable, so within each kind the biggest stay first.
+    found.sort(key=lambda mark: ("corner", "unclear", "small").index(mark[2]))
     return [
         TapeMark(round(float(x) / width, 4), round(float(y) / height, 4), kind)
         for x, y, kind in found[:MAX_MARKS]
     ]
+
+
+def best_guess(mask: np.ndarray, marks: list[TapeMark]) -> list[list[float]] | None:
+    """Four corners made from the surest patches of tape, or None if that makes no sense.
+
+    From a camera at an angle, tape at the far end looks small and squashed,
+    so it can fail the strict checks though it is plainly there. Staff look
+    at the corners before accepting them, so a good guess beats no answer.
+    """
+    height, width = mask.shape
+    kinds = [mark.kind for mark in marks]
+    still_needed = 4 - kinds.count("corner")
+    if len(marks) < 4 or still_needed < 0:
+        return None  # too few patches, or too many clear corners
+    if still_needed > 0 and kinds.count("unclear") > still_needed:
+        return None  # no way to tell which of the unclear patches are corners
+    chosen = marks[:4]
+    patches = joined_patches(mask)
+    tape_ys, tape_xs = np.nonzero(mask)
+    middle = np.mean([(mark.x * width, mark.y * height) for mark in chosen], axis=0)
+    points = []
+    for mark in chosen:
+        x, y = mark.x * width, mark.y * height
+        if mark.kind != "corner":
+            # The play area's corner is the outermost point of the patch.
+            # The mark is the patch's middle, which can fall between its pieces,
+            # so look up the patch from the nearest tape.
+            nearest = int(np.argmin((tape_xs - x) ** 2 + (tape_ys - y) ** 2))
+            patch = patches[tape_ys[nearest], tape_xs[nearest]]
+            ys, xs = np.nonzero((patches == patch) & (mask > 0))
+            outermost = int(np.argmax((xs - middle[0]) ** 2 + (ys - middle[1]) ** 2))
+            x, y = xs[outermost], ys[outermost]
+        points.append((float(x), float(y)))
+    quad = np.array(points, dtype=np.float32)
+    if len(cv2.convexHull(quad)) < 4:
+        return None  # one is inside the others, so they can't be four corners
+    if cv2.contourArea(cv2.convexHull(quad)) < MIN_AREA * width * height:
+        return None
+    ordered = clockwise_from_top_left(quad.astype(float), width, height)
+    return [[round(x / width, 4), round(y / height, 4)] for x, y in ordered]
 
 
 def l_corner(parts: list[np.ndarray], mask: np.ndarray) -> tuple[float, float] | None:
