@@ -26,7 +26,7 @@ const DIM = 0.55;
 const BACKDROP_COLOUR = BRAND.deepNavy;
 /** Warm, like ink on old paper. */
 const FOOTPRINT_COLOUR = 0xf3e6c4;
-/** The shoe print picture (a Font Awesome icon, see assets/ASSETS-LICENSE.md): toe to the right. */
+/** The shoe print picture (a Font Awesome icon, see assets/ASSETS-LICENSE.md): a left shoe, toe to the right. */
 const SHOE_TEXTURE = "shoe-print";
 const SHOE_ASPECT = 224 / 512;
 /** A print's length, as a fraction of the screen's shorter side. */
@@ -129,8 +129,9 @@ export class AttractScene extends Phaser.Scene {
         .setPosition(print.x * width, print.y * height)
         .setRotation(print.angle)
         .setDisplaySize(length, length * SHOE_ASPECT)
-        // Mirror every other print, so left and right shoes alternate.
-        .setFlipY(print.left)
+        // The icon is a left shoe (straight outer edge on the walker's
+        // left), so mirror it for the right foot.
+        .setFlipY(!print.left)
         .setAlpha(0.8 * print.strength);
     });
   }
