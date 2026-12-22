@@ -20,6 +20,14 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **A quieter look.** Stars are small glowing points with a four-pointed glint, not cartoon stars. There's one faint ring per star showing where to stand. Players get a glow only when they're not on a star. The burst rays, ripples and row of progress stars are gone. Stars nobody is on twinkle more while people are playing, to draw them over. The background has many faint stars drifting slowly, as the sky turns.
 
+## 2026-12-22: A calmer States of matter for a streamed projector
+
+**Design for a compressed picture that arrives a moment late.** At the first on-site test the game reached the projector over the internet, and States of matter was hard to look at. Its sizes suited a big floor: on the 2.2 × 1.8 m floor, 300 particles with their glow covered more area than the floor itself. The random shaking on every frame is also what video compression handles worst.
+
+**Small, few and slow.** 160 particles under half the old width, with no glow, so most of the floor is empty. Solid particles only sway in place (about 1 cm/s), liquid flows at about 10 cm/s, and every gas particle flies at a steady 35 cm/s (it was 120, and up to 240 near players). Players no longer heat the gas, because that made its speed uneven. Nothing random shakes. This replaces the particle numbers and "players are the heat" in the #13 entry below.
+
+**Changes are slow fades.** A state lasts at least 1.5 s, the gap is smoothed over 0.5 s and needs to go 8 cm past a line. Colours and bonds fade, and the title no longer jumps. Rings on players are faint, since with a delay they trail behind people. This makes a state change up to a second or so slower to show, which reads better than one that flips.
+
 ## 2026-12-21: Background detector heals ghosts and left objects
 
 **Anything that hasn't changed at all for 60 s becomes part of the floor.** This partly reverses "an object left on the floor stays a person until staff re-learn" (#10). The reason is ghosts. Vision re-learns the empty floor after every restart (the supervisor restarts it after a crash) and every camera reconnect (#11), and with visitors on the floor it learns them as floor. When they walk off, the bare floor where they stood doesn't match, so it shows as a person. Since detected areas never adapt, that ghost would stay all day with nobody there to press re-learn: attract would never come back and modes would count people who aren't there.
