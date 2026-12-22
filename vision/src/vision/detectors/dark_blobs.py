@@ -1,8 +1,8 @@
 """The simplest possible people detector: find dark patches on a bright floor.
 
 It turns the picture grey, marks every pixel darker than a fixed level, groups
-neighbouring marked pixels into blobs and reports each big
-enough blob as a person.
+neighbouring marked pixels into blobs and reports each big enough blob as a
+person.
 
 It is easy to fool: shadows, dark floor markings and dark clothes on a dark
 floor all go wrong. That is useful for the exhibit's lesson, and it is enough

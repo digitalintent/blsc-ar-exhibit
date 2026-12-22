@@ -99,8 +99,8 @@ def as_bgr(frame: np.ndarray) -> np.ndarray:
     raise ValueError(f"Not an image: array of shape {frame.shape}")
 
 
-# For "feet": how much of the bottom of a blob counts as feet, as a share of its height.
 FEET_SHARE = 0.15
+"""For "feet": how much of the bottom of a blob counts as feet, as a share of its height."""
 
 
 def blob_positions(mask: np.ndarray, min_area: float, track_point: str = "middle") -> list[dict]:

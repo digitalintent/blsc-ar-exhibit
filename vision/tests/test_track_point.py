@@ -28,15 +28,17 @@ class LadderCamera:
         self.position = np.array(position)
         ahead = np.array([1.1, 0.9, 0.0]) - self.position
         ahead /= np.linalg.norm(ahead)
-        # Floor x is to the right and y is down the plan, so "up" is -z in a
-        # right-handed frame. Flip z to keep the picture unmirrored.
-        right = np.cross(ahead * [1, 1, -1], [0, 0, -1.0])
+        # The camera is level, so "right" in the picture is a quarter turn from
+        # where it points on the floor. (Floor y runs down the plan, like a picture.)
+        right = np.array([-ahead[1], ahead[0], 0.0])
         right /= np.linalg.norm(right)
-        down = np.cross(ahead * [1, 1, -1], right)
-        self.axes = np.array([right, down, ahead * [1, 1, -1]])
+        # "Down" is square to both of the others, and points at the floor (z is height).
+        down = np.cross(right, ahead)
+        down *= -np.sign(down[2])
+        self.axes = np.array([right, down, ahead])
 
     def pixel(self, x: float, y: float, z: float) -> tuple[float, float]:
-        across, down, away = self.axes @ ((np.array([x, y, z]) - self.position) * [1, 1, -1])
+        across, down, away = self.axes @ (np.array([x, y, z]) - self.position)
         focal = SIZE[0] / 2  # a 90 degree wide view
         return SIZE[0] / 2 + focal * across / away, SIZE[1] / 2 + focal * down / away
 
