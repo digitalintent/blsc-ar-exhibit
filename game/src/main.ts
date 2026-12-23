@@ -2,25 +2,23 @@
  * The game page (SPEC.md 7.3). Connects to the server, keeps track of people
  * on the floor, and runs Phaser scenes in three layers, bottom to top:
  *
- *   1. the active mode,
- *   2. the attract screen, when nobody is playing or the camera is lost
- *      (AttractScene.ts),
+ *   1. the mode, while a game is being played,
+ *   2. the shell: everything around the games (shell/ShellScene.ts),
  *   3. the how-it-works view, when staff switch it on (ExplainScene.ts).
  */
 import * as Phaser from "phaser";
 import { browserServerUrl, connect } from "@blsc/client";
-import { AttractScene } from "./AttractScene.ts";
-import { GameController, RELOAD_AFTER_SECONDS } from "./controller.ts";
+import { GameController, RELOAD_AFTER_SECONDS, type SceneControl } from "./controller.ts";
 import { ExplainScene } from "./ExplainScene.ts";
 import { Floor } from "./floor.ts";
 import type { ModeSceneData } from "./modes/ModeScene.ts";
 import { discoverModes } from "./modes/registry.ts";
-import { discoverModeScenes } from "./modes/scenes.ts";
-import { ModeSwitcher, type SceneControl } from "./modes/switcher.ts";
+import { discoverModePictures, discoverModeScenes } from "./modes/scenes.ts";
+import { ShellScene } from "./shell/ShellScene.ts";
 import { loadFonts } from "./theme.ts";
 
 /** Scenes drawn above every mode, bottom to top. */
-const OVERLAYS = ["attract", "explain"];
+const OVERLAYS = ["shell", "explain"];
 
 const floor = new Floor();
 
@@ -37,15 +35,25 @@ let game: Phaser.Game | null = null;
 const sceneControl: SceneControl = {
   start(id) {
     if (!game) return;
-    const data: ModeSceneData = { floor };
+    const data: ModeSceneData = {
+      floor,
+      stage: controller.stage,
+      onReport: (report) => (controller.report = report),
+    };
     game.scene.start(id, data); // restarts it if it's already running
     for (const overlay of OVERLAYS) game.scene.bringToTop(overlay);
+  },
+  pause(id) {
+    game?.scene.pause(id);
+  },
+  resume(id) {
+    game?.scene.resume(id);
   },
   stop(id) {
     game?.scene.stop(id);
   },
 };
-const controller = new GameController(floor, new ModeSwitcher(modes, sceneControl));
+const controller = new GameController(floor, modes, sceneControl);
 
 // Text drawn before the font arrives would stay in the fallback font.
 await loadFonts();
@@ -54,14 +62,13 @@ game = new Phaser.Game({
   type: Phaser.AUTO,
   backgroundColor: "#000000",
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
-  scene: [new AttractScene(controller), new ExplainScene(controller)],
+  scene: [new ShellScene(controller, discoverModePictures()), new ExplainScene(controller)],
 });
 
 // Phaser can only add scenes once it has started up. Connect after that,
 // so messages such as set_mode never arrive before the scenes exist.
 game.events.once(Phaser.Core.Events.READY, () => {
   for (const mode of modes) game?.scene.add(mode.id, scenes.get(mode.id)!);
-  controller.modes.start();
   const client = connect({
     url: browserServerUrl(window.location),
     component: "game",
@@ -92,8 +99,9 @@ setInterval(() => {
 }, WATCHDOG_EVERY_MS);
 
 // Every frame, before the scenes update: move people's markers smoothly,
-// then decide whether attract should show.
+// then decide what the shell shows and where the floor goes.
 game.events.on(Phaser.Core.Events.STEP, (_time: number, deltaMs: number) => {
   floor.advance(deltaMs / 1000);
-  controller.tick(Date.now() / 1000);
+  const { width, height } = game!.scale;
+  controller.tick(Date.now() / 1000, { width, height });
 });

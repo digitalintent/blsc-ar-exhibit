@@ -35,11 +35,18 @@ export const info: ModeInfo = {
   name: "Constellation",
   category: "cooperative",
   description: "Work together to stand on every star at the same time.",
+  instruction: "Stand on every star together",
 };
 
 // ---------------------------------------------------------------------------
 // Tunable constants. Distances are in metres, times in seconds.
 // ---------------------------------------------------------------------------
+
+/**
+ * How long a game lasts. The clock stops during celebrations, so they don't
+ * use up playing time, and the last one is always shown to its end.
+ */
+export const GAME_SECONDS = 180;
 
 /**
  * How close someone must be to a star's centre to cover it. The first
@@ -353,6 +360,8 @@ export class ConstellationLogic implements ModeLogic {
   phase: Phase = "playing";
   /** Constellations completed since the mode started (this session). */
   completed = 0;
+  /** Playing time left, in seconds. */
+  secondsLeft = GAME_SECONDS;
   /** Seconds every star has been covered at once, so far. */
   holdSeconds = 0;
   /** Seconds since the celebration started (only while celebrating). */
@@ -372,6 +381,10 @@ export class ConstellationLogic implements ModeLogic {
 
   constructor(random: RandomSource = Math.random) {
     this.random = random;
+  }
+
+  get finished(): boolean {
+    return this.secondsLeft <= 0;
   }
 
   /** How far through the hold we are, 0 to 1. */
@@ -410,6 +423,8 @@ export class ConstellationLogic implements ModeLogic {
       if (this.celebrationSeconds >= CELEBRATION_SECONDS) this.newConstellation(floor);
       return;
     }
+
+    this.secondsLeft = Math.max(this.secondsLeft - seconds, 0);
 
     // Every star needs someone on it at the same moment. If anyone steps
     // off, the hold starts again from zero.

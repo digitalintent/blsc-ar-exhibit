@@ -25,11 +25,16 @@ export const info: ModeInfo = {
   name: "States of matter",
   category: "cooperative",
   description: "Spread out to be a gas, move closer to be a liquid, huddle up to freeze solid.",
+  instruction: "Spread out, or huddle up close",
+  fewestPeople: 2,
 };
 
 // ---------------------------------------------------------------------------
 // Tunable constants. Distances are in metres, times in seconds.
 // ---------------------------------------------------------------------------
+
+/** How long a game lasts, until it becomes a challenge with rounds (SPEC.md M-3). */
+export const GAME_SECONDS = 75;
 
 /** Closer than this (typical gap to your nearest neighbour) and the group is a solid. */
 export const SOLID_BELOW_M = 0.6;
@@ -150,7 +155,8 @@ export class StatesOfMatterLogic implements ModeLogic {
   readonly particles: Particle[] = [];
 
   private readonly random: () => number;
-  private time = 0;
+  /** Seconds since the game started. */
+  time = 0;
   private floor: FloorSize = { width: 4, height: 3 };
   /** Where the solid crystal sits: the middle of the group. */
   private crystalCentre: FloorPoint = { x: 2, y: 1.5 };

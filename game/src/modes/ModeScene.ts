@@ -8,17 +8,24 @@
  *   - `this.modeTime`: seconds since the mode started or was reset,
  * and helpers to turn metres into screen pixels.
  *
- * Subclasses write `create()` and `updateMode(dt)`. Don't override Phaser's
+ * Subclasses write `create()` and `updateMode(dt)`, and usually `report()`,
+ * which tells the shell what to show in the strips beside the floor. Don't override Phaser's
  * `update()`: this class uses it to fill in the values above.
  */
 import * as Phaser from "phaser";
 import type { FloorPoint, FloorSize } from "../calibration.ts";
 import type { Floor } from "../floor.ts";
-import { fitFloor, floorToScreen, type FloorOnScreen, type ScreenPoint } from "../screen.ts";
+import type { Stage } from "../shell/layout.ts";
+import { floorToScreen, type FloorOnScreen, type ScreenPoint } from "../screen.ts";
+import type { ModeReport } from "./api.ts";
 
 /** What the game passes to a mode scene when it starts. */
 export interface ModeSceneData {
   floor: Floor;
+  /** Where the shell has put the floor on the screen. */
+  stage: Stage;
+  /** Called every frame with what the shell should show. */
+  onReport: (report: ModeReport) => void;
 }
 
 /**
@@ -36,11 +43,15 @@ export abstract class ModeScene extends Phaser.Scene {
   protected modeTime = 0;
 
   private floor!: Floor;
+  private stage!: Stage;
+  private onReport!: ModeSceneData["onReport"];
   private fit: FloorOnScreen = { scale: 0, left: 0, top: 0 };
 
   /** Called by Phaser before `create()`, on every start and reset. */
   init(data: ModeSceneData): void {
     this.floor = data.floor;
+    this.stage = data.stage;
+    this.onReport = data.onReport;
     this.modeTime = 0;
     this.refresh();
   }
@@ -48,11 +59,17 @@ export abstract class ModeScene extends Phaser.Scene {
   /** The mode's own per-frame work. `dt` is seconds since the last frame. */
   abstract updateMode(dt: number): void;
 
+  /** What the shell should show now: goal, time, score, and when the game is over. */
+  protected report(): ModeReport {
+    return {};
+  }
+
   override update(_time: number, deltaMs: number): void {
     const dt = Math.min(Math.max(deltaMs / 1000, 0), MAX_FRAME_SECONDS);
     this.modeTime += dt;
     this.refresh();
     this.updateMode(dt);
+    this.onReport(this.report());
   }
 
   /** A floor position (metres) as a screen position (pixels). */
@@ -78,6 +95,6 @@ export abstract class ModeScene extends Phaser.Scene {
   private refresh(): void {
     this.people = this.floor.people(Date.now() / 1000);
     this.floorSize = this.floor.size;
-    this.fit = fitFloor(this.floorSize, { width: this.scale.width, height: this.scale.height });
+    this.fit = this.stage.layout.floor;
   }
 }

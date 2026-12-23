@@ -2,6 +2,22 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: The shell on the wall
+
+**The shell now runs the exhibit, and replaces the attract screen and the mode switcher.** Attract, tutorial, lobby, intro, playing, wrap-up and camera lost all have a screen. The intro and wrap-up are simple versions. The exhibit no longer starts in Dots, which only staff can start.
+
+**All choosing by standing in circles has one off switch, `floor_choices`, on the panel.** Reed asked for it in case dwell misbehaves on site. With it off, the exhibit runs by itself: the tutorial lasts 10 s, and the lobby shows the next game for 8 s and starts it.
+
+**Only people inside the tape can choose.** The floor counts people up to 30 cm outside and shows them on the edge, which is right for playing. But a parent watching beside a circle could otherwise fill it.
+
+**Constellation lasts 3 minutes, and the clock stops during celebrations.** The score is how many a group finishes. Stopping the clock means a celebration doesn't cost a group playing time, and is never cut short. States of matter ends after 75 s, as long as its planned 5 rounds, until it becomes a challenge (M-3).
+
+**Each mode draws its own lobby and intro picture, in `picture.ts` in its folder.** So adding a game still changes nothing else. It is one small animation used at two sizes, not a separate one for the intro.
+
+**Footprints walk up and down the sides** instead of wandering over the whole screen, to stay clear of the logos.
+
+**The host is three SVG files and a list of lines** in `game/src/shell/host/`, so BLSC can swap the animal without touching code.
+
 ## 2026-12-23: Shell states: what the spec left open
 
 **The state logic is `game/src/shell/state.ts`, and nothing uses it yet.** It covers the states and moves in `SPEC.md` SH-1, SH-2, SH-10, SH-11 and SH-13. It landed first because every other part of the shell depends on it. `attract.ts` stays until the shell screens replace it.

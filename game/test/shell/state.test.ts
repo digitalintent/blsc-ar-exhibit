@@ -5,8 +5,10 @@ import {
   FIRST_DETECTIONS_WITHIN_SECONDS,
   INTRO_SECONDS,
   LOBBY_SECONDS,
+  LOBBY_WITHOUT_CHOICES_SECONDS,
   STEP_ON_SECONDS,
   TUTORIAL_SECONDS,
+  TUTORIAL_WITHOUT_CHOICES_SECONDS,
   WRAP_UP_SECONDS,
 } from "../../src/shell/timings.ts";
 
@@ -183,6 +185,16 @@ describe("choosing in the lobby (SH-6)", () => {
     exhibit.run(WRAP_UP_SECONDS + LOBBY_SECONDS + 2 * A_MOMENT, 1);
     expect(exhibit.shell.mode).toBe("constellation");
     expect(exhibit.shell.state).toBe("intro");
+  });
+
+  it("runs by itself with choosing on the floor turned off (SH-4)", () => {
+    const exhibit = exhibitIn("attract");
+    exhibit.shell.setFloorChoices(false);
+    exhibit.run(1, 2).run(TUTORIAL_WITHOUT_CHOICES_SECONDS, 2);
+    expect(exhibit.shell.state).toBe("lobby");
+    expect(exhibit.shell.nextGame).toBe("constellation");
+    exhibit.run(LOBBY_WITHOUT_CHOICES_SECONDS + A_MOMENT, 2);
+    expect(exhibit.shell).toMatchObject({ state: "intro", mode: "constellation" });
   });
 
   it("keeps waiting if no game fits, and gives a newcomer time to choose", () => {

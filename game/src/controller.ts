@@ -1,13 +1,27 @@
 /**
- * The game's reaction to messages from the server, and what it reports back
- * in its status heartbeat. No Phaser here, so it can be tested.
+ * The game's reaction to messages from the server and to the people on the
+ * floor, and what it reports back in its status heartbeat. It runs the shell
+ * and starts and stops the modes' scenes. No Phaser here, so it can be tested.
  */
 import type { StatusFields } from "@blsc/client";
 import type { Message } from "@blsc/contract";
-import { Attract } from "./attract.ts";
 import { ExplainView } from "./explain.ts";
 import type { Floor } from "./floor.ts";
-import type { ModeSwitcher } from "./modes/switcher.ts";
+import type { ModeInfo, ModeReport } from "./modes/api.ts";
+import type { ScreenSize } from "./screen.ts";
+import { Stage } from "./shell/layout.ts";
+import { Lobby } from "./shell/lobby.ts";
+import { Shell, type ShellState } from "./shell/state.ts";
+import { Tutorial } from "./shell/tutorial.ts";
+
+/** Starts and stops mode scenes. Separate from Phaser, so this can be tested. */
+export interface SceneControl {
+  /** Start the mode's scene afresh. */
+  start(id: string): void;
+  pause(id: string): void;
+  resume(id: string): void;
+  stop(id: string): void;
+}
 
 /**
  * If no frame has been drawn for this long, the picture on the wall has
@@ -31,19 +45,40 @@ export const RELOAD_AFTER_SECONDS = 5;
 
 export class GameController {
   readonly floor: Floor;
-  readonly modes: ModeSwitcher;
-  /** When to show the attract screen (G-5, G-7). */
-  readonly attract = new Attract();
+  /** Which state the shell is in (SPEC.md 7.9). */
+  readonly shell: Shell;
+  /** Where the floor and the yellow panels are on the screen. */
+  readonly stage = new Stage();
+  /** What visitors are doing in the tutorial and the lobby. New for each visit to them. */
+  tutorial = new Tutorial();
+  lobby = new Lobby();
+  /** What the game being played last reported, kept for the wrap-up. */
+  report: ModeReport = {};
+  readonly modes: readonly ModeInfo[];
   /** The how-it-works view (G-9). */
   readonly explain = new ExplainView();
   /** Why the latest calibration or floor size was refused, by which one it was. */
   private readonly problems = new Map<string, string>();
+  private readonly scenes: SceneControl;
+  /** The mode whose scene exists now, playing or paused. */
+  private running: string | null = null;
   /** When the last frame was drawn, in seconds. Undefined before the first one. */
   private lastFrameAt: number | undefined;
 
-  constructor(floor: Floor, modes: ModeSwitcher) {
+  /** @param modes Every mode there is, in lobby order. */
+  constructor(floor: Floor, modes: readonly ModeInfo[], scenes: SceneControl) {
     this.floor = floor;
     this.modes = modes;
+    this.scenes = scenes;
+    this.shell = new Shell(
+      modes.map(({ id, fewestPeople = 1, inLobby = true }) => ({ id, fewestPeople, inLobby })),
+      (from, to) => this.shellChanged(from, to),
+    );
+  }
+
+  /** The modes visitors can pick, in order. */
+  get lobbyModes(): readonly ModeInfo[] {
+    return this.modes.filter((mode) => mode.inLobby !== false);
   }
 
   /** Act on one message from the server. `now` is in seconds. */
@@ -62,18 +97,26 @@ export class GameController {
       case "settings":
         this.checked("Floor size", this.floor.setSize(message.settings.floor));
         this.checked("Floor rotation", this.floor.setRotation(message.settings.floor_rotation));
-        this.attract.setDelay(message.settings.attract_after_seconds);
+        this.shell.setAttractDelay(message.settings.attract_after_seconds);
+        this.shell.setTutorial(message.settings.tutorial);
+        this.shell.setFloorChoices(message.settings.floor_choices);
+        this.shell.setLockedMode(message.settings.locked_mode);
         this.explain.setExplainRate(message.settings.explain_rate);
         break;
       case "set_calibration":
         this.checked("Calibration", this.floor.setCorners(message.corners));
         break;
       case "set_mode":
-        // While attract is showing, this switches the mode underneath it.
-        this.modes.switchTo(message.mode);
+        this.shell.staffChooseMode(message.mode);
         break;
       case "reset_mode":
-        this.modes.reset();
+        this.shell.restartGame();
+        break;
+      case "end_game":
+        this.shell.endGame();
+        break;
+      case "go_to_lobby":
+        this.shell.goToLobby();
         break;
       default:
         // Other messages are for other components.
@@ -82,15 +125,53 @@ export class GameController {
   }
 
   /**
-   * Call every frame, after the floor has moved its markers. Shows or hides
-   * attract, and restarts the mode when a new group arrives after an empty
-   * floor. `now` is in seconds.
+   * Call every frame, after the floor has moved its markers and before
+   * anything is drawn. `now` is in seconds.
    */
-  tick(now: number): void {
+  tick(now: number, screen: ScreenSize): void {
+    const dt = Math.max(now - (this.lastFrameAt ?? now), 0);
     this.lastFrameAt = now;
-    const people = this.floor.people(now).length;
-    const action = this.attract.update(people, this.floor.isLive(now), now);
-    if (action === "restart_mode") this.modes.reset();
+    this.shell.update(this.floor.people(now).length, this.floor.isLive(now), dt);
+    if (this.shell.floorChoices) this.updateChoices(now, dt);
+    if (this.report.finished) this.shell.endGame();
+
+    const { state } = this.shell;
+    this.stage.update(state === "intro" || state === "playing", this.floor.size, screen, dt);
+  }
+
+  /** Whoever is standing in the tutorial's or the lobby's circles. */
+  private updateChoices(now: number, dt: number): void {
+    const people = this.floor.peopleInsideTape(now);
+    const size = this.floor.size;
+    if (this.shell.state === "tutorial") {
+      if (this.tutorial.update(people, size, dt)) this.shell.finishTutorial();
+    } else if (this.shell.state === "lobby") {
+      const ids = this.lobbyModes.map((mode) => mode.id);
+      const chosen = this.lobby.update(people, ids, (id) => this.shell.canChoose(id), size, dt);
+      if (chosen) this.shell.chooseGame(chosen);
+    }
+  }
+
+  /** The shell moved to another state: see "What a change means" in `shell/state.ts`. */
+  private shellChanged(from: ShellState, to: ShellState): void {
+    if (to === "tutorial" && from !== "camera_lost") this.tutorial = new Tutorial();
+    if (to === "lobby") this.lobby = new Lobby();
+
+    const mode = this.shell.mode;
+    if (to === "playing" && mode) {
+      if (from === "camera_lost") {
+        this.scenes.resume(mode);
+        return;
+      }
+      this.report = {};
+      this.running = mode;
+      this.scenes.start(mode);
+    } else if (this.running && to === "camera_lost") {
+      this.scenes.pause(this.running);
+    } else if (this.running) {
+      this.scenes.stop(this.running);
+      this.running = null;
+    }
   }
 
   /**
@@ -115,15 +196,16 @@ export class GameController {
     }
     const status: StatusFields = {
       ok: problems.length === 0,
-      modes: this.modes.modes.map(({ id, name, category, description }) => ({
+      modes: this.modes.map(({ id, name, category, description }) => ({
         id,
         name,
         category,
         description,
       })),
       explain_view: this.explain.enabled,
+      shell_state: this.shell.state,
     };
-    if (this.modes.current) status.mode = this.modes.current;
+    if (this.shell.mode) status.mode = this.shell.mode;
     // The contract allows status messages up to 500 characters.
     if (problems.length > 0) status.message = problems.join(" ").slice(0, 500);
     return status;

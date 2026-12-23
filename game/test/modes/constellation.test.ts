@@ -3,6 +3,7 @@ import {
   CELEBRATION_SECONDS,
   ConstellationLogic,
   EDGE_MARGIN,
+  GAME_SECONDS,
   HOLD_SECONDS,
   info,
   LARGEST_STAR_RADIUS,
@@ -389,5 +390,26 @@ describe("floor size changes", () => {
       logic.update(crowd(3), 1 / 60, { width: 100, height: 100 });
     }).not.toThrow();
     expect(logic.stars.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("the time limit (SPEC.md M-2)", () => {
+  it("ends after the playing time, whatever the score", () => {
+    const harness = new ModeHarness(new ConstellationLogic(seeded(1)));
+    harness.run(GAME_SECONDS - 1, []);
+    expect(harness.logic.finished).toBe(false);
+    harness.run(1.1, []);
+    expect(harness.logic.finished).toBe(true);
+  });
+
+  it("stops the clock during a celebration", () => {
+    const harness = new ModeHarness(new ConstellationLogic(seeded(1)));
+    harness.step([]);
+    const onStars = harness.logic.stars.map(({ x, y }) => ({ x, y }));
+    harness.run(HOLD_SECONDS + 0.1, onStars);
+    expect(harness.logic.phase).toBe("celebrating");
+    const before = harness.logic.secondsLeft;
+    harness.run(CELEBRATION_SECONDS / 2, []);
+    expect(harness.logic.secondsLeft).toBe(before);
   });
 });

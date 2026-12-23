@@ -1,13 +1,12 @@
 /**
  * Tests for the harness itself, and the end-to-end example from issue #8:
- * a test mode can be registered, switched to and played with simulated
+ * a test mode can be registered and played with simulated
  * people. The "zone" mode here exists only in this file. It's also a sketch
  * of how a real cooperative mode's rules can be tested.
  */
 import { describe, expect, it } from "vitest";
 import type { FloorPoint, FloorSize, ModeLogic } from "../src/modes/api.ts";
 import { checkModes } from "../src/modes/registry.ts";
-import { ModeSwitcher } from "../src/modes/switcher.ts";
 import { cluster, crowd, ModeHarness, walk } from "./harness.ts";
 
 /** Win by having at least `needed` people in the left half for 2 seconds. */
@@ -39,15 +38,9 @@ const zoneInfo = {
 };
 
 describe("a test mode, end to end", () => {
-  it("can be registered, switched to and played", () => {
+  it("can be registered and played", () => {
     const modes = checkModes([{ folder: "zone", info: zoneInfo }]);
     expect(modes).toHaveLength(1);
-
-    const started: string[] = [];
-    const switcher = new ModeSwitcher(modes, { start: (id) => started.push(id), stop: () => {} });
-    switcher.switchTo("zone");
-    expect(switcher.current).toBe("zone");
-    expect(started).toEqual(["zone"]);
 
     // Ten people wander in from the right, gather on the left and stay.
     const harness = new ModeHarness(new ZoneLogic(10));

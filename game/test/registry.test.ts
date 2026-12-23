@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkModes, DEFAULT_MODE, discoverModes, folderName } from "../src/modes/registry.ts";
+import { checkModes, discoverModes, folderName } from "../src/modes/registry.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,10 +12,10 @@ function quiet() {
 const valid = { id: "test", name: "Test", category: "game", description: "For tests." };
 
 describe("discoverModes", () => {
-  it("finds the modes in game/src/modes, including the default", () => {
+  it("finds the modes in game/src/modes, and keeps the template out of the lobby", () => {
     const modes = discoverModes();
-    expect(modes.map((m) => m.id)).toContain(DEFAULT_MODE);
-    expect(modes.find((m) => m.id === "dots")).toMatchObject({ name: "Dots" });
+    expect(modes.find((m) => m.id === "dots")).toMatchObject({ name: "Dots", inLobby: false });
+    expect(modes.filter((m) => m.inLobby !== false).length).toBeGreaterThanOrEqual(2);
   });
 
   it("every mode folder has both mode.ts and scene.ts", () => {
@@ -56,6 +56,7 @@ describe("checkModes", () => {
     ["a bad id", { ...valid, id: "Has Spaces" }, /info.id/],
     ["no name", { ...valid, name: " " }, /info.name/],
     ["an unknown category", { ...valid, category: "party" }, /info.category/],
+    ["a silly number of people", { ...valid, fewestPeople: 0 }, /info.fewestPeople/],
     ["no description", { ...valid, description: undefined }, /info.description/],
   ])("skips a mode with %s, with a warning", (_, info, message) => {
     const warn = quiet();

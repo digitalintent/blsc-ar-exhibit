@@ -8,9 +8,6 @@
  */
 import { MODE_CATEGORIES, type ModeInfo } from "./api.ts";
 
-/** The mode the game starts in. */
-export const DEFAULT_MODE = "dots";
-
 /** Same rule as the contract's `id` (contract/schemas/common.schema.json). */
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 
@@ -60,7 +57,7 @@ export function folderName(path: string): string {
 
 function problemWith(info: unknown, folder: string): string | null {
   if (typeof info !== "object" || info === null) return "mode.ts must export `info`.";
-  const { id, name, category, description } = info as Record<string, unknown>;
+  const { id, name, category, description, fewestPeople } = info as Record<string, unknown>;
   if (typeof id !== "string" || !ID_PATTERN.test(id) || id.length > 64) {
     return "info.id must be lowercase letters, digits, - or _.";
   }
@@ -70,5 +67,8 @@ function problemWith(info: unknown, folder: string): string | null {
     return `info.category must be one of: ${MODE_CATEGORIES.join(", ")}.`;
   }
   if (typeof description !== "string") return "info.description is missing.";
+  if (fewestPeople !== undefined && !(Number.isInteger(fewestPeople) && Number(fewestPeople) > 0)) {
+    return "info.fewestPeople must be a whole number, 1 or more.";
+  }
   return null;
 }
