@@ -2,6 +2,18 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-22: A panel that answers every click
+
+**Status changes are sent at once, not at the next heartbeat.** At the first on-site test the panel felt slow. The game reported its status every second and the server passed it on every two, so a click could take 3 seconds to show, with nothing on screen until then. Now the game and vision send a status straight after acting on a command, and the server tells panels whenever a status changes (ignoring the time and detection rate, which always vary). The regular heartbeats stay as they were. No message formats changed.
+
+**The panel shows a click as waiting, and as done only when the exhibit's own status says so.** It never claims something that didn't happen: after 4 s with no answer it says who didn't respond. Restarting a mode, re-learning the floor and accepting corners have nothing in the status to confirm them, so the panel says only that they were sent.
+
+**Settings save one at a time, as soon as they're changed.** There's no Save button to forget. Tuning on site means changing one value and looking at the result. "Saved" appears when the server sends the settings back.
+
+**Laid out for a laptop first, and one column on a phone.** Reed runs the exhibit from a laptop. The camera picture, corner finding and the settings that affect them are now on one screen. Problems show in a bar that stays in view.
+
+**Risky buttons ask for a second click instead of opening a dialog.** A dialog also stops the page updating while it's open.
+
 ## 2026-12-22: Constellation shows everyone, and gets harder
 
 **Everyone keeps a marker all the time, including on a star and during the celebration.** Before, a marker disappeared once its star lit up. At the first on-site test that made it hard to tell who was where and who still had to move, especially from one constellation to the next. The marker is a hollow blue ring, so the star shows through it, and it dims during the zoom-out.

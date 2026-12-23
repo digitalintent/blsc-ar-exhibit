@@ -50,6 +50,54 @@ export function overview(message: Connections): Overview {
   return { vision: find("vision"), game: find("game"), others };
 }
 
+/** The few things worth seeing all the time, for the top bar. */
+export function healthRows(serverConnected: boolean, view: Overview): Row[] {
+  if (!serverConnected) return [{ label: "Server", value: "reconnecting…", state: "missing" }];
+  const vision = view.vision.status;
+  const component = (label: string, { connected, status }: ComponentView): Row => {
+    if (!connected) return { label, value: "off", state: "missing" };
+    return status && !status.ok
+      ? { label, value: "problem", state: "problem" }
+      : { label, value: "OK", state: "ok" };
+  };
+  const rows: Row[] = [
+    { label: "Server", value: "OK", state: "ok" },
+    component("Game", view.game),
+    component("Vision", view.vision),
+  ];
+  if (vision?.camera_connected !== undefined) {
+    rows.push(
+      vision.camera_connected
+        ? { label: "Camera", value: "OK", state: "ok" }
+        : { label: "Camera", value: "none", state: "problem" },
+    );
+  }
+  if (vision?.detection_rate !== undefined) {
+    rows.push({
+      label: "Detections",
+      value: `${vision.detection_rate.toFixed(0)}/s`,
+      state: vision.detection_rate > 0 ? "ok" : "problem",
+    });
+  }
+  return rows;
+}
+
+/** Anything wrong, in full sentences, for the banner under the top bar. */
+export function problems(serverConnected: boolean, view: Overview): string[] {
+  if (!serverConnected) return ["Can't reach the server. Trying again…"];
+  const found: string[] = [];
+  for (const [name, { status }] of [
+    ["Game", view.game],
+    ["Vision", view.vision],
+  ] as const) {
+    if (status && !status.ok) found.push(`${name}: ${status.message ?? "problem, no details"}`);
+  }
+  if (view.vision.status?.camera_controls_locked === false) {
+    found.push("The camera's exposure and focus aren't locked, so the picture may drift.");
+  }
+  return found;
+}
+
 /** The status table (P-5). Every row is always there, so gaps are obvious. */
 export function statusRows(view: Overview): Row[] {
   const vision = view.vision.status;

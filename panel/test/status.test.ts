@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { Connections, Status } from "@blsc/contract";
-import { NOTHING_CONNECTED, overview, statusRows, type Row } from "../src/status.ts";
+import { createMessage, type Connections, type Status } from "@blsc/contract";
+import {
+  healthRows,
+  NOTHING_CONNECTED,
+  overview,
+  problems,
+  statusRows,
+  type Overview,
+  type Row,
+} from "../src/status.ts";
 
 const connections = (components: Connections["components"]): Connections => ({
   v: 0,
@@ -147,5 +155,56 @@ describe("statusRows", () => {
       value: "Connected",
       state: "ok",
     });
+  });
+});
+
+describe("top bar and problems", () => {
+  const working: Overview = {
+    others: [],
+    game: {
+      connected: true,
+      status: createMessage("status", { t: 1, component: "game", ok: true }),
+    },
+    vision: {
+      connected: true,
+      status: createMessage("status", {
+        t: 1,
+        component: "vision",
+        ok: true,
+        camera_connected: true,
+        camera_controls_locked: true,
+        detection_rate: 29.6,
+      }),
+    },
+  };
+
+  it("shows everything OK, with the detection rate, and no problems", () => {
+    const rows = healthRows(true, working);
+    expect(rows.map((row) => row.label)).toEqual([
+      "Server",
+      "Game",
+      "Vision",
+      "Camera",
+      "Detections",
+    ]);
+    expect(rows.every((row) => row.state === "ok")).toBe(true);
+    expect(rows.at(-1)!.value).toBe("30/s");
+    expect(problems(true, working)).toEqual([]);
+  });
+
+  it("explains problems in full", () => {
+    const status = { ...working.vision.status!, ok: false, message: "Camera unplugged." };
+    const view = {
+      ...working,
+      vision: { connected: true, status: { ...status, camera_controls_locked: false } },
+    };
+    expect(healthRows(true, view)[2]).toMatchObject({ label: "Vision", state: "problem" });
+    expect(problems(true, view)).toHaveLength(2);
+    expect(problems(true, view)[0]).toBe("Vision: Camera unplugged.");
+  });
+
+  it("says only that the server is gone when it is", () => {
+    expect(healthRows(false, NOTHING_CONNECTED)).toHaveLength(1);
+    expect(problems(false, NOTHING_CONNECTED)).toHaveLength(1);
   });
 });

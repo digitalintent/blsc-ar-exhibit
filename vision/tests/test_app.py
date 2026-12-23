@@ -212,6 +212,29 @@ def test_missing_file_keeps_vision_connected_and_reporting(tmp_path) -> None:
     assert not any(m["type"] == "detections" for m in received)
 
 
+def test_status_follows_a_command_at_once(make_clip) -> None:
+    """The panel shows a detector switch straight away, not at the next heartbeat."""
+    received: list[dict] = []
+
+    async def scenario() -> None:
+        async def handler(connection):
+            async for text in connection:
+                received.append(json.loads(text))
+                if len(received) == 1:  # vision's hello
+                    command = {"v": 0, "type": "set_detector", "detector": "dark_blobs"}
+                    await connection.send(json.dumps(command))
+
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            task = asyncio.create_task(run(make_file_app(make_clip), f"ws://127.0.0.1:{port}"))
+            await asyncio.sleep(0.6)  # less than one heartbeat
+            task.cancel()
+
+    asyncio.run(scenario())
+    statuses = [m for m in received if m["type"] == "status"]
+    assert statuses[-1]["detector"] == "dark_blobs"
+
+
 def test_set_detector_switches_between_registered_detectors(make_clip) -> None:
     app = make_file_app(make_clip)
     app.detectors["broken"] = BrokenDetector(app.settings)
