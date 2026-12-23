@@ -95,6 +95,12 @@ Exhibit settings that staff change from the panel (live image, attract timeout, 
 
 A mode is one folder, `game/src/modes/<id>/`, with a `mode.ts` (its name, category, description and rules) and a `scene.ts` (how it looks). The game finds it by itself. Start from `game/src/modes/api.ts`, copy `game/src/modes/dots/`, and test the rules with the harness in `game/test/harness.ts`.
 
+## Working on the shell
+
+The shell is everything around the games: attract, tutorial, lobby, intro, side strips and wrap-up. Its behaviour is in `SPEC.md` section 7.9, and its look, starting values and build order are in [`docs/shell-design.md`](docs/shell-design.md).
+
+## Decisions
+
 Decisions that aren't obvious from the code or the spec are recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md). Add an entry when you make one.
 
 Pieces marked `WALKING SKELETON` in the code are placeholders for MVP work. Replace them; don't build on them.

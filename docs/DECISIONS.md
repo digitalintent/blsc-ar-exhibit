@@ -10,6 +10,20 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **Changes are slow fades.** A state lasts at least 1.5 s, the gap is smoothed over 0.5 s and needs to go 8 cm past a line. Colours and bonds fade, and the title no longer jumps. Rings on players are faint, since with a delay they trail behind people. This makes a state change up to a second or so slower to show, which reads better than one that flips.
 
+## 2026-12-22: A shell around the games
+
+**Everything outside a game belongs to one layer, the shell** (`SPEC.md` section 7.9). Before this, attract and mode switching were separate pieces and only staff could change the game. An exhibit that runs unsupervised needs visitors to be able to pick a game themselves.
+
+**The shell replaces "attract is an overlay above the mode" (#14).** A mode's scene now runs only while a game is being played. The mode also gives up its on-floor instructions and score to the side strips, which keeps the floor clear and uses wall that was black before.
+
+**P1 is a ring you pick up, not a person.** The camera can't tell people apart, and markers can swap when people bump together. So the red ring follows a position for as long as it can and goes back to its spot when it loses it. It exists only in the lobby, so nobody has to inherit it in the middle of a game and modes never hear about it.
+
+**The leaderboard asks visitors for nothing.** Team names come from a list of constellations and the board empties each day. No names are typed or stored, and the best score stays beatable.
+
+**Bright shell, dark games.** In BLSC's bright room, projected black looks grey, and yellow and white are the strongest things we can show. The change from bright to dark also tells people when the game has started.
+
+**Pictures before words.** Children as young as 4 tried the exhibit with their parents on December 22. Instructions have to make sense to a child who can't read, with a few words for the adult.
+
 ## 2026-12-22: Corners can be a best guess
 
 **If four patches of tape are seen but fail the strict checks, vision offers them as a best guess instead of refusing.** This loosens "a corner needs tape along both edges" (#11). At the first on-site test the camera was on a ladder. The two far marks were plainly there, but looked too small to pass, so calibration was impossible. Staff already check the corners on the picture before accepting them, so a good guess beats no answer.
