@@ -2,6 +2,20 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: The panel has a Today view and a Setup view
+
+**Visitors now run the games themselves, so the panel is split by who needs it.** Today is for any staff member: what's showing, a few game controls and what to do if something's wrong. Setup is for whoever installs the exhibit. The maintainer said the panel's purpose had changed; this particular split was proposed and not yet commented on, so it's kept to layout and easy to change.
+
+**Setup is shown only after the staff password, but this isn't security.** The server's rules are unchanged (#31 is still open), so finding corners or switching detector needs no password as far as the server is concerned. One result: with no `PANEL_PASSWORD` set, Setup can't be reached from the panel.
+
+**A game is "now" only during its intro or while playing.** `status.mode` keeps the last game played, so comparing that alone made a click on it from the lobby do nothing. While the camera is lost, a choice is still sent: the game holds it and starts when the camera returns.
+
+**Restart and end are off during a lost camera.** The status doesn't say whether the pause began during a game, so the panel can't know they'd do anything.
+
+**The panel names Dots as the marker check.** The game's status doesn't say which modes are hidden from visitors, and this wasn't worth a contract change. A second hidden mode would be.
+
+**Today doesn't show how many people are there.** Detections go only to the game, and no message the panel receives has a count.
+
 ## 2026-12-23: Leaving ends the game
 
 **There's no finish spot any more. Walking off the floor ends a game.** Reed's call after playing it: leaving is what people do anyway, so it needs no explaining. The spot also took a corner of a small floor away from the games, and someone waiting there could end the game by accident. `SPEC.md` SH-8 now describes leaving.

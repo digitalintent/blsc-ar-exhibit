@@ -10,6 +10,10 @@
   <body>
     <header>
       <h1>Floor Game</h1>
+      <nav aria-label="Views">
+        <a id="tab-today" href="#today">Today</a>
+        <a id="tab-setup" href="#setup">Setup</a>
+      </nav>
       <ul id="health" aria-label="Status"></ul>
       <form id="login-form">
         <input
@@ -31,35 +35,64 @@
 
     <ul id="problems" role="alert"></ul>
 
-    <main>
-      <section id="game-card">
-        <h2>Game</h2>
+    <main id="view-today">
+      <div class="column">
+        <section>
+          <h2>Showing now</h2>
+          <p id="now-headline" role="status"></p>
+          <ul id="now-notes" class="hint"></ul>
+          <button id="explain-toggle" type="button">Turn how-it-works on</button>
+        </section>
+
+        <section>
+          <h2>Something's wrong?</h2>
+          <ul id="advice"></ul>
+          <p id="advice-none" class="hint">
+            Nothing looks wrong from here. If the wall is blank, check the projector or screen is
+            on. If markers aren't under people's feet, ask whoever installed the exhibit to check
+            Setup.
+          </p>
+        </section>
+      </div>
+
+      <section>
+        <h2>Start a game</h2>
         <p id="game-reason" class="reason"></p>
         <div id="modes" class="choices"></div>
-        <p id="modes-empty" class="hint" hidden>The game hasn't listed any modes yet.</p>
-        <button id="reset-mode" type="button">Restart this mode</button>
-        <button id="end-game" type="button">End this game</button>
-        <button id="go-to-lobby" type="button">Go to the lobby</button>
-        <div class="staff field">
-          <label for="locked_mode">Who picks the game</label>
-          <select id="locked_mode"></select>
-          <p class="hint">Locking to one game skips the lobby and starts that game now.</p>
-          <p class="note" data-note-for="locked_mode"></p>
-        </div>
-        <div class="staff field">
-          <label for="tutorial">Tutorial for each new group</label>
-          <select id="tutorial"></select>
-          <p class="note" data-note-for="tutorial"></p>
-        </div>
-        <div class="staff field">
-          <label for="floor_choices">Choosing by standing in circles</label>
-          <select id="floor_choices"></select>
-          <p class="hint">If it misbehaves, turn it off. The exhibit then picks games by itself.</p>
-          <p class="note" data-note-for="floor_choices"></p>
-        </div>
+        <p id="modes-empty" class="hint" hidden>The game hasn't listed any games yet.</p>
       </section>
 
-      <section id="camera-card">
+      <div class="column">
+        <section>
+          <h2>This game</h2>
+          <button id="reset-mode" type="button">Restart this game</button>
+          <button id="end-game" type="button">End this game</button>
+          <button id="go-to-lobby" type="button">Go to the lobby</button>
+          <p id="actions-hint" class="hint"></p>
+        </section>
+
+        <section>
+          <h2>Lock to one game</h2>
+          <div class="field">
+            <label for="locked_mode">Who picks the game</label>
+            <select id="locked_mode" disabled></select>
+            <p class="hint">Locking to one game skips the lobby and starts that game now.</p>
+            <p id="lock-login" class="reason">To change this, log in with the staff password.</p>
+            <p class="note" data-note-for="locked_mode"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <main id="view-setup" hidden>
+      <section id="locked">
+        <h2>Log in to set up</h2>
+        <p class="hint">
+          Setup is for whoever installs the exhibit. Use the staff password, at the top.
+        </p>
+      </section>
+
+      <section id="camera-card" class="staff">
         <h2>Camera and corners</h2>
         <svg id="picture" viewBox="0 0 320 180" role="img" aria-label="What the camera sees">
           <rect width="100%" height="100%" fill="#000" />
@@ -68,7 +101,7 @@
           <g id="picture-marks"></g>
         </svg>
         <div class="row">
-          <button id="explain-toggle" type="button">Turn how-it-works on</button>
+          <button id="explain-setup" type="button">Turn how-it-works on</button>
           <button id="find-corners" type="button" class="primary">Find corners</button>
         </div>
         <p id="corners-message" role="status"></p>
@@ -78,26 +111,26 @@
           <button id="reject-corners" type="button">Reject</button>
         </div>
         <p id="vision-reason" class="reason"></p>
-        <div class="staff field">
+        <div class="field">
           <label for="live_image">Picture shown</label>
           <select id="live_image"></select>
           <p class="hint">Visitors see this on the wall too, while how-it-works is on.</p>
           <p class="note" data-note-for="live_image"></p>
         </div>
-        <div class="staff field">
+        <div class="field">
           <label for="tape_color">Tape colour</label>
           <input id="tape_color" type="color" />
           <p class="note" data-note-for="tape_color"></p>
         </div>
-        <div class="staff field">
+        <div class="field">
           <label for="explain_rate">Pictures per second</label>
           <input id="explain_rate" type="number" min="1" max="15" step="1" />
           <p class="note" data-note-for="explain_rate"></p>
         </div>
       </section>
 
-      <div class="column">
-        <section class="staff">
+      <div class="column staff">
+        <section>
           <h2>Floor</h2>
           <div class="field">
             <label for="floor_width">Width on the wall (m)</label>
@@ -122,18 +155,18 @@
           <div id="detectors" class="choices"></div>
           <p id="detectors-empty" class="hint" hidden>Vision hasn't listed any detectors yet.</p>
           <button id="relearn" type="button">Re-learn the empty floor</button>
-          <div class="staff field">
+          <div class="field">
             <label for="track_point">Track each person by</label>
             <select id="track_point"></select>
             <p class="note" data-note-for="track_point"></p>
           </div>
-          <div class="staff field">
+          <div class="field">
             <label for="threshold">Threshold (1 to 255)</label>
             <input id="threshold" type="number" min="1" max="255" step="1" />
             <p class="hint">Lower finds more, but also more noise and shadows.</p>
             <p class="note" data-note-for="threshold"></p>
           </div>
-          <div class="staff field">
+          <div class="field">
             <label for="min_area">Smallest person</label>
             <input id="min_area" type="number" min="0" max="0.5" step="0.0005" />
             <p class="hint">Fraction of the picture. Smaller blobs are ignored.</p>
@@ -142,12 +175,33 @@
         </section>
       </div>
 
-      <section id="locked">
-        <h2>Log in for more</h2>
-        <p class="hint">
-          The staff password, at the top, unlocks the camera picture and the settings.
-        </p>
-      </section>
+      <div class="column staff">
+        <section>
+          <h2>Check the markers line up</h2>
+          <p class="hint">
+            Dots puts a dot on everyone. Stand on the floor: your dot should be under your feet.
+          </p>
+          <button id="start-check" type="button">Show dots on the floor</button>
+          <button id="stop-check" type="button">Stop the check</button>
+        </section>
+
+        <section>
+          <h2>For visitors</h2>
+          <div class="field">
+            <label for="tutorial">Tutorial for each new group</label>
+            <select id="tutorial"></select>
+            <p class="note" data-note-for="tutorial"></p>
+          </div>
+          <div class="field">
+            <label for="floor_choices">Choosing by standing in circles</label>
+            <select id="floor_choices"></select>
+            <p class="hint">
+              If it misbehaves, turn it off. The exhibit then picks games by itself.
+            </p>
+            <p class="note" data-note-for="floor_choices"></p>
+          </div>
+        </section>
+      </div>
     </main>
 
     <details>

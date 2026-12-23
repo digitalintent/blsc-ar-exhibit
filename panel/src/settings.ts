@@ -77,12 +77,21 @@ export const ON_OFF_CHOICES = [
   { value: "off", label: "Off" },
 ] as const;
 
-/** Which mode to lock the exhibit to (SH-10): the game's modes, and whatever is locked now. */
+/**
+ * The mode that checks markers line up with people. Visitors never see it, so
+ * it isn't offered as a game. The game's status doesn't say which modes are
+ * hidden, so the panel names it here.
+ */
+export const MARKER_CHECK_MODE = "dots";
+
+/** Which game to lock the exhibit to (SH-10): the games, and whatever is locked now. */
 export function lockChoices(
   modes: readonly { id: string; name: string }[],
   locked: string | null,
 ): { value: string; label: string }[] {
-  const choices = modes.map(({ id, name }) => ({ value: id, label: `Only ${name}` }));
+  const choices = modes
+    .filter(({ id }) => id !== MARKER_CHECK_MODE || id === locked)
+    .map(({ id, name }) => ({ value: id, label: `Only ${name}` }));
   if (locked !== null && !modes.some(({ id }) => id === locked)) {
     choices.push({ value: locked, label: `Only ${locked} (not found)` });
   }
