@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMessage } from "@blsc/contract";
-import { isDone, timeoutMessage } from "../src/requests.ts";
+import { isDone, nothingToDo, timeoutMessage } from "../src/requests.ts";
 import { NOTHING_CONNECTED, type Overview } from "../src/status.ts";
 
 const view: Overview = {
@@ -44,6 +44,23 @@ describe("requests", () => {
     const inLobby = { ...view, game: { connected: true, status } };
     expect(isDone({ kind: "end" }, inLobby)).toBe(true);
     expect(isDone({ kind: "lobby" }, inLobby)).toBe(true);
+  });
+
+  it("send a choice of the last game again when no game is on", () => {
+    const inState = (shell_state: "lobby" | "wrap_up" | "intro" | "camera_lost") => ({
+      ...view,
+      game: { connected: true, status: { ...view.game.status!, shell_state } },
+    });
+    const last = { kind: "mode", id: "dots" } as const;
+    for (const state of ["lobby", "wrap_up"] as const) {
+      expect(nothingToDo(last, inState(state))).toBe(false);
+      expect(isDone(last, inState(state))).toBe(false);
+    }
+    expect(nothingToDo(last, inState("intro"))).toBe(true);
+    expect(nothingToDo(last, view)).toBe(true);
+    // Camera lost: still sent, and done once the game reports holding it.
+    expect(nothingToDo(last, inState("camera_lost"))).toBe(false);
+    expect(isDone(last, inState("camera_lost"))).toBe(true);
   });
 
   it("are never done while nothing is known", () => {

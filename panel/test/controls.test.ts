@@ -48,6 +48,7 @@ describe("choices", () => {
       component: "game",
       ok: true,
       mode: "dots",
+      shell_state: "playing",
       modes: [
         { id: "dots", name: "Dots", category: "game" },
         { id: "chase", name: "Chase", category: "competitive", description: "Catch the light" },
@@ -57,6 +58,25 @@ describe("choices", () => {
       { id: "dots", label: "Dots", detail: "game", current: true },
       { id: "chase", label: "Chase", detail: "competitive: Catch the light", current: false },
     ]);
+  });
+
+  it("marks a game as now only while it's introduced or played", () => {
+    const last = (shell_state: Status["shell_state"]) =>
+      modeChoices({
+        v: 0,
+        type: "status",
+        t: 0,
+        component: "game",
+        ok: true,
+        mode: "chase",
+        modes: [{ id: "chase", name: "Chase", category: "game" }],
+        shell_state,
+      })[0]!.current;
+    expect(last("intro")).toBe(true);
+    expect(last("playing")).toBe(true);
+    for (const state of ["attract", "tutorial", "lobby", "wrap_up", "camera_lost"] as const) {
+      expect(last(state), state).toBe(false);
+    }
   });
 
   it("builds the detector picker from vision's detectors", () => {

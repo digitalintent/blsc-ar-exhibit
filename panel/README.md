@@ -1,6 +1,6 @@
 # panel
 
-The operator panel (`SPEC.md` 7.4): staff controls in a laptop or phone browser on the staff network. Switch modes and detectors, recalibrate, and check component status.
+The operator panel (`SPEC.md` 7.4): a page for staff in a laptop or phone browser on the staff network. It has two views. **Today** shows what's on the wall, starts and ends games, and says what to do if something's wrong. **Setup**, after the staff password, is for installing: camera, corners, floor and detector.
 
 **Boundary:** the panel only sends control messages and displays status. It holds no game or vision logic.
 
@@ -9,6 +9,9 @@ The operator panel (`SPEC.md` 7.4): staff controls in a laptop or phone browser 
 | File              | What it does                                                                  |
 | ----------------- | ----------------------------------------------------------------------------- |
 | `src/main.ts`     | Connects to the server and draws the page. Thin: the decisions are elsewhere. |
+| `src/today.ts`    | What Today says is showing, and which buttons would do something.             |
+| `src/advice.ts`   | Turns component health into what to do about it.                              |
+| `src/views.ts`    | Which view the address asks for.                                              |
 | `src/requests.ts` | What staff asked for and are waiting to see happen.                           |
 | `src/feedback.ts` | Short messages, and buttons that need a second click.                         |
 | `src/picture.ts`  | Draws the camera picture with corners and tape on top.                        |

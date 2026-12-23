@@ -1,7 +1,8 @@
 /**
- * The operator panel page (SPEC.md 7.4). This file only connects the page to
- * the server and to the DOM; the decisions live in the other files, which
- * have tests.
+ * The operator panel page (SPEC.md 7.4), with two views in one page: Today
+ * for any staff member, and Setup for whoever installs the exhibit. This file
+ * only connects the page to the server and to the DOM; the decisions live in
+ * the other files, which have tests.
  *
  * Every click is answered at once: the button says it's waiting, then the
  * exhibit's own status shows it happened (`requests.ts`). Settings save as
@@ -15,6 +16,7 @@
  */
 import { browserServerUrl, connect, type Client } from "@blsc/client";
 import type { Corners, ExhibitSettings, Message, TapeMark } from "@blsc/contract";
+import { advice } from "./advice.ts";
 import {
   controlStates,
   detectorChoices,
@@ -27,13 +29,20 @@ import { confirmOnButton, toast } from "./feedback.ts";
 import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "./login.ts";
 import * as send from "./messages.ts";
 import { drawMarks, drawPicture } from "./picture.ts";
-import { isDone, REQUEST_TIMEOUT_MS, timeoutMessage, type Request } from "./requests.ts";
+import {
+  isDone,
+  nothingToDo,
+  REQUEST_TIMEOUT_MS,
+  timeoutMessage,
+  type Request,
+} from "./requests.ts";
 import {
   changeField,
   FIELDS,
   FLOOR_ROTATION_CHOICES,
   LIVE_IMAGE_CHOICES,
   lockChoices,
+  MARKER_CHECK_MODE,
   ON_OFF_CHOICES,
   toForm,
   TRACK_POINT_CHOICES,
@@ -48,6 +57,8 @@ import {
   type Overview,
   type Row,
 } from "./status.ts";
+import { nowShowing, shellActions } from "./today.ts";
+import { viewFromHash } from "./views.ts";
 
 /** How long to wait for vision to answer "find corners". */
 const CORNERS_TIMEOUT_MS = 10_000;
@@ -92,6 +103,19 @@ const page = {
   health: $("health"),
   problems: $("problems"),
   status: $("status"),
+  viewToday: $("view-today"),
+  viewSetup: $("view-setup"),
+  tabToday: $("tab-today"),
+  tabSetup: $("tab-setup"),
+  nowHeadline: $("now-headline"),
+  nowNotes: $("now-notes"),
+  advice: $("advice"),
+  adviceNone: $("advice-none"),
+  actionsHint: $("actions-hint"),
+  lockLogin: $("lock-login"),
+  explainSetup: $<HTMLButtonElement>("explain-setup"),
+  startCheck: $<HTMLButtonElement>("start-check"),
+  stopCheck: $<HTMLButtonElement>("stop-check"),
   gameReason: $("game-reason"),
   modes: $("modes"),
   modesEmpty: $("modes-empty"),
@@ -219,7 +243,7 @@ function sendMessage(message: Message): boolean {
 
 /** Ask for something and show it as waiting until the exhibit's status shows it. */
 function ask(request: Request, message: Message): void {
-  if (isDone(request, view) && !requests.has(request.kind)) return;
+  if (nothingToDo(request, view) && !requests.has(request.kind)) return;
   if (!sendMessage(message)) return;
   endRequest(request.kind);
   requests.set(request.kind, request);
@@ -253,6 +277,7 @@ function updateLogin(event: LoginEvent): void {
 
 function render(): void {
   renderStatus();
+  renderToday();
   renderControls();
   renderCorners();
   renderPicture();
@@ -274,6 +299,26 @@ function renderStatus(): void {
   page.status.replaceChildren(...statusRows(view).map(statusRow));
 }
 
+function renderToday(): void {
+  const now = nowShowing(serverConnected, view, settings);
+  setText(page.nowHeadline, now.headline); // only when changed: it's read aloud
+  page.nowNotes.replaceChildren(...now.notes.map((text) => textElement("li", text)));
+
+  const found = advice(serverConnected, view);
+  page.adviceNone.hidden = found.length > 0;
+  page.advice.replaceChildren(
+    ...found.map(({ problem, action }) => {
+      const item = textElement("li", "");
+      item.append(textElement("strong", problem), textElement("p", action));
+      return item;
+    }),
+  );
+}
+
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 function statusRow(row: Row): HTMLElement {
   const tr = document.createElement("tr");
   tr.append(textElement("td", row.label), textElement("td", row.value, row.state));
@@ -293,33 +338,52 @@ function renderControls(): void {
 
   page.gameReason.textContent = controls.game.reason;
   const mode = requests.get("mode");
+  const waitingFor = mode?.kind === "mode" ? mode.id : undefined;
+  const modes = modeChoices(view.game.status);
   renderChoices(
     page.modes,
     page.modesEmpty,
-    modeChoices(view.game.status),
+    modes.filter((choice) => choice.id !== MARKER_CHECK_MODE),
     controls.game,
-    mode?.kind === "mode" ? mode.id : undefined,
-    (id) => ask({ kind: "mode", id }, send.setMode(id)),
+    waitingFor,
+    startGame,
   );
-  page.resetMode.disabled = !controls.game.enabled;
-  const showing = view.game.status?.shell_state;
-  page.endGame.disabled = !controls.game.enabled || showing !== "playing";
+
+  const actions = shellActions(serverConnected, view, settings?.locked_mode ?? null);
+  page.resetMode.disabled = !actions.restart;
+  page.endGame.disabled = !actions.end;
   page.endGame.classList.toggle("waiting", requests.has("end"));
-  // There's no lobby while a mode is locked or the camera is lost.
-  const lobbyPossible = settings?.locked_mode == null && showing !== "camera_lost";
-  page.goToLobby.disabled = !controls.game.enabled || !lobbyPossible || showing === "lobby";
+  page.goToLobby.disabled = !actions.lobby;
   page.goToLobby.classList.toggle("waiting", requests.has("lobby"));
+  page.actionsHint.textContent = actions.hint;
   renderLockChoices();
+  // Locking is a setting, and the server only takes settings from a logged-in panel.
+  field("locked_mode").disabled = !isLoggedIn(login);
+  page.lockLogin.hidden = isLoggedIn(login);
+
+  const check = modes.find((choice) => choice.id === MARKER_CHECK_MODE);
+  const checking = check?.current === true;
+  const startingCheck = waitingFor === MARKER_CHECK_MODE;
+  page.startCheck.disabled = !controls.game.enabled || !check;
+  page.startCheck.classList.toggle("waiting", startingCheck);
+  page.startCheck.classList.toggle("current", checking && !startingCheck);
+  page.startCheck.textContent = startingCheck
+    ? "Starting the check…"
+    : checking
+      ? "Dots are on the floor"
+      : "Show dots on the floor";
+  page.stopCheck.disabled = !actions.end || !checking;
 
   const explain = requests.get("explain");
   const explainOn = view.game.status?.explain_view === true;
-  page.explainToggle.disabled = !controls.game.enabled;
-  page.explainToggle.classList.toggle("waiting", explain !== undefined);
-  page.explainToggle.classList.toggle("current", explainOn && !explain);
-  if (explain?.kind === "explain") {
-    page.explainToggle.textContent = `Turning how-it-works ${explain.on ? "on" : "off"}…`;
-  } else {
-    page.explainToggle.textContent = `Turn how-it-works ${explainOn ? "off" : "on"}`;
+  for (const button of [page.explainToggle, page.explainSetup]) {
+    button.disabled = !controls.game.enabled;
+    button.classList.toggle("waiting", explain !== undefined);
+    button.classList.toggle("current", explainOn && !explain);
+    button.textContent =
+      explain?.kind === "explain"
+        ? `Turning how-it-works ${explain.on ? "on" : "off"}…`
+        : `Turn how-it-works ${explainOn ? "off" : "on"}`;
   }
 
   page.visionReason.textContent = controls.vision.reason;
@@ -338,8 +402,16 @@ function renderControls(): void {
   page.acceptCorners.disabled = !controls.acceptCorners.enabled;
 }
 
+/** Start a game once. With the camera lost, the game holds it until the camera is back. */
+function startGame(id: string): void {
+  ask({ kind: "mode", id }, send.setMode(id));
+  if (requests.has("mode") && view.game.status?.shell_state === "camera_lost") {
+    toast("It will start when the camera is back.");
+  }
+}
+
 /**
- * A button for each mode or detector. Buttons are made once and then updated
+ * A button for each game or detector. Buttons are made once and then updated
  * in place, so one never disappears under a finger or loses the keyboard.
  */
 function renderChoices(
@@ -389,6 +461,16 @@ function renderLockChoices(): void {
   fillSelect("locked_mode", choices);
   select.value = settings?.locked_mode ?? "";
 }
+
+/** Show Today or Setup, whichever the address says. */
+function renderView(): void {
+  const shown = viewFromHash(window.location.hash);
+  page.viewToday.hidden = shown !== "today";
+  page.viewSetup.hidden = shown !== "setup";
+  page.tabToday.toggleAttribute("aria-current", shown === "today");
+  page.tabSetup.toggleAttribute("aria-current", shown === "setup");
+}
+window.addEventListener("hashchange", renderView);
 
 function renderCorners(): void {
   page.cornersButtons.hidden = !pendingCorners; // nothing to accept if some are missing
@@ -519,12 +601,17 @@ confirmOnButton(page.relearn, "Is the floor empty? Click again", () => {
   }
 });
 
-page.explainToggle.addEventListener("click", () => {
-  // A second click while waiting means "no, the other way".
-  const waiting = requests.get("explain");
-  const now = waiting?.kind === "explain" ? waiting.on : view.game.status?.explain_view === true;
-  ask({ kind: "explain", on: !now }, send.setExplainView(!now));
-});
+for (const button of [page.explainToggle, page.explainSetup]) {
+  button.addEventListener("click", () => {
+    // A second click while waiting means "no, the other way".
+    const waiting = requests.get("explain");
+    const now = waiting?.kind === "explain" ? waiting.on : view.game.status?.explain_view === true;
+    ask({ kind: "explain", on: !now }, send.setExplainView(!now));
+  });
+}
+
+page.startCheck.addEventListener("click", () => startGame(MARKER_CHECK_MODE));
+page.stopCheck.addEventListener("click", () => ask({ kind: "end" }, send.endGame()));
 
 function stopLookingForCorners(): void {
   clearTimeout(cornersTimer);
@@ -579,4 +666,5 @@ page.logout.addEventListener("click", () => {
   render();
 });
 
+renderView();
 render();
