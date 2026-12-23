@@ -26,3 +26,12 @@ export const LOOK_FOR_PEOPLE_SECONDS = 1;
  * before saying the camera is lost. A reload shouldn't flash that screen.
  */
 export const FIRST_DETECTIONS_WITHIN_SECONDS = 5;
+
+/** Standing in a circle this long chooses it. It drains at the same speed. */
+export const DWELL_SECONDS = 2;
+/** The red ring goes back to its spot after losing its wearer for this long. */
+export const RING_LOST_SECONDS = 2;
+
+/** With choosing on the floor turned off, the tutorial and lobby move on sooner. */
+export const TUTORIAL_WITHOUT_CHOICES_SECONDS = 10;
+export const LOBBY_WITHOUT_CHOICES_SECONDS = 8;

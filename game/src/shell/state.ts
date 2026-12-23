@@ -26,9 +26,11 @@ import {
   FIRST_DETECTIONS_WITHIN_SECONDS,
   INTRO_SECONDS,
   LOBBY_SECONDS,
+  LOBBY_WITHOUT_CHOICES_SECONDS,
   LOOK_FOR_PEOPLE_SECONDS,
   STEP_ON_SECONDS,
   TUTORIAL_SECONDS,
+  TUTORIAL_WITHOUT_CHOICES_SECONDS,
   WRAP_UP_SECONDS,
 } from "./timings.ts";
 
@@ -59,6 +61,7 @@ export class Shell {
   // Settings staff can change.
   private attractAfter: number = DEFAULT_SETTINGS.attract_after_seconds;
   private tutorialOn = true;
+  private choices = true;
   private locked: string | null = null;
 
   // What's been seen on the floor.
@@ -118,6 +121,21 @@ export class Shell {
   setTutorial(on: boolean): void {
     this.tutorialOn = on;
     if (!on) this.finishTutorial();
+  }
+
+  /** Whether visitors choose by standing in circles (SH-4). */
+  get floorChoices(): boolean {
+    return this.choices;
+  }
+
+  /** Turned off, the tutorial and the lobby move on by themselves, and sooner. */
+  setFloorChoices(on: boolean): void {
+    this.choices = on;
+  }
+
+  /** How long the lobby waits before it picks a game itself. */
+  get lobbySeconds(): number {
+    return this.choices ? LOBBY_SECONDS : LOBBY_WITHOUT_CHOICES_SECONDS;
   }
 
   /**
@@ -233,18 +251,23 @@ export class Shell {
   }
 
   private checkTimeUp(): void {
-    if (this.current === "tutorial" && this.elapsed >= TUTORIAL_SECONDS) this.goToGames();
-    else if (this.current === "lobby" && this.elapsed >= LOBBY_SECONDS) this.pickNextGame();
+    const tutorialSeconds = this.choices ? TUTORIAL_SECONDS : TUTORIAL_WITHOUT_CHOICES_SECONDS;
+    if (this.current === "tutorial" && this.elapsed >= tutorialSeconds) this.goToGames();
+    else if (this.current === "lobby" && this.elapsed >= this.lobbySeconds) this.pickNextGame();
     else if (this.current === "intro" && this.elapsed >= INTRO_SECONDS) this.enter("playing");
     else if (this.current === "wrap_up" && this.elapsed >= WRAP_UP_SECONDS) this.goToGames();
   }
 
-  /** Nobody chose: take the next game in lobby order that enough people are here for. */
-  private pickNextGame(): void {
+  /** The game the lobby picks if nobody chooses: the next in order that enough people are here for. */
+  get nextGame(): string | null {
     const last = this.modes.findIndex((mode) => mode.id === this.currentMode);
     const fromNext = [...this.modes.slice(last + 1), ...this.modes.slice(0, last + 1)];
-    const next = fromNext.find((mode) => this.canChoose(mode.id));
-    if (next) this.startIntro(next.id);
+    return fromNext.find((mode) => this.canChoose(mode.id))?.id ?? null;
+  }
+
+  private pickNextGame(): void {
+    const next = this.nextGame;
+    if (next) this.startIntro(next);
     // No game fits: keep waiting, and give anyone who joins time to choose.
     else this.elapsed = 0;
   }
