@@ -46,6 +46,8 @@ export const ROUTES: Record<MessageType, Route> = {
   // Operator panel → game.
   set_mode: { to: ["game"] },
   reset_mode: { to: ["game"] },
+  end_game: { to: ["game"] },
+  go_to_lobby: { to: ["game"] },
 
   // Operator panel → vision.
   set_detector: { to: ["vision"] },

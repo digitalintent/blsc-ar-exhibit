@@ -68,11 +68,19 @@ export const KEEP_MISSING_SECONDS = 0.3;
 
 const DEFAULT_SIZE: FloorSize = DEFAULT_SETTINGS.floor;
 
+/** Where a detection is, and whether that's really inside the tape or was moved to the edge. */
+interface Sighting {
+  at: FloorPoint;
+  insideTape: boolean;
+}
+
 interface Marker {
   /** Where we draw it now. */
   position: FloorPoint;
   /** Where the latest detection says it is. */
   target: FloorPoint;
+  /** False for someone just outside the tape, shown on the edge. */
+  insideTape: boolean;
   /** When a detection last matched it, in seconds. */
   seenAt: number;
 }
@@ -126,11 +134,11 @@ export class Floor {
     if (!this.isLive(now)) this.markers = [];
     this.receivedAt = now;
 
-    const positions = message.detections
+    const sightings = message.detections
       .filter((d) => d.kind === "person")
       .map((d) => this.toFloor([d.x, d.y]))
-      .filter((p): p is FloorPoint => p !== null);
-    this.matchMarkers(positions, now);
+      .filter((s): s is Sighting => s !== null);
+    this.matchMarkers(sightings, now);
   }
 
   /**
@@ -159,6 +167,16 @@ export class Floor {
     return this.markers.map((marker) => ({ ...marker.position }));
   }
 
+  /**
+   * The people inside the tape, leaving out anyone just outside it. Choosing
+   * by standing in a circle uses this, so someone watching from beside the
+   * floor can't choose (SPEC.md SH-4).
+   */
+  peopleInsideTape(now: number): FloorPoint[] {
+    if (!this.isLive(now)) return [];
+    return this.markers.filter((m) => m.insideTape).map((m) => ({ ...m.position }));
+  }
+
   /** Calibrate from these, and keep them only if they make a floor. */
   private recalibrate(
     corners: Corners,
@@ -179,13 +197,14 @@ export class Floor {
   }
 
   /** Image point → floor point, or null if it's off the floor. */
-  private toFloor(point: [number, number]): FloorPoint | null {
+  private toFloor(point: [number, number]): Sighting | null {
     const p = imageToFloor(this.calibration, point);
     if (!p) return null;
     const { width, height } = this.calibration.floor;
     const m = EDGE_MARGIN_METRES;
     if (p.x < -m || p.y < -m || p.x > width + m || p.y > height + m) return null;
-    return { x: clamp(p.x, 0, width), y: clamp(p.y, 0, height) };
+    const at = { x: clamp(p.x, 0, width), y: clamp(p.y, 0, height) };
+    return { at, insideTape: at.x === p.x && at.y === p.y };
   }
 
   /**
@@ -193,11 +212,11 @@ export class Floor {
    * Unpaired positions become new markers; unpaired markers are kept for a
    * moment (KEEP_MISSING_SECONDS) in case the detector briefly missed them.
    */
-  private matchMarkers(positions: FloorPoint[], now: number): void {
+  private matchMarkers(sightings: Sighting[], now: number): void {
     const pairs: { marker: number; position: number; distance: number }[] = [];
     this.markers.forEach((marker, m) => {
-      positions.forEach((position, p) => {
-        const distance = Math.hypot(marker.target.x - position.x, marker.target.y - position.y);
+      sightings.forEach(({ at }, p) => {
+        const distance = Math.hypot(marker.target.x - at.x, marker.target.y - at.y);
         if (distance <= MATCH_DISTANCE) pairs.push({ marker: m, position: p, distance });
       });
     });
@@ -210,16 +229,23 @@ export class Floor {
       usedMarkers.add(pair.marker);
       usedPositions.add(pair.position);
       const marker = this.markers[pair.marker]!;
-      marker.target = { ...positions[pair.position]! };
+      const sighting = sightings[pair.position]!;
+      marker.target = { ...sighting.at };
+      marker.insideTape = sighting.insideTape;
       marker.seenAt = now;
     }
 
     const kept = this.markers.filter(
       (marker, m) => usedMarkers.has(m) || now - marker.seenAt <= KEEP_MISSING_SECONDS,
     );
-    const added = positions
+    const added = sightings
       .filter((_, p) => !usedPositions.has(p))
-      .map((position) => ({ position: { ...position }, target: { ...position }, seenAt: now }));
+      .map(({ at, insideTape }) => ({
+        position: { ...at },
+        target: { ...at },
+        insideTape,
+        seenAt: now,
+      }));
     this.markers = [...kept, ...added];
   }
 }

@@ -16,7 +16,8 @@ const form = (changes: Partial<SettingsForm> = {}): SettingsForm => ({
 
 describe("settings form", () => {
   it("round-trips the server's settings", () => {
-    expect(readForm(toForm(DEFAULT_SETTINGS))).toEqual({ ok: true, settings: DEFAULT_SETTINGS });
+    const { locked_mode: _lock, finish_spot: _spot, ...covered } = DEFAULT_SETTINGS;
+    expect(readForm(toForm(DEFAULT_SETTINGS))).toEqual({ ok: true, settings: covered });
   });
 
   it("reports every invalid field with a clear message", () => {
@@ -105,6 +106,10 @@ describe("changing one field", () => {
     expect(changeField(DEFAULT_SETTINGS, "floor_width", "2.2")).toEqual({
       ok: true,
       change: { floor: { width: 2.2, height: DEFAULT_SETTINGS.floor.height } },
+    });
+    expect(changeField(DEFAULT_SETTINGS, "floor_choices", "off")).toEqual({
+      ok: true,
+      change: { floor_choices: false },
     });
     expect(changeField(DEFAULT_SETTINGS, "track_point", "feet")).toEqual({
       ok: true,

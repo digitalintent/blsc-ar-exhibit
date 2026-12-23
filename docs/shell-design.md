@@ -14,6 +14,8 @@ A suggested order. Each step leaves the exhibit working, and can be one or more 
 4. **States of matter challenge** (M-3).
 5. **Wrap-up and today's best** (SH-9). Until it exists, a finished game goes straight back to the lobby.
 
+Built so far: step 1, step 2, a simple intro and a simple wrap-up. Still to come: the finish spot, the rest of the panel controls (lock, end game, go to the lobby), a goal picture in the strips, the States of matter challenge and today's best.
+
 ## Principles
 
 1. **House lights up, house lights down.** The shell is bright: BLSC's yellow, navy and red on white. Each game is its own world and usually dark. The change between them tells people when they're choosing and when they're playing.

@@ -2,24 +2,69 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMessage, DEFAULT_SETTINGS, validateMessage, type Corners } from "@blsc/contract";
 import { FROZEN_AFTER_SECONDS, GameController, RELOAD_AFTER_SECONDS } from "../src/controller.ts";
 import { Floor } from "../src/floor.ts";
-import type { ModeInfo } from "../src/modes/api.ts";
-import { ModeSwitcher } from "../src/modes/switcher.ts";
+import type { FloorPoint, ModeInfo } from "../src/modes/api.ts";
+import { lobbyPlaces } from "../src/shell/lobby.ts";
+import { DWELL_SECONDS, INTRO_SECONDS } from "../src/shell/timings.ts";
+import { tutorialCircles } from "../src/shell/tutorial.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 const MODES: ModeInfo[] = [
-  { id: "dots", name: "Dots", category: "cooperative", description: "Dots." },
+  { id: "dots", name: "Dots", category: "cooperative", description: "Dots.", inLobby: false },
   { id: "test", name: "Test", category: "game", description: "A test mode." },
 ];
+const SCREEN = { width: 1280, height: 720 };
+const MIDDLE = { x: 2, y: 1.5 };
+
+/** People at these places on the default floor, as vision would report them. */
+function detections(people: FloorPoint[]) {
+  const { width, height } = DEFAULT_SETTINGS.floor;
+  return createMessage("detections", {
+    t: 0,
+    detector: "simulated",
+    frame: [640, 480],
+    detections: people.map(({ x, y }) => ({
+      kind: "person" as const,
+      x: x / width,
+      y: y / height,
+      confidence: null,
+    })),
+  });
+}
 
 function setup() {
-  const started: string[] = [];
-  const switcher = new ModeSwitcher(MODES, { start: (id) => started.push(id), stop: () => {} });
-  const controller = new GameController(new Floor(), switcher);
-  switcher.start();
-  return { controller, started };
+  /** What the controller asked Phaser to do. */
+  const scenes: string[] = [];
+  const control = (action: string) => (id: string) => void scenes.push(`${action} ${id}`);
+  const controller = new GameController(new Floor(), MODES, {
+    start: control("start"),
+    pause: control("pause"),
+    resume: control("resume"),
+    stop: control("stop"),
+  });
+  let now = 0;
+  /** Run at 20 frames a second. People null means vision sends nothing. */
+  const run = (seconds: number, people: FloorPoint[] | null) => {
+    for (let i = 0; i < Math.round(seconds * 20); i += 1) {
+      now += 0.05;
+      if (people) controller.handle(detections(people), now);
+      controller.floor.advance(0.05);
+      controller.tick(now, SCREEN);
+    }
+  };
+  return { controller, scenes, run };
+}
+
+/** Straight into a game, the way staff would start it. */
+function playing() {
+  const exhibit = setup();
+  exhibit.run(0.1, []);
+  exhibit.controller.handle(createMessage("set_mode", { mode: "test" }), 0);
+  exhibit.run(INTRO_SECONDS + 0.1, [MIDDLE]);
+  expect(exhibit.controller.shell.state).toBe("playing");
+  return exhibit;
 }
 
 const BAD_CORNERS: Corners = [
@@ -30,34 +75,104 @@ const BAD_CORNERS: Corners = [
 ];
 
 describe("GameController", () => {
-  it("reports a status the contract accepts, with the modes", () => {
-    const { controller } = setup();
-    const status = controller.status();
-    expect(status).toMatchObject({ ok: true, mode: "dots", explain_view: false });
-    expect(status.modes).toEqual(MODES);
+  it("reports a status the contract accepts, with the modes and the shell's state", () => {
+    const { controller } = playing();
+    const status = controller.status(0);
+    expect(status).toMatchObject({ mode: "test", explain_view: false, shell_state: "playing" });
+    expect(status.modes!.map((mode) => mode.id)).toEqual(["dots", "test"]);
     const message = createMessage("status", { t: 0, component: "game", ...status });
     expect(validateMessage(message)).toMatchObject({ ok: true });
   });
 
-  it("switches mode on set_mode and reports it", () => {
-    const { controller, started } = setup();
+  it("starts a mode's scene only once its intro is over, and stops it afterwards", () => {
+    const { controller, scenes, run } = setup();
+    run(0.1, []);
     controller.handle(createMessage("set_mode", { mode: "test" }), 0);
-    expect(started).toEqual(["dots", "test"]);
     expect(controller.status().mode).toBe("test");
+    run(INTRO_SECONDS - 0.5, [MIDDLE]);
+    expect(scenes).toEqual([]);
+    run(1, [MIDDLE]);
+    expect(scenes).toEqual(["start test"]);
+    controller.handle(createMessage("end_game", {}), 0);
+    expect(scenes).toEqual(["start test", "stop test"]);
+    expect(controller.shell.state).toBe("wrap_up");
+  });
+
+  it("ends the game when the mode says it has finished, and keeps the result", () => {
+    const { controller, scenes, run } = playing();
+    controller.report = { score: { label: "Skies", value: 6 }, finished: { heading: "Six!" } };
+    run(0.1, [MIDDLE]);
+    expect(controller.shell.state).toBe("wrap_up");
+    expect(controller.report.score?.value).toBe(6);
+    expect(scenes).toEqual(["start test", "stop test"]);
+    // The old result doesn't end the next game.
+    controller.handle(createMessage("set_mode", { mode: "test" }), 0);
+    run(INTRO_SECONDS + 1, [MIDDLE]);
+    expect(controller.shell.state).toBe("playing");
+  });
+
+  it("restarts the game from its intro on reset_mode", () => {
+    const { controller, scenes, run } = playing();
+    controller.handle(createMessage("reset_mode", {}), 0);
+    run(INTRO_SECONDS + 0.1, [MIDDLE]);
+    expect(scenes).toEqual(["start test", "stop test", "start test"]);
+  });
+
+  it("goes to the lobby on go_to_lobby", () => {
+    const { controller, scenes } = playing();
+    controller.handle(createMessage("go_to_lobby", {}), 0);
+    expect(controller.shell.state).toBe("lobby");
+    expect(scenes).toEqual(["start test", "stop test"]);
   });
 
   it("ignores set_mode for an unknown mode", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { controller, started } = setup();
+    const { controller } = playing();
     controller.handle(createMessage("set_mode", { mode: "nope" }), 0);
-    expect(started).toEqual(["dots"]);
-    expect(controller.status().mode).toBe("dots");
+    expect(controller.status()).toMatchObject({ mode: "test", shell_state: "playing" });
   });
 
-  it("restarts the mode on reset_mode", () => {
-    const { controller, started } = setup();
-    controller.handle(createMessage("reset_mode", {}), 0);
-    expect(started).toEqual(["dots", "dots"]);
+  it("pauses the game while the camera is lost, then carries on", () => {
+    const { controller, scenes, run } = playing();
+    run(5, null);
+    expect(controller.shell.state).toBe("camera_lost");
+    run(0.5, [MIDDLE]);
+    expect(controller.shell.state).toBe("playing");
+    expect(scenes).toEqual(["start test", "pause test", "resume test"]);
+  });
+
+  it("lets a visitor get from attract to a game by walking about", () => {
+    const { controller, run } = setup();
+    const { floor } = DEFAULT_SETTINGS;
+    run(1, []);
+    run(1, [MIDDLE]);
+    expect(controller.shell.state).toBe("tutorial");
+    run(DWELL_SECONDS + 0.5, [tutorialCircles(floor).practice]);
+    expect(controller.shell.state).toBe("lobby");
+
+    const { games, spot } = lobbyPlaces(1, floor);
+    const game = games[0]!;
+    run(1, [spot]);
+    expect(controller.lobby.ring.hasWearer).toBe(true);
+    for (let share = 0; share <= 1; share += 0.05) {
+      const x = spot.x + (game.x - spot.x) * share;
+      const y = spot.y + (game.y - spot.y) * share;
+      run(0.1, [{ x, y }]);
+    }
+    run(DWELL_SECONDS + 0.5, [game]);
+    expect(controller.shell).toMatchObject({ state: "intro", mode: "test" });
+  });
+
+  it("applies the shell's settings, and ignores circles while choosing is off", () => {
+    const { controller, run } = setup();
+    const settings = { ...DEFAULT_SETTINGS, floor_choices: false, locked_mode: "test" };
+    controller.handle(createMessage("settings", { settings }), 0);
+    run(1, []);
+    run(1, [MIDDLE]);
+    run(DWELL_SECONDS + 1, [tutorialCircles(settings.floor).practice]);
+    expect(controller.shell.state).toBe("tutorial");
+    run(8, [MIDDLE]);
+    expect(controller.shell).toMatchObject({ state: "intro", mode: "test", lockedMode: "test" });
   });
 
   it("passes detections to the floor", () => {
@@ -130,67 +245,6 @@ describe("GameController", () => {
     expect(controller.explain.picture).toBeNull();
   });
 
-  it("shows attract after the timeout from settings, and restarts the mode for the next group", () => {
-    const { controller, started } = setup();
-    const settings = { ...DEFAULT_SETTINGS, attract_after_seconds: 10 };
-    controller.handle(createMessage("settings", { settings }), 0);
-    const person = createMessage("detections", {
-      t: 0,
-      detector: "simulated",
-      frame: [640, 480],
-      detections: [{ kind: "person", x: 0.5, y: 0.5, confidence: null }],
-    });
-    const nobody = { ...person, detections: [] };
-
-    // Someone plays for a second: attract goes away.
-    for (let t = 0; t <= 1; t += 0.1) {
-      controller.handle(person, t);
-      controller.tick(t);
-    }
-    expect(controller.attract.showing).toBe(false);
-
-    // They leave. Vision keeps sending empty detections.
-    for (let t = 1.1; t <= 12; t += 0.1) {
-      controller.handle(nobody, t);
-      controller.tick(t);
-    }
-    expect(controller.attract.showing).toBe(true);
-
-    // A new group arrives: back to play, with a fresh game.
-    for (let t = 12.1; t <= 13; t += 0.1) {
-      controller.handle(person, t);
-      controller.tick(t);
-    }
-    expect(controller.attract.showing).toBe(false);
-    expect(started).toEqual(["dots", "dots"]);
-  });
-
-  it("shows attract, waiting for the camera, when detections stop", () => {
-    const { controller } = setup();
-    const person = createMessage("detections", {
-      t: 0,
-      detector: "simulated",
-      frame: [640, 480],
-      detections: [{ kind: "person", x: 0.5, y: 0.5, confidence: null }],
-    });
-    for (let t = 0; t <= 1; t += 0.1) {
-      controller.handle(person, t);
-      controller.tick(t);
-    }
-    expect(controller.attract.showing).toBe(false);
-    controller.tick(3); // nothing for 2 s
-    expect(controller.attract.showing).toBe(true);
-    expect(controller.attract.waitingForCamera).toBe(true);
-  });
-
-  it("switches the mode underneath attract on set_mode", () => {
-    const { controller, started } = setup();
-    expect(controller.attract.showing).toBe(true);
-    controller.handle(createMessage("set_mode", { mode: "test" }), 0);
-    expect(started).toEqual(["dots", "test"]);
-    expect(controller.attract.showing).toBe(true);
-  });
-
   it("ignores messages meant for other components", () => {
     const { controller } = setup();
     expect(() => controller.handle(createMessage("request_corners", {}), 0)).not.toThrow();
@@ -206,14 +260,14 @@ describe("GameController drawing watchdog", () => {
 
   it("is happy while frames keep coming", () => {
     const { controller } = setup();
-    for (let t = 0; t <= 10; t += 1 / 60) controller.tick(t);
+    for (let t = 0; t <= 10; t += 1 / 60) controller.tick(t, SCREEN);
     expect(controller.stoppedDrawing(10.1, RELOAD_AFTER_SECONDS)).toBe(false);
     expect(controller.status(10.1).ok).toBe(true);
   });
 
   it("reports a problem when frames stop, then asks for a reload", () => {
     const { controller } = setup();
-    controller.tick(0);
+    controller.tick(0, SCREEN);
     const frozen = controller.status(FROZEN_AFTER_SECONDS + 0.1);
     expect(frozen.ok).toBe(false);
     expect(frozen.message).toMatch(/stopped drawing/);
@@ -225,7 +279,7 @@ describe("GameController drawing watchdog", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { controller } = setup();
     controller.handle(createMessage("set_calibration", { corners: BAD_CORNERS }), 0);
-    controller.tick(0);
+    controller.tick(0, SCREEN);
     const status = controller.status(10);
     expect(status.message).toMatch(/stopped drawing.*Calibration refused/);
     const message = createMessage("status", { t: 10, component: "game", ...status });
@@ -234,7 +288,7 @@ describe("GameController drawing watchdog", () => {
 
   it("doesn't count a hidden page as frozen", () => {
     const { controller } = setup();
-    controller.tick(0);
+    controller.tick(0, SCREEN);
     // The browser draws nothing while the page is hidden; the watchdog says so.
     for (let t = 0; t <= 60; t += 0.5) controller.pageHidden(t);
     expect(controller.stoppedDrawing(60.5, RELOAD_AFTER_SECONDS)).toBe(false);

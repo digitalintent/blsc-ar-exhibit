@@ -23,6 +23,13 @@
  *    with `this.people` and draw what it says, using `this.toScreen()` and
  *    `this.metresToPixels()` to turn metres into pixels.
  *
+ * 3. `picture.ts` (optional): a small moving picture of the game, for the
+ *    lobby and the intro. See `ModePicture` below.
+ *
+ * Words, scores and timers don't go on the floor. The scene's `report()`
+ * tells the shell what to show, and the shell draws it in the strips beside
+ * the floor. That's also how a game says it has finished.
+ *
  * Test the logic with the harness in `game/test/harness.ts`, which steps it
  * with simulated people, including crowds and people coming and going.
  *
@@ -39,6 +46,7 @@
  * - Reset (from the operator panel) restarts the scene, which calls
  *   `create()` again, so build all state there.
  */
+import type * as Phaser from "phaser";
 import type { FloorPoint, FloorSize } from "../calibration.ts";
 
 export type { FloorPoint, FloorSize };
@@ -57,6 +65,40 @@ export interface ModeInfo {
   category: ModeCategory;
   /** One short sentence saying what players do. */
   description: string;
+  /** What to do, in a few words, shown in the intro, e.g. "Stand on every star together". */
+  instruction?: string;
+  /** The fewest people it can be played with. Default 1. */
+  fewestPeople?: number;
+  /** Whether visitors can pick it in the lobby. Default true. Staff can always start it. */
+  inLobby?: boolean;
+}
+
+/** What a mode tells the shell each frame while it's being played (SPEC.md SH-7, M-1). */
+export interface ModeReport {
+  /** What to aim for: a big word or two, with an optional smaller line above. */
+  goal?: { small?: string; big: string };
+  /** The time limit, in seconds. */
+  time?: { left: number; total: number };
+  score?: { label: string; value: number };
+  /** The round being played, counting from 1. */
+  round?: { number: number; of: number };
+  /** Something for the host to say, up to about eight words. */
+  hostLine?: string;
+  /** Set once the game is over. The heading says how it went, and never scolds. */
+  finished?: { heading: string };
+}
+
+/** A small moving picture of a game's world, for the lobby and the intro. */
+export interface ModePicture {
+  /** The colour of the game's world, behind the picture. */
+  background: number;
+  /** For the instruction, on that background. */
+  accent: number;
+  /**
+   * Draw inside this circle, in pixels. The background is already there.
+   * `time` is in seconds, for slow movement.
+   */
+  draw(g: Phaser.GameObjects.Graphics, x: number, y: number, radius: number, time: number): void;
 }
 
 /** A mode's rules, separate from drawing so they can be tested headless. */

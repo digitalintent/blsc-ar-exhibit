@@ -22,7 +22,14 @@
  */
 import type * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
-import { LATTICE_GAP_M, StatesOfMatterLogic, type MatterState, type Presence } from "./mode.ts";
+import type { ModeReport } from "../api.ts";
+import {
+  GAME_SECONDS,
+  LATTICE_GAP_M,
+  StatesOfMatterLogic,
+  type MatterState,
+  type Presence,
+} from "./mode.ts";
 import { BRAND, css, FONT_FAMILY, WEIGHT } from "../../theme.ts";
 
 /** Colour, name and hint for each state. */
@@ -76,6 +83,15 @@ export default class StatesOfMatterScene extends ModeScene {
     this.hint = this.add.text(0, 0, "", { ...font, fontStyle: WEIGHT.bold }).setOrigin(0.5, 0);
     this.level = 1;
     this.colour = toRgb(LOOKS.gas.colour);
+  }
+
+  protected override report(): ModeReport {
+    const left = Math.max(GAME_SECONDS - this.logic.time, 0);
+    return {
+      time: { left, total: GAME_SECONDS },
+      hostLine: this.logic.presence === "alone" ? "Bring a friend!" : "Move closer, or spread out!",
+      ...(left <= 0 && { finished: { heading: "Great mixing!" } }),
+    };
   }
 
   updateMode(dt: number): void {

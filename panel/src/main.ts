@@ -33,6 +33,7 @@ import {
   FIELDS,
   FLOOR_ROTATION_CHOICES,
   LIVE_IMAGE_CHOICES,
+  ON_OFF_CHOICES,
   toForm,
   TRACK_POINT_CHOICES,
   type FieldName,
@@ -123,6 +124,8 @@ function fillSelect(
 fillSelect("live_image", LIVE_IMAGE_CHOICES);
 fillSelect("floor_rotation", FLOOR_ROTATION_CHOICES);
 fillSelect("track_point", TRACK_POINT_CHOICES);
+fillSelect("tutorial", ON_OFF_CHOICES);
+fillSelect("floor_choices", ON_OFF_CHOICES);
 
 // ---------------------------------------------------------------------------
 // The connection.

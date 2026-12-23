@@ -10,6 +10,7 @@ export const info: ModeInfo = {
   name: "Dots",
   category: "cooperative",
   description: "A dot follows everyone on the floor.",
+  inLobby: false, // a template and a calibration check, not a game
 };
 
 export class DotsLogic implements ModeLogic {

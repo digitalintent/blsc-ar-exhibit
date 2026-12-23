@@ -17,6 +17,8 @@ export interface SettingsForm {
   tape_color: string;
   explain_rate: string;
   track_point: string;
+  tutorial: string;
+  floor_choices: string;
   threshold: string;
   min_area: string;
 }
@@ -32,14 +34,18 @@ export const FIELDS: readonly FieldName[] = [
   "tape_color",
   "explain_rate",
   "track_point",
+  "tutorial",
+  "floor_choices",
   "threshold",
   "min_area",
 ];
 
 export type FormErrors = Partial<Record<FieldName, string>>;
 
-export type FormResult =
-  { ok: true; settings: ExhibitSettings } | { ok: false; errors: FormErrors };
+/** The settings the form covers. The rest have no controls on the panel yet (SPEC.md P-9). */
+export type FormSettings = Omit<ExhibitSettings, "locked_mode" | "finish_spot">;
+
+export type FormResult = { ok: true; settings: FormSettings } | { ok: false; errors: FormErrors };
 
 /** The live image choices (PR-4), with what each one means for visitors. */
 export const LIVE_IMAGE_CHOICES: { value: ExhibitSettings["live_image"]; label: string }[] = [
@@ -66,6 +72,12 @@ export const TRACK_POINT_CHOICES: { value: ExhibitSettings["track_point"]; label
   { value: "feet", label: "Their feet (camera at an angle)" },
 ];
 
+/** Choices for a setting that is on or off. */
+export const ON_OFF_CHOICES = [
+  { value: "on", label: "On" },
+  { value: "off", label: "Off" },
+] as const;
+
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
     live_image: settings.live_image,
@@ -76,6 +88,8 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
     tape_color: settings.tape_color,
     explain_rate: String(settings.explain_rate),
     track_point: settings.track_point,
+    tutorial: settings.tutorial ? "on" : "off",
+    floor_choices: settings.floor_choices ? "on" : "off",
     threshold: String(settings.background.threshold),
     min_area: String(settings.background.min_area),
   };
@@ -117,6 +131,8 @@ export function readForm(form: SettingsForm): FormResult {
       tape_color: color.toLowerCase(),
       explain_rate: rate!,
       track_point: trackPoint!,
+      tutorial: form.tutorial === "on",
+      floor_choices: form.floor_choices === "on",
       background: { threshold: threshold!, min_area: minArea! },
     },
   };
@@ -129,10 +145,10 @@ export function readForm(form: SettingsForm): FormResult {
  */
 export function changedSettings(
   current: ExhibitSettings,
-  edited: ExhibitSettings,
+  edited: FormSettings,
 ): ExhibitSettingsChange {
   const change: Record<string, unknown> = {};
-  for (const key of Object.keys(edited) as (keyof ExhibitSettings)[]) {
+  for (const key of Object.keys(edited) as (keyof FormSettings)[]) {
     if (!sameValue(current[key], edited[key])) change[key] = edited[key];
   }
   return change as ExhibitSettingsChange;

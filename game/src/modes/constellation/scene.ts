@@ -27,8 +27,8 @@
  */
 import * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
-import type { FloorPoint } from "../api.ts";
-import { ConstellationLogic, LARGEST_STAR_RADIUS, type Star } from "./mode.ts";
+import type { FloorPoint, ModeReport } from "../api.ts";
+import { ConstellationLogic, GAME_SECONDS, LARGEST_STAR_RADIUS, type Star } from "./mode.ts";
 import { chartCentre, chartOf, chartToFloor, toChart, wholeView } from "./sky.ts";
 import { BRAND, css, textStyle, WEIGHT } from "../../theme.ts";
 
@@ -41,7 +41,6 @@ const REVEAL_STAR_SIZE_METRES = 0.13;
 const LIT_STAR_SCALE = 1.25;
 const PERSON_RING_METRES = 0.1;
 const PERSON_RING_WIDTH_METRES = 0.03;
-const TEXT_HEIGHT_METRES = 0.16;
 const NAME_HEIGHT_METRES = 0.26;
 const LINE_WIDTH_METRES = 0.025;
 const RING_WIDTH_METRES = 0.015;
@@ -88,7 +87,6 @@ const REVEAL = {
   fadeStart: 0.88,
 } as const;
 
-const HINT = "Stand on every star together";
 const COMPLETE = "Constellation complete!";
 const FULLY_COMPLETE = "Constellation fully complete";
 
@@ -105,37 +103,42 @@ interface FieldStar {
 export default class ConstellationScene extends ModeScene {
   private logic!: ConstellationLogic;
   private graphics!: Phaser.GameObjects.Graphics;
-  private countText!: Phaser.GameObjects.Text;
-  private messageText!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
   private meaningText!: Phaser.GameObjects.Text;
   private fullText!: Phaser.GameObjects.Text;
   private fieldStars: FieldStar[] = [];
   private fieldStarsFor = "";
-  private fontPixels = 0;
-  /** Whether anyone has lit a star in the current constellation yet. */
-  private litOnce = false;
+  private namePixels = 0;
 
   create(): void {
     this.logic = new ConstellationLogic();
     this.graphics = this.add.graphics();
-    this.countText = this.add.text(0, 0, "", textStyle(TEXT_COLOUR, WEIGHT.bold)).setOrigin(0, 0.5);
-    this.messageText = this.add.text(0, 0, "", textStyle(TEXT_COLOUR, WEIGHT.regular));
-    this.messageText.setOrigin(0.5, 1);
     this.nameText = this.add.text(0, 0, "", textStyle(NAME_COLOUR, WEIGHT.heavy)).setOrigin(0.5, 1);
     this.meaningText = this.add.text(0, 0, "", textStyle(MEANING_COLOUR, WEIGHT.bold));
     this.meaningText.setOrigin(0.5, 0);
     this.fullText = this.add
       .text(0, 0, "", textStyle(TEXT_COLOUR, WEIGHT.regular))
       .setOrigin(0.5, 0);
-    this.litOnce = false;
+    this.namePixels = 0;
+  }
+
+  protected override report(): ModeReport {
+    const { completed, finished, secondsLeft, phase } = this.logic;
+    const heading =
+      completed === 0
+        ? "Lovely stargazing!"
+        : `${completed} ${completed === 1 ? "sky" : "skies"} finished!`;
+    return {
+      goal: { small: "Light", big: "every star" },
+      time: { left: secondsLeft, total: GAME_SECONDS },
+      score: { label: "Skies", value: completed },
+      hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
+      ...(finished && { finished: { heading } }),
+    };
   }
 
   updateMode(dt: number): void {
-    const starsBefore = this.logic.stars;
     this.logic.update(this.people, dt, this.floorSize);
-    if (this.logic.stars !== starsBefore) this.litOnce = false;
-    if (this.logic.coveredCount > 0) this.litOnce = true;
 
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;
@@ -153,7 +156,7 @@ export default class ConstellationScene extends ModeScene {
       this.logic.stars.forEach((star) => this.drawStar(star, play, whole));
     }
     this.drawPeople(play);
-    this.drawText(p, play, whole);
+    this.drawName(p, whole);
   }
 
   private drawSky(zoom: number): void {
@@ -315,35 +318,17 @@ export default class ConstellationScene extends ModeScene {
     }
   }
 
-  private drawText(p: number, play: number, whole: number): void {
+  /** The name of the constellation, once we've zoomed out. */
+  private drawName(p: number, whole: number): void {
     const floor = this.floorOnScreen();
-    const fontPixels = Math.max(Math.round(this.metresToPixels(TEXT_HEIGHT_METRES)), 12);
     const namePixels = Math.max(Math.round(this.metresToPixels(NAME_HEIGHT_METRES)), 16);
-    if (fontPixels !== this.fontPixels) {
-      this.fontPixels = fontPixels;
-      this.countText.setFontSize(fontPixels);
-      this.messageText.setFontSize(fontPixels);
+    if (namePixels !== this.namePixels) {
+      this.namePixels = namePixels;
       this.nameText.setFontSize(namePixels);
       this.meaningText.setFontSize(Math.round(namePixels * 0.55));
       this.fullText.setFontSize(Math.round(namePixels * 0.4));
     }
-    const margin = fontPixels;
-
-    // Constellations completed: a small gold star and a number.
-    const countY = floor.y + margin;
-    drawStarPoint(this.graphics, floor.x + margin, countY, fontPixels * 0.45, STAR_LIT_COLOUR, 1);
-    this.countText
-      .setPosition(floor.x + margin * 1.8, countY)
-      .setText(String(this.logic.completed));
-
     const celebrating = this.logic.phase === "celebrating";
-    const showHint = !celebrating && !this.litOnce && this.people.length > 0;
-    this.messageText
-      .setText(showHint ? HINT : "")
-      .setAlpha(play)
-      .setPosition(floor.x + floor.width / 2, floor.y + floor.height - margin);
-
-    // The name of the constellation, once we've zoomed out.
     const sky = this.logic.sky;
     const named = celebrating ? between(p, REVEAL.nameStart, REVEAL.nameFull) * whole : 0;
     // Every star of the figure was on the floor: say so, quietly, underneath.

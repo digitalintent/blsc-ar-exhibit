@@ -221,7 +221,11 @@ export const schemas = {
           "tape_color",
           "explain_rate",
           "track_point",
-          "background"
+          "background",
+          "locked_mode",
+          "tutorial",
+          "finish_spot",
+          "floor_choices"
         ],
         "properties": {
           "live_image": {
@@ -254,6 +258,29 @@ export const schemas = {
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"
+          },
+          "locked_mode": {
+            "description": "Run only this mode, with no lobby, or null to let visitors choose (SPEC.md SH-10).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tutorial": {
+            "description": "Whether each new group gets the tutorial (SPEC.md SH-3).",
+            "type": "boolean"
+          },
+          "finish_spot": {
+            "description": "Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).",
+            "type": "boolean"
+          },
+          "floor_choices": {
+            "description": "Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).",
+            "type": "boolean"
           }
         }
       },
@@ -293,6 +320,29 @@ export const schemas = {
           },
           "background": {
             "$ref": "#/$defs/backgroundDetectorSettings"
+          },
+          "locked_mode": {
+            "description": "Run only this mode, with no lobby, or null to let visitors choose (SPEC.md SH-10).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tutorial": {
+            "description": "Whether each new group gets the tutorial (SPEC.md SH-3).",
+            "type": "boolean"
+          },
+          "finish_spot": {
+            "description": "Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).",
+            "type": "boolean"
+          },
+          "floor_choices": {
+            "description": "Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).",
+            "type": "boolean"
           }
         }
       }
@@ -504,6 +554,25 @@ export const schemas = {
       }
     }
   },
+  "end_game": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/end_game.schema.json",
+    "title": "end_game",
+    "description": "End the current game, as if someone used the finish spot (P-9). Does nothing between games. Panel → game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "end_game"
+      }
+    }
+  },
   "error": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/error.schema.json",
@@ -577,6 +646,25 @@ export const schemas = {
         "type": "string",
         "contentEncoding": "base64",
         "minLength": 1
+      }
+    }
+  },
+  "go_to_lobby": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/go_to_lobby.schema.json",
+    "title": "go_to_lobby",
+    "description": "Take the exhibit to the lobby (P-9). Does nothing while a mode is locked. Panel → game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "go_to_lobby"
       }
     }
   },
@@ -840,7 +928,7 @@ export const schemas = {
         "minimum": 0
       },
       "mode": {
-        "description": "Game only. The active mode.",
+        "description": "Game only. The mode being played or introduced, or between games the last one that was.",
         "$ref": "common.schema.json#/$defs/id"
       },
       "modes": {
@@ -878,6 +966,18 @@ export const schemas = {
       "explain_view": {
         "description": "Game only. Whether the how-it-works view is showing.",
         "type": "boolean"
+      },
+      "shell_state": {
+        "description": "Game only. What the shell around the games is doing (SPEC.md SH-1).",
+        "enum": [
+          "attract",
+          "tutorial",
+          "lobby",
+          "intro",
+          "playing",
+          "wrap_up",
+          "camera_lost"
+        ]
       }
     }
   },

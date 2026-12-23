@@ -34,8 +34,10 @@ export interface ContractMessages {
   connections: Connections;
   corners_result: CornersResult;
   detections: Detections;
+  end_game: EndGame;
   error: ErrorMessage;
   explain_frame: ExplainFrame;
+  go_to_lobby: GoToLobby;
   hello: Hello;
   relearn_background: RelearnBackground;
   request_corners: RequestCorners;
@@ -171,6 +173,10 @@ export interface Status {
    * Game only. Whether the how-it-works view is showing.
    */
   explain_view?: boolean;
+  /**
+   * Game only. What the shell around the games is doing (SPEC.md SH-1).
+   */
+  shell_state?: "attract" | "tutorial" | "lobby" | "intro" | "playing" | "wrap_up" | "camera_lost";
 }
 /**
  * The tape corners vision found, or null with a reason if it could not find all four (V-7). Staff then accept (send set_calibration) or reject on the panel (P-4). Vision → panel and game.
@@ -253,6 +259,16 @@ export interface Detection {
   confidence: number | null;
 }
 /**
+ * End the current game, as if someone used the finish spot (P-9). Does nothing between games. Panel → game.
+ */
+export interface EndGame {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "end_game";
+}
+/**
  * The server rejected a message from this client, and why. Clients show or log it and never reply to it. Server → one client. (Titled error_message so the generated TypeScript type does not shadow the built-in Error.)
  */
 export interface ErrorMessage {
@@ -293,6 +309,16 @@ export interface ExplainFrame {
    * The encoded image, base64.
    */
   image: string;
+}
+/**
+ * Take the exhibit to the lobby (P-9). Does nothing while a mode is locked. Panel → game.
+ */
+export interface GoToLobby {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "go_to_lobby";
 }
 /**
  * Sent by every client as its first message after connecting, so the server knows which component it is. Any client → server.
@@ -433,6 +459,22 @@ export interface ExhibitSettings {
    */
   track_point: "middle" | "feet";
   background: BackgroundDetectorSettings;
+  /**
+   * Run only this mode, with no lobby, or null to let visitors choose (SPEC.md SH-10).
+   */
+  locked_mode: string | null;
+  /**
+   * Whether each new group gets the tutorial (SPEC.md SH-3).
+   */
+  tutorial: boolean;
+  /**
+   * Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).
+   */
+  finish_spot: boolean;
+  /**
+   * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
+   */
+  floor_choices: boolean;
 }
 /**
  * Size of the taped play area in metres. The game uses it for the floor's aspect ratio (SPEC.md G-1) and for distances.
@@ -495,4 +537,20 @@ export interface ExhibitSettingsChange {
    */
   track_point?: "middle" | "feet";
   background?: BackgroundDetectorSettings;
+  /**
+   * Run only this mode, with no lobby, or null to let visitors choose (SPEC.md SH-10).
+   */
+  locked_mode?: string | null;
+  /**
+   * Whether each new group gets the tutorial (SPEC.md SH-3).
+   */
+  tutorial?: boolean;
+  /**
+   * Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).
+   */
+  finish_spot?: boolean;
+  /**
+   * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
+   */
+  floor_choices?: boolean;
 }

@@ -18,5 +18,9 @@ export const DEFAULT_SETTINGS: ExhibitSettings = {
   "background": {
     "threshold": 30,
     "min_area": 0.002
-  }
+  },
+  "locked_mode": null,
+  "tutorial": true,
+  "finish_spot": true,
+  "floor_choices": true
 };
