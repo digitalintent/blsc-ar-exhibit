@@ -62,10 +62,15 @@ game = new Phaser.Game({
 game.events.once(Phaser.Core.Events.READY, () => {
   for (const mode of modes) game?.scene.add(mode.id, scenes.get(mode.id)!);
   controller.modes.start();
-  connect({
+  const client = connect({
     url: browserServerUrl(window.location),
     component: "game",
-    onMessage: (message) => controller.handle(message, Date.now() / 1000),
+    onMessage: (message) => {
+      controller.handle(message, Date.now() / 1000);
+      // Everything but the steady streams from vision is a command or a new
+      // setting: report back at once, so staff see it took effect.
+      if (message.type !== "detections" && message.type !== "explain_frame") client.sendStatus();
+    },
     getStatus: () => controller.status(Date.now() / 1000),
   });
 });

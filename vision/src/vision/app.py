@@ -406,3 +406,5 @@ async def _receive(app: VisionApp, connection: ClientConnection) -> None:
         reply = app.handle(incoming, time.time())
         if reply is not None:
             await connection.send(json.dumps(reply))
+        # Say what changed straight away, so staff see it on the panel.
+        await connection.send(json.dumps(app.status(time.time())))

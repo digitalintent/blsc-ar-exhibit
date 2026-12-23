@@ -135,10 +135,15 @@ export class Hub {
         this.onHello(connection, info);
         this.broadcastConnections();
         break;
-      case "status":
+      case "status": {
         this.logStatusChange(info, info.status, message);
+        const changed = !sameStatus(info.status, message);
         info.status = message;
+        // Tell panels about a change at once, so staff see what a click did.
+        // Unchanged heartbeats wait for the regular update (server.ts).
+        if (changed) this.broadcastConnections();
         break;
+      }
       case "auth":
         this.logIn(connection, info, message.password);
         break;
@@ -241,6 +246,12 @@ const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
   "set_explain_view",
   "request_corners",
 ]);
+
+/** Whether two statuses say the same, apart from the time and the detection rate, which always vary. */
+function sameStatus(before: Status | undefined, after: Status): boolean {
+  const steady = (status: Status) => JSON.stringify({ ...status, t: 0, detection_rate: 0 });
+  return before !== undefined && steady(before) === steady(after);
+}
 
 /**
  * Compare passwords in constant time, so response timing doesn't reveal how

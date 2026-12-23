@@ -70,6 +70,17 @@ describe("connect", () => {
     expect(srv.received[1]).toMatchObject({ type: "status", component: "tool", message: "fine" });
   });
 
+  it("sends a status at once when asked, without waiting for the heartbeat", async () => {
+    const srv = startServer();
+    stops.push(srv.stop);
+    const port = await srv.ready;
+    client = connect({ url: `ws://127.0.0.1:${port}`, component: "tool", heartbeatMs: 60_000 });
+    const statuses = () => srv.received.filter((m) => m.type === "status").length;
+    await until(() => statuses() === 1);
+    client.sendStatus();
+    await until(() => statuses() === 2);
+  });
+
   it("passes valid messages on and drops invalid ones", async () => {
     const srv = startServer();
     stops.push(srv.stop);

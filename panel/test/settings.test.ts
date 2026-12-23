@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, validateMessage } from "@blsc/contract";
 import { updateSettings } from "../src/messages.ts";
-import { changedSettings, readForm, toForm, type SettingsForm } from "../src/settings.ts";
+import {
+  changedSettings,
+  changeField,
+  readForm,
+  toForm,
+  type SettingsForm,
+} from "../src/settings.ts";
 
 const form = (changes: Partial<SettingsForm> = {}): SettingsForm => ({
   ...toForm(DEFAULT_SETTINGS),
@@ -91,5 +97,33 @@ describe("changedSettings", () => {
   it("ignores the case of the tape colour", () => {
     const edited = { ...DEFAULT_SETTINGS, tape_color: DEFAULT_SETTINGS.tape_color.toUpperCase() };
     expect(changedSettings(DEFAULT_SETTINGS, edited)).toEqual({});
+  });
+});
+
+describe("changing one field", () => {
+  it("sends only the setting that changed, whole", () => {
+    expect(changeField(DEFAULT_SETTINGS, "floor_width", "2.2")).toEqual({
+      ok: true,
+      change: { floor: { width: 2.2, height: DEFAULT_SETTINGS.floor.height } },
+    });
+    expect(changeField(DEFAULT_SETTINGS, "track_point", "feet")).toEqual({
+      ok: true,
+      change: { track_point: "feet" },
+    });
+  });
+
+  it("sends nothing if the value is the same", () => {
+    const same = toForm(DEFAULT_SETTINGS).threshold;
+    expect(changeField(DEFAULT_SETTINGS, "threshold", ` ${same} `)).toEqual({
+      ok: true,
+      change: {},
+    });
+  });
+
+  it("explains a value that isn't allowed", () => {
+    expect(changeField(DEFAULT_SETTINGS, "threshold", "900")).toEqual({
+      ok: false,
+      error: "Enter a number from 1 to 255.",
+    });
   });
 });

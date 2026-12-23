@@ -5,294 +5,145 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>Floor Game – Operator Panel</title>
-    <!--
-      Plain on purpose: the look will change after feedback from the science
-      centre (AGENTS.md). Dark, large text and big buttons for a phone in a
-      dim room (SPEC.md P-1).
-    -->
-    <style>
-      :root {
-        --bg: #111;
-        --panel: #1d1d1d;
-        --text: #eee;
-        --muted: #aaa;
-        --line: #333;
-        --accent: #4da3ff;
-        --ok: #5fd38a;
-        --problem: #ffb347;
-        --missing: #ff6b6b;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        background: var(--bg);
-        color: var(--text);
-        font-family: system-ui, sans-serif;
-        font-size: 1.1rem;
-        line-height: 1.4;
-        margin: 0 auto;
-        padding: 0.75rem;
-        max-width: 36rem;
-      }
-      h1 {
-        font-size: 1.4rem;
-        margin: 0.25rem 0;
-      }
-      h2 {
-        font-size: 1.2rem;
-        margin: 0 0 0.5rem;
-      }
-      h3 {
-        font-size: 1rem;
-        color: var(--muted);
-        margin: 0.75rem 0 0.25rem;
-      }
-      section {
-        background: var(--panel);
-        border-radius: 0.5rem;
-        padding: 0.75rem;
-        margin: 0.75rem 0;
-      }
-      p {
-        margin: 0.4rem 0;
-      }
-      table {
-        border-collapse: collapse;
-        width: 100%;
-      }
-      td {
-        padding: 0.4rem 0.25rem;
-        border-bottom: 1px solid var(--line);
-        vertical-align: top;
-      }
-      td:first-child {
-        color: var(--muted);
-        width: 40%;
-      }
-      .ok {
-        color: var(--ok);
-      }
-      .problem {
-        color: var(--problem);
-      }
-      .missing {
-        color: var(--missing);
-      }
-      button,
-      input,
-      select {
-        font: inherit;
-        color: inherit;
-      }
-      button {
-        display: block;
-        width: 100%;
-        min-height: 3rem;
-        margin: 0.5rem 0;
-        padding: 0.5rem 0.75rem;
-        background: #2a2a2a;
-        border: 1px solid #555;
-        border-radius: 0.5rem;
-        text-align: left;
-      }
-      button:disabled {
-        opacity: 0.45;
-      }
-      button.primary {
-        background: #17406b;
-        border-color: var(--accent);
-      }
-      button.current {
-        border: 2px solid var(--ok);
-      }
-      button small {
-        display: block;
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
-      .row:not([hidden]) {
-        display: flex;
-        gap: 0.5rem;
-      }
-      .row button {
-        flex: 1;
-        text-align: center;
-      }
-      label {
-        display: block;
-        margin: 0.75rem 0 0.25rem;
-      }
-      input,
-      select {
-        display: block;
-        width: 100%;
-        min-height: 3rem;
-        padding: 0.5rem;
-        background: #000;
-        border: 1px solid #555;
-        border-radius: 0.5rem;
-      }
-      input[type="color"] {
-        padding: 0.25rem;
-      }
-      .hint {
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
-      .reason,
-      .error {
-        color: var(--problem);
-      }
-      .error:empty,
-      .reason:empty {
-        display: none;
-      }
-      #notice {
-        background: #4a1f1f;
-        border: 1px solid var(--missing);
-        border-radius: 0.5rem;
-        padding: 0.5rem 0.75rem;
-      }
-      svg,
-      img {
-        display: block;
-        width: 100%;
-        height: auto;
-        background: #000;
-        border-radius: 0.25rem;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <h1>Floor Game</h1>
-    <p id="server">Connecting to server…</p>
-    <p id="login-state" class="hint">Not logged in</p>
-    <p id="notice" role="alert" hidden></p>
+    <header>
+      <h1>Floor Game</h1>
+      <ul id="health" aria-label="Status"></ul>
+      <form id="login-form">
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          maxlength="200"
+          placeholder="Staff password"
+          aria-label="Staff password"
+        />
+        <button type="submit" class="primary">Log in</button>
+      </form>
+      <div id="logged-in" hidden>
+        <span id="login-state" class="hint"></span>
+        <button id="logout" type="button">Log out</button>
+      </div>
+      <p id="login-message" class="error" role="alert"></p>
+    </header>
 
-    <section>
-      <h2>Status</h2>
+    <ul id="problems" role="alert"></ul>
+
+    <main>
+      <section id="game-card">
+        <h2>Game</h2>
+        <p id="game-reason" class="reason"></p>
+        <div id="modes" class="choices"></div>
+        <p id="modes-empty" class="hint" hidden>The game hasn't listed any modes yet.</p>
+        <button id="reset-mode" type="button">Restart this mode</button>
+        <div class="staff field">
+          <label for="attract_after_seconds">Attract screen after (seconds empty)</label>
+          <input id="attract_after_seconds" type="number" min="1" max="3600" step="1" />
+          <p class="note" data-note-for="attract_after_seconds"></p>
+        </div>
+      </section>
+
+      <section id="camera-card">
+        <h2>Camera and corners</h2>
+        <svg id="picture" viewBox="0 0 320 180" role="img" aria-label="What the camera sees">
+          <rect width="100%" height="100%" fill="#000" />
+          <image id="picture-image" width="100%" height="100%" />
+          <text id="picture-empty" x="50%" y="50%"></text>
+          <g id="picture-marks"></g>
+        </svg>
+        <div class="row">
+          <button id="explain-toggle" type="button">Turn how-it-works on</button>
+          <button id="find-corners" type="button" class="primary">Find corners</button>
+        </div>
+        <p id="corners-message" role="status"></p>
+        <ul id="corners-list"></ul>
+        <div id="corners-buttons" class="row" hidden>
+          <button id="accept-corners" type="button" class="primary">Accept corners</button>
+          <button id="reject-corners" type="button">Reject</button>
+        </div>
+        <p id="vision-reason" class="reason"></p>
+        <div class="staff field">
+          <label for="live_image">Picture shown</label>
+          <select id="live_image"></select>
+          <p class="hint">Visitors see this on the wall too, while how-it-works is on.</p>
+          <p class="note" data-note-for="live_image"></p>
+        </div>
+        <div class="staff field">
+          <label for="tape_color">Tape colour</label>
+          <input id="tape_color" type="color" />
+          <p class="note" data-note-for="tape_color"></p>
+        </div>
+        <div class="staff field">
+          <label for="explain_rate">Pictures per second</label>
+          <input id="explain_rate" type="number" min="1" max="15" step="1" />
+          <p class="note" data-note-for="explain_rate"></p>
+        </div>
+      </section>
+
+      <div class="column">
+        <section class="staff">
+          <h2>Floor</h2>
+          <div class="field">
+            <label for="floor_width">Width on the wall (m)</label>
+            <input id="floor_width" type="number" min="0.1" max="100" step="0.1" />
+            <p class="note" data-note-for="floor_width"></p>
+          </div>
+          <div class="field">
+            <label for="floor_height">Height on the wall (m)</label>
+            <input id="floor_height" type="number" min="0.1" max="100" step="0.1" />
+            <p class="note" data-note-for="floor_height"></p>
+          </div>
+          <div class="field">
+            <label for="floor_rotation">Turn the picture</label>
+            <select id="floor_rotation"></select>
+            <p class="hint">Use this if the wall is sideways compared with the floor.</p>
+            <p class="note" data-note-for="floor_rotation"></p>
+          </div>
+        </section>
+
+        <section>
+          <h2>Finding people</h2>
+          <div id="detectors" class="choices"></div>
+          <p id="detectors-empty" class="hint" hidden>Vision hasn't listed any detectors yet.</p>
+          <button id="relearn" type="button">Re-learn the empty floor</button>
+          <div class="staff field">
+            <label for="track_point">Track each person by</label>
+            <select id="track_point"></select>
+            <p class="note" data-note-for="track_point"></p>
+          </div>
+          <div class="staff field">
+            <label for="threshold">Threshold (1 to 255)</label>
+            <input id="threshold" type="number" min="1" max="255" step="1" />
+            <p class="hint">Lower finds more, but also more noise and shadows.</p>
+            <p class="note" data-note-for="threshold"></p>
+          </div>
+          <div class="staff field">
+            <label for="min_area">Smallest person</label>
+            <input id="min_area" type="number" min="0" max="0.5" step="0.0005" />
+            <p class="hint">Fraction of the picture. Smaller blobs are ignored.</p>
+            <p class="note" data-note-for="min_area"></p>
+          </div>
+        </section>
+      </div>
+
+      <section id="locked">
+        <h2>Log in for more</h2>
+        <p class="hint">
+          The staff password, at the top, unlocks the camera picture and the settings.
+        </p>
+      </section>
+    </main>
+
+    <details>
+      <summary>All status details</summary>
       <table>
         <tbody id="status"></tbody>
       </table>
-    </section>
+    </details>
 
-    <section>
-      <h2>Game</h2>
-      <p id="game-reason" class="reason"></p>
-      <h3>Mode</h3>
-      <div id="modes"></div>
-      <p id="modes-empty" class="hint" hidden>The game hasn't listed any modes yet.</p>
-      <button id="reset-mode" type="button">Restart this mode</button>
-      <button id="explain-toggle" type="button">Turn how-it-works on</button>
-    </section>
-
-    <section>
-      <h2>Vision</h2>
-      <p id="vision-reason" class="reason"></p>
-      <h3>Detector</h3>
-      <div id="detectors"></div>
-      <p id="detectors-empty" class="hint" hidden>Vision hasn't listed any detectors yet.</p>
-      <button id="relearn" type="button">Re-learn the empty floor</button>
-      <p class="hint">Clear the floor first. Anyone standing on it becomes part of the floor.</p>
-    </section>
-
-    <section>
-      <h2>Calibration</h2>
-      <p class="hint">Vision looks for the four tape corners in the camera picture.</p>
-      <button id="find-corners" type="button" class="primary">Find corners</button>
-      <p id="corners-message"></p>
-      <div id="corners-result" hidden>
-        <svg id="corners-svg" role="img" aria-label="The corners vision found"></svg>
-        <p id="corners-picture-hint" class="hint">
-          To see the camera picture here, log in, turn how-it-works on and set "Camera image in
-          how-it-works" to the camera picture. Change it back afterwards.
-        </p>
-        <ul id="corners-list"></ul>
-        <div id="corners-buttons" class="row">
-          <button id="accept-corners" type="button" class="primary">Accept</button>
-          <button id="reject-corners" type="button">Reject</button>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>Staff login</h2>
-      <p class="hint">Needed to see camera images and change settings.</p>
-      <form id="login-form">
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" maxlength="200" />
-        <button type="submit" class="primary">Log in</button>
-      </form>
-      <p id="login-message" class="error"></p>
-      <button id="logout" type="button" hidden>Log out</button>
-    </section>
-
-    <section id="explain-section" hidden>
-      <h2>How-it-works view</h2>
-      <img id="explain-image" alt="How the detector sees the floor" hidden />
-      <p id="explain-empty" class="hint">No picture. It appears while how-it-works is on.</p>
-    </section>
-
-    <section id="settings-section" hidden>
-      <h2>Settings</h2>
-      <form id="settings-form" novalidate>
-        <label for="live_image">Camera image in how-it-works</label>
-        <select id="live_image" name="live_image"></select>
-        <p class="error" data-error-for="live_image"></p>
-
-        <label for="attract_after_seconds"
-          >Attract mode after (seconds with nobody on the floor)</label
-        >
-        <input id="attract_after_seconds" name="attract_after_seconds" inputmode="decimal" />
-        <p class="error" data-error-for="attract_after_seconds"></p>
-
-        <label for="floor_width">Floor width (metres)</label>
-        <input id="floor_width" name="floor_width" inputmode="decimal" />
-        <p class="error" data-error-for="floor_width"></p>
-
-        <label for="floor_height">Floor height (metres)</label>
-        <input id="floor_height" name="floor_height" inputmode="decimal" />
-        <p class="error" data-error-for="floor_height"></p>
-
-        <label for="floor_rotation">Turn the floor picture</label>
-        <select id="floor_rotation" name="floor_rotation"></select>
-        <p class="hint">
-          If the game on the wall is sideways or upside down compared with the floor, turn it here.
-          Width and height above are as seen on the wall.
-        </p>
-        <p class="error" data-error-for="floor_rotation"></p>
-
-        <label for="tape_color">Tape colour</label>
-        <input id="tape_color" name="tape_color" type="color" />
-        <p class="error" data-error-for="tape_color"></p>
-
-        <label for="explain_rate">How-it-works pictures per second</label>
-        <input id="explain_rate" name="explain_rate" inputmode="decimal" />
-        <p class="error" data-error-for="explain_rate"></p>
-
-        <label for="track_point">Track each person by</label>
-        <select id="track_point" name="track_point"></select>
-        <p class="hint">
-          If people show up further from the camera than they are, choose their feet. The camera
-          must be the right way up.
-        </p>
-        <p class="error" data-error-for="track_point"></p>
-
-        <label for="threshold">Background threshold (1 to 255)</label>
-        <input id="threshold" name="threshold" inputmode="numeric" />
-        <p class="hint">How different from the empty floor a spot must be to count.</p>
-        <p class="error" data-error-for="threshold"></p>
-
-        <label for="min_area">Smallest person (fraction of the picture)</label>
-        <input id="min_area" name="min_area" inputmode="decimal" />
-        <p class="hint">Smaller blobs are ignored as noise, e.g. 0.002.</p>
-        <p class="error" data-error-for="min_area"></p>
-
-        <button type="submit" class="primary">Save settings</button>
-        <p id="settings-message"></p>
-      </form>
-    </section>
+    <div id="toasts" role="status"></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

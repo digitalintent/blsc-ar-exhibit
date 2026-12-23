@@ -22,6 +22,20 @@ export interface SettingsForm {
 }
 
 export type FieldName = keyof SettingsForm;
+
+export const FIELDS: readonly FieldName[] = [
+  "live_image",
+  "attract_after_seconds",
+  "floor_width",
+  "floor_height",
+  "floor_rotation",
+  "tape_color",
+  "explain_rate",
+  "track_point",
+  "threshold",
+  "min_area",
+];
+
 export type FormErrors = Partial<Record<FieldName, string>>;
 
 export type FormResult =
@@ -138,6 +152,16 @@ function sameValue(a: unknown, b: unknown): boolean {
     );
   }
   return a === b;
+}
+
+export type FieldChange =
+  { ok: true; change: ExhibitSettingsChange } | { ok: false; error: string };
+
+/** What to send when staff change one field. The change is empty if it's the same as before. */
+export function changeField(current: ExhibitSettings, field: FieldName, text: string): FieldChange {
+  const result = readForm({ ...toForm(current), [field]: text });
+  if (!result.ok) return { ok: false, error: result.errors[field] ?? "Can't save this setting." };
+  return { ok: true, change: changedSettings(current, result.settings) };
 }
 
 interface Limits {

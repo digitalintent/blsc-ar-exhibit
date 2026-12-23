@@ -3,6 +3,10 @@
  * the server and to the DOM; the decisions live in the other files, which
  * have tests.
  *
+ * Every click is answered at once: the button says it's waiting, then the
+ * exhibit's own status shows it happened (`requests.ts`). Settings save as
+ * soon as they're changed, each with its own "Saved".
+ *
  * Security: everything from the network is shown with textContent or as an
  * attribute value, never with innerHTML.
  *
@@ -18,32 +22,37 @@ import {
   type Choice,
   type Control,
 } from "./controls.ts";
-import {
-  cornerPreview,
-  DEFAULT_FRAME,
-  describeCorners,
-  describeMarks,
-  explainImageUrl,
-  markFlags,
-  previewSize,
-  type Flag,
-} from "./corners.ts";
+import { DEFAULT_FRAME, describeCorners, describeMarks, explainImageUrl } from "./corners.ts";
+import { confirmOnButton, toast } from "./feedback.ts";
 import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "./login.ts";
 import * as send from "./messages.ts";
+import { drawMarks, drawPicture } from "./picture.ts";
+import { isDone, REQUEST_TIMEOUT_MS, timeoutMessage, type Request } from "./requests.ts";
 import {
-  changedSettings,
+  changeField,
+  FIELDS,
   FLOOR_ROTATION_CHOICES,
   LIVE_IMAGE_CHOICES,
-  readForm,
   toForm,
   TRACK_POINT_CHOICES,
   type FieldName,
-  type SettingsForm,
 } from "./settings.ts";
-import { NOTHING_CONNECTED, overview, statusRows, type Overview } from "./status.ts";
+import {
+  healthRows,
+  NOTHING_CONNECTED,
+  overview,
+  problems,
+  statusRows,
+  type Overview,
+  type Row,
+} from "./status.ts";
 
 /** How long to wait for vision to answer "find corners". */
 const CORNERS_TIMEOUT_MS = 10_000;
+/** How long to wait for the server to confirm a setting. */
+const SAVE_TIMEOUT_MS = 4000;
+/** How long "Saved" stays beside a setting. */
+const SAVED_NOTE_MS = 2500;
 
 // ---------------------------------------------------------------------------
 // What the page knows. Everything shown is drawn from these.
@@ -51,13 +60,22 @@ const CORNERS_TIMEOUT_MS = 10_000;
 let serverConnected = false;
 let view: Overview = NOTHING_CONNECTED;
 let login = LOGGED_OUT;
+/** The settings the server last confirmed. */
+let confirmed: ExhibitSettings | undefined;
+/** The same, with changes still on their way to the server. */
 let settings: ExhibitSettings | undefined;
-/** True once staff have typed in the settings form and not saved yet. */
-let settingsEdited = false;
+/** Settings sent and not confirmed yet, each with the timer that gives up on it. */
+const saving = new Map<FieldName, ReturnType<typeof setTimeout>>();
+/** The setting being typed in, so an update from the server doesn't overwrite it. */
+let editing: FieldName | undefined;
+/** What staff asked for and are waiting to see, at most one of each kind. */
+const requests = new Map<Request["kind"], Request>();
+const requestTimers = new Map<Request["kind"], ReturnType<typeof setTimeout>>();
 /** Corners vision found, waiting for staff to accept or reject them. */
 let pendingCorners: Corners | undefined;
 /** The tape vision saw, if it couldn't find all four corners or had to guess. */
 let tapeMarks: TapeMark[] = [];
+/** Set while vision is looking for corners. */
 let cornersTimer: ReturnType<typeof setTimeout> | undefined;
 /** The latest how-it-works picture, as a data URL. Only kept while logged in. */
 let explainUrl: string | undefined;
@@ -69,9 +87,8 @@ let explainFrameSize = DEFAULT_FRAME;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const page = {
-  server: $("server"),
-  loginState: $("login-state"),
-  notice: $("notice"),
+  health: $("health"),
+  problems: $("problems"),
   status: $("status"),
   gameReason: $("game-reason"),
   modes: $("modes"),
@@ -84,38 +101,28 @@ const page = {
   relearn: $<HTMLButtonElement>("relearn"),
   findCorners: $<HTMLButtonElement>("find-corners"),
   cornersMessage: $("corners-message"),
-  cornersResult: $("corners-result"),
-  cornersSvg: document.getElementById("corners-svg") as unknown as SVGSVGElement,
   cornersList: $("corners-list"),
   cornersButtons: $("corners-buttons"),
-  cornersPictureHint: $("corners-picture-hint"),
   acceptCorners: $<HTMLButtonElement>("accept-corners"),
   rejectCorners: $<HTMLButtonElement>("reject-corners"),
   loginForm: $<HTMLFormElement>("login-form"),
   password: $<HTMLInputElement>("password"),
   loginMessage: $("login-message"),
+  loggedIn: $("logged-in"),
+  loginState: $("login-state"),
   logout: $<HTMLButtonElement>("logout"),
-  explainSection: $("explain-section"),
-  explainImage: $<HTMLImageElement>("explain-image"),
-  explainEmpty: $("explain-empty"),
-  settingsSection: $("settings-section"),
-  settingsForm: $<HTMLFormElement>("settings-form"),
-  settingsMessage: $("settings-message"),
-  liveImage: $<HTMLSelectElement>("live_image"),
-  floorRotation: $<HTMLSelectElement>("floor_rotation"),
-  trackPoint: $<HTMLSelectElement>("track_point"),
 };
 
-/** Fill a dropdown in the settings form with its choices. */
+/** Fill a settings dropdown with its choices. */
 function fillSelect(
-  select: HTMLSelectElement,
+  name: FieldName,
   choices: readonly { value: string | number; label: string }[],
 ): void {
-  for (const { value, label } of choices) select.append(new Option(label, String(value)));
+  for (const { value, label } of choices) field(name).append(new Option(label, String(value)));
 }
-fillSelect(page.liveImage, LIVE_IMAGE_CHOICES);
-fillSelect(page.floorRotation, FLOOR_ROTATION_CHOICES);
-fillSelect(page.trackPoint, TRACK_POINT_CHOICES);
+fillSelect("live_image", LIVE_IMAGE_CHOICES);
+fillSelect("floor_rotation", FLOOR_ROTATION_CHOICES);
+fillSelect("track_point", TRACK_POINT_CHOICES);
 
 // ---------------------------------------------------------------------------
 // The connection.
@@ -132,7 +139,7 @@ function start(): Client {
     onConnectionChange: (connected) => {
       if (!isCurrent()) return;
       serverConnected = connected;
-      if (!connected) view = NOTHING_CONNECTED;
+      if (!connected) forgetExhibit();
       updateLogin({ type: connected ? "connected" : "disconnected" });
       render();
     },
@@ -143,20 +150,33 @@ function start(): Client {
   return started;
 }
 
+/** The connection dropped: nothing we knew or were waiting for can be trusted. */
+function forgetExhibit(): void {
+  view = NOTHING_CONNECTED;
+  for (const kind of [...requests.keys()]) endRequest(kind);
+  stopLookingForCorners();
+  for (const name of [...saving.keys()]) saveFailed(name, "Not saved: the connection dropped.");
+}
+
 function receive(message: Message): void {
   switch (message.type) {
     case "connections":
       view = overview(message);
+      for (const [kind, request] of requests) if (isDone(request, view)) endRequest(kind);
+      // Don't leave the last picture up once how-it-works is off.
+      if (view.game.status?.explain_view === false) explainUrl = undefined;
       break;
     case "auth_result":
       updateLogin({ type: "auth_result", ok: message.ok, message: message.message });
       break;
     case "settings":
+      confirmed = message.settings;
       settings = message.settings;
-      if (!settingsEdited) fillSettingsForm(settings);
+      for (const name of [...saving.keys()]) saveConfirmed(name);
+      fillSettings();
       break;
     case "corners_result":
-      clearTimeout(cornersTimer);
+      stopLookingForCorners();
       pendingCorners = message.corners ?? undefined;
       tapeMarks = message.marks ?? [];
       page.cornersMessage.textContent = message.corners
@@ -164,13 +184,19 @@ function receive(message: Message): void {
         : `No corners found: ${message.message ?? "no reason given"}`;
       break;
     case "explain_frame":
-      // The server only sends these after login. Check anyway (P-6).
-      if (!isLoggedIn(login)) return;
+      // The server only sends these after login. Check anyway (P-6). One may
+      // also arrive just after how-it-works was turned off.
+      if (!isLoggedIn(login) || view.game.status?.explain_view === false) return;
       explainUrl = explainImageUrl(message);
       explainFrameSize = message.frame;
-      break;
+      renderPicture(); // several a second, so only the picture is redrawn
+      return;
     case "error":
-      showNotice(`The server said: ${message.message}`);
+      if (message.rejected_type === "update_settings") {
+        for (const name of [...saving.keys()]) saveFailed(name, `Not saved: ${message.message}`);
+      } else {
+        toast(`The server said: ${message.message}`, "problem");
+      }
       break;
     default:
       return; // Other messages are for other components.
@@ -181,8 +207,31 @@ function receive(message: Message): void {
 /** Send a control message, or say why it couldn't be sent. */
 function sendMessage(message: Message): boolean {
   const sent = client.send(message);
-  if (!sent) showNotice("Not connected to the server. Try again when it reconnects.");
+  if (!sent) toast("Not connected to the server. Try again when it reconnects.", "problem");
   return sent;
+}
+
+/** Ask for something and show it as waiting until the exhibit's status shows it. */
+function ask(request: Request, message: Message): void {
+  if (isDone(request, view) && !requests.has(request.kind)) return;
+  if (!sendMessage(message)) return;
+  endRequest(request.kind);
+  requests.set(request.kind, request);
+  requestTimers.set(
+    request.kind,
+    setTimeout(() => {
+      endRequest(request.kind);
+      toast(timeoutMessage(request), "problem");
+      render();
+    }, REQUEST_TIMEOUT_MS),
+  );
+  render();
+}
+
+function endRequest(kind: Request["kind"]): void {
+  clearTimeout(requestTimers.get(kind));
+  requestTimers.delete(kind);
+  requests.delete(kind);
 }
 
 function updateLogin(event: LoginEvent): void {
@@ -197,321 +246,282 @@ function updateLogin(event: LoginEvent): void {
 // Drawing the page.
 
 function render(): void {
-  page.server.textContent = serverConnected
-    ? "Server connected"
-    : "Server not reachable, retrying…";
-  page.loginState.textContent = loginLabel(login);
-
   renderStatus();
   renderControls();
   renderCorners();
+  renderPicture();
   renderLogin();
 }
 
 function renderStatus(): void {
-  page.status.replaceChildren(
-    ...statusRows(view).map((row) => {
-      const tr = document.createElement("tr");
-      const label = document.createElement("td");
-      const value = document.createElement("td");
-      label.textContent = row.label;
-      value.textContent = row.value; // textContent, never innerHTML: values come from the network
-      value.className = row.state;
-      tr.append(label, value);
-      return tr;
-    }),
+  page.health.replaceChildren(
+    ...healthRows(serverConnected, view).map((row) =>
+      textElement("li", `${row.label}: ${row.value}`, row.state),
+    ),
   );
+  // Only redrawn when they change, so screen readers don't repeat them.
+  const found = problems(serverConnected, view);
+  if (page.problems.dataset.key !== JSON.stringify(found)) {
+    page.problems.dataset.key = JSON.stringify(found);
+    page.problems.replaceChildren(...found.map((text) => textElement("li", text)));
+  }
+  page.status.replaceChildren(...statusRows(view).map(statusRow));
+}
+
+function statusRow(row: Row): HTMLElement {
+  const tr = document.createElement("tr");
+  tr.append(textElement("td", row.label), textElement("td", row.value, row.state));
+  return tr;
+}
+
+/** An element holding plain text: textContent, never innerHTML, as it may come from the network. */
+function textElement(tag: string, text: string, className = ""): HTMLElement {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  made.className = className;
+  return made;
 }
 
 function renderControls(): void {
   const controls = controlStates(serverConnected, view);
 
   page.gameReason.textContent = controls.game.reason;
-  renderChoices(page.modes, page.modesEmpty, modeChoices(view.game.status), controls.game, (id) =>
-    sendMessage(send.setMode(id)),
+  const mode = requests.get("mode");
+  renderChoices(
+    page.modes,
+    page.modesEmpty,
+    modeChoices(view.game.status),
+    controls.game,
+    mode?.kind === "mode" ? mode.id : undefined,
+    (id) => ask({ kind: "mode", id }, send.setMode(id)),
   );
   page.resetMode.disabled = !controls.game.enabled;
+
+  const explain = requests.get("explain");
   const explainOn = view.game.status?.explain_view === true;
   page.explainToggle.disabled = !controls.game.enabled;
-  page.explainToggle.textContent = explainOn ? "Turn how-it-works off" : "Turn how-it-works on";
+  page.explainToggle.classList.toggle("waiting", explain !== undefined);
+  page.explainToggle.classList.toggle("current", explainOn && !explain);
+  if (explain?.kind === "explain") {
+    page.explainToggle.textContent = `Turning how-it-works ${explain.on ? "on" : "off"}…`;
+  } else {
+    page.explainToggle.textContent = `Turn how-it-works ${explainOn ? "off" : "on"}`;
+  }
 
   page.visionReason.textContent = controls.vision.reason;
+  const detector = requests.get("detector");
   renderChoices(
     page.detectors,
     page.detectorsEmpty,
     detectorChoices(view.vision.status),
     controls.vision,
-    (id) => sendMessage(send.setDetector(id)),
+    detector?.kind === "detector" ? detector.id : undefined,
+    (id) => ask({ kind: "detector", id }, send.setDetector(id)),
   );
   page.relearn.disabled = !controls.vision.enabled;
-  page.findCorners.disabled = !controls.vision.enabled;
+  page.findCorners.disabled = !controls.vision.enabled || cornersTimer !== undefined;
+  page.findCorners.textContent = cornersTimer !== undefined ? "Looking…" : "Find corners";
   page.acceptCorners.disabled = !controls.acceptCorners.enabled;
 }
 
 /**
- * A button for each mode or detector. The buttons are only rebuilt when
- * something about them changes, so a button never disappears under a finger
- * because a status update arrived.
+ * A button for each mode or detector. Buttons are made once and then updated
+ * in place, so one never disappears under a finger or loses the keyboard.
  */
 function renderChoices(
   container: HTMLElement,
   empty: HTMLElement,
   choices: Choice[],
   control: Control,
+  waitingFor: string | undefined,
   choose: (id: string) => void,
 ): void {
   empty.hidden = choices.length > 0;
-  const key = JSON.stringify([choices, control.enabled]);
-  if (container.dataset.key === key) return;
-  container.dataset.key = key;
-
-  container.replaceChildren(
-    ...choices.map((choice) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.disabled = !control.enabled;
-      button.textContent = choice.current ? `${choice.label} (now)` : choice.label;
-      if (choice.current) button.className = "current";
-      if (choice.detail) {
-        const detail = document.createElement("small");
-        detail.textContent = choice.detail;
-        button.append(detail);
-      }
-      button.addEventListener("click", () => choose(choice.id));
-      return button;
-    }),
-  );
-}
-
-/** Colours for the flags on tape vision saw, by how sure it was. */
-const FLAG_COLOURS: Record<TapeMark["kind"], string> = {
-  corner: "#5fd38a",
-  unclear: "#ffb347",
-  small: "#ff6b6b",
-};
-
-/** The corners found (if any), and flags on the tape seen if vision had to guess or gave up. */
-function renderCorners(): void {
-  page.cornersResult.hidden = !pendingCorners && tapeMarks.length === 0;
-  if (page.cornersResult.hidden) return;
-  page.cornersButtons.hidden = !pendingCorners; // nothing to accept if some are missing
-  // The mask shows no tape, so only a camera picture helps staff find it.
-  const showsCamera = settings?.live_image === "raw" || settings?.live_image === "blurred";
-  page.cornersPictureHint.hidden = !!explainUrl && showsCamera;
-
-  // Behind the corners: the latest how-it-works picture if logged in and one
-  // has arrived, otherwise a plain rectangle standing in for the camera frame.
-  const frame = explainUrl ? explainFrameSize : DEFAULT_FRAME;
-  const { width, height } = previewSize(frame);
-  const svg = page.cornersSvg;
-  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-
-  const parts: SVGElement[] = [];
-  if (explainUrl) {
-    parts.push(svgElement("image", { href: explainUrl, width, height }));
-  } else {
-    parts.push(svgElement("rect", { width, height, fill: "#333" }));
-  }
-  if (pendingCorners) {
-    const preview = cornerPreview(pendingCorners, frame);
-    parts.push(
-      svgElement("polygon", {
-        points: preview.polygon,
-        fill: "rgba(77, 163, 255, 0.25)",
-        stroke: "#4da3ff",
-        "stroke-width": 2,
+  const ids = JSON.stringify(choices.map((choice) => choice.id));
+  if (container.dataset.ids !== ids) {
+    container.dataset.ids = ids;
+    container.replaceChildren(
+      ...choices.map(({ id }) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.append(document.createElement("span"), document.createElement("small"));
+        button.addEventListener("click", () => choose(id));
+        return button;
       }),
     );
-    for (const point of preview.points) {
-      parts.push(svgElement("circle", { cx: point.x, cy: point.y, r: 5, fill: "#ffb347" }));
-    }
   }
-  for (const flag of markFlags(tapeMarks, frame)) parts.push(...flagShapes(flag, width, height));
-  svg.replaceChildren(...parts);
+  choices.forEach((choice, i) => {
+    const button = container.children[i] as HTMLButtonElement;
+    const waiting = choice.id === waitingFor;
+    const current = choice.current && waitingFor === undefined;
+    button.disabled = !control.enabled;
+    button.classList.toggle("waiting", waiting);
+    button.classList.toggle("current", current);
+    button.setAttribute("aria-pressed", String(current));
+    const suffix = waiting ? " – switching…" : current ? " (now)" : "";
+    button.firstElementChild!.textContent = choice.label + suffix;
+    button.lastElementChild!.textContent = choice.detail;
+  });
+}
+
+function renderCorners(): void {
+  page.cornersButtons.hidden = !pendingCorners; // nothing to accept if some are missing
+  drawMarks(pendingCorners, tapeMarks, explainUrl ? explainFrameSize : DEFAULT_FRAME);
 
   // With flags on the picture, the list explains them. Otherwise it lists the corners.
   const lines =
     pendingCorners && tapeMarks.length === 0
       ? describeCorners(pendingCorners)
       : describeMarks(tapeMarks);
-  page.cornersList.replaceChildren(
-    ...lines.map((text) => {
-      const li = document.createElement("li");
-      li.textContent = text;
-      return li;
-    }),
-  );
+  page.cornersList.replaceChildren(...lines.map((text) => textElement("li", text)));
 }
 
-/** A ring round the tape with a numbered disc beside it, kept inside the picture. */
-function flagShapes(flag: Flag, width: number, height: number): SVGElement[] {
-  const colour = FLAG_COLOURS[flag.kind];
-  const x = flag.x + (flag.x > width / 2 ? -17 : 17);
-  const y = flag.y + (flag.y > height / 2 ? -13 : 13);
-  const number = svgElement("text", {
-    x,
-    y: y + 4,
-    fill: "#111",
-    "font-size": 11,
-    "font-weight": "bold",
-    "text-anchor": "middle",
-  });
-  number.textContent = flag.label;
-  return [
-    svgElement("circle", {
-      cx: flag.x,
-      cy: flag.y,
-      r: 8,
-      fill: "none",
-      stroke: colour,
-      "stroke-width": 2.5,
-    }),
-    svgElement("circle", { cx: x, cy: y, r: 8, fill: colour }),
-    number,
-  ];
-}
-
-function svgElement(tag: string, attributes: Record<string, string | number>): SVGElement {
-  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  return element;
+function renderPicture(): void {
+  const marked = pendingCorners !== undefined || tapeMarks.length > 0;
+  const empty = marked
+    ? "" // the corners are drawn there instead
+    : !isLoggedIn(login)
+      ? "Log in to see the camera picture"
+      : view.game.status?.explain_view
+        ? "Waiting for a picture…"
+        : "Turn how-it-works on to see the picture";
+  drawPicture(explainUrl, explainUrl ? explainFrameSize : DEFAULT_FRAME, empty);
 }
 
 function renderLogin(): void {
-  const loggedIn = isLoggedIn(login);
+  document.body.classList.toggle("logged-in", isLoggedIn(login));
   page.loginForm.hidden = login.kind !== "logged-out";
+  page.loggedIn.hidden = login.kind === "logged-out";
+  page.loginState.textContent = loginLabel(login);
   page.loginMessage.textContent = login.kind === "logged-out" ? (login.message ?? "") : "";
-  page.logout.hidden = login.kind === "logged-out";
-
-  page.settingsSection.hidden = !loggedIn;
-  page.explainSection.hidden = !loggedIn;
-  page.explainImage.hidden = !explainUrl;
-  page.explainEmpty.hidden = !!explainUrl;
-  if (explainUrl) page.explainImage.src = explainUrl;
-  else page.explainImage.removeAttribute("src");
-}
-
-function showNotice(text: string): void {
-  page.notice.textContent = `${text} (Tap to hide.)`;
-  page.notice.hidden = false;
 }
 
 // ---------------------------------------------------------------------------
-// Settings form.
-
-const FIELDS: FieldName[] = [
-  "live_image",
-  "attract_after_seconds",
-  "floor_width",
-  "floor_height",
-  "floor_rotation",
-  "tape_color",
-  "explain_rate",
-  "track_point",
-  "threshold",
-  "min_area",
-];
+// Settings. Each one is sent as soon as it's changed.
 
 function field(name: FieldName): HTMLInputElement | HTMLSelectElement {
   return $<HTMLInputElement>(name);
 }
 
-function fillSettingsForm(current: ExhibitSettings): void {
-  const form = toForm(current);
-  for (const name of FIELDS) field(name).value = form[name];
-  showFieldErrors({});
+function note(name: FieldName, text: string, kind: "" | "ok" | "problem" = ""): void {
+  const element = document.querySelector<HTMLElement>(`[data-note-for="${name}"]`)!;
+  element.textContent = text;
+  element.className = `note ${kind}`;
 }
 
-function readSettingsForm(): SettingsForm {
-  const form = {} as SettingsForm;
-  for (const name of FIELDS) form[name] = field(name).value;
-  return form;
+/** Show the server's settings, except in a field someone is typing in. */
+function fillSettings(): void {
+  if (!settings) return;
+  const form = toForm(settings);
+  for (const name of FIELDS) if (name !== editing) field(name).value = form[name];
 }
 
-function showFieldErrors(errors: Partial<Record<FieldName, string>>): void {
-  for (const name of FIELDS) {
-    const error = page.settingsForm.querySelector<HTMLElement>(`[data-error-for="${name}"]`);
-    if (error) error.textContent = errors[name] ?? "";
-  }
-}
-
-page.settingsForm.addEventListener("input", () => {
-  settingsEdited = true;
-  page.settingsMessage.textContent = "";
-});
-
-page.settingsForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!settings) {
-    page.settingsMessage.textContent = "Waiting for the current settings from the server.";
-    return;
-  }
-  const result = readForm(readSettingsForm());
+function saveField(name: FieldName): void {
+  editing = undefined;
+  if (!settings) return;
+  const result = changeField(settings, name, field(name).value);
   if (!result.ok) {
-    showFieldErrors(result.errors);
-    page.settingsMessage.textContent = "Some settings need fixing (see above).";
+    note(name, result.error, "problem");
+    editing = name; // keep what was typed, so it can be corrected
     return;
   }
-  showFieldErrors({});
-  const change = changedSettings(settings, result.settings);
-  if (Object.keys(change).length === 0) {
-    page.settingsMessage.textContent = "Nothing has changed.";
-    settingsEdited = false;
+  if (Object.keys(result.change).length === 0) {
+    note(name, "");
+    fillSettings();
     return;
   }
-  if (sendMessage(send.updateSettings(change))) {
-    // The server sends the new settings to everyone, which refills the form.
-    settingsEdited = false;
-    page.settingsMessage.textContent = "Saved.";
+  if (!client.send(send.updateSettings(result.change))) {
+    saveFailed(name, "Not saved: not connected to the server.");
+    return;
   }
-});
+  // Build on this change straight away: the next one may come before the
+  // server answers, and width and height are sent together.
+  settings = { ...settings, ...result.change };
+  note(name, "Saving…");
+  clearTimeout(saving.get(name));
+  saving.set(
+    name,
+    setTimeout(() => saveFailed(name, "Not saved: the server didn't answer."), SAVE_TIMEOUT_MS),
+  );
+}
+
+function saveConfirmed(name: FieldName): void {
+  clearTimeout(saving.get(name));
+  saving.delete(name);
+  note(name, "Saved ✓", "ok");
+  setTimeout(() => {
+    if (document.querySelector(`[data-note-for="${name}"].ok`)) note(name, "");
+  }, SAVED_NOTE_MS);
+}
+
+/** Say so, and go back to what the server has. */
+function saveFailed(name: FieldName, why: string): void {
+  clearTimeout(saving.get(name));
+  saving.delete(name);
+  note(name, why, "problem");
+  settings = confirmed;
+  fillSettings();
+}
+
+for (const name of FIELDS) {
+  field(name).addEventListener("input", () => {
+    editing = name;
+    note(name, "");
+  });
+  // "change" comes when staff pick, press Enter or leave the field.
+  field(name).addEventListener("change", () => saveField(name));
+}
 
 // ---------------------------------------------------------------------------
 // Buttons.
 
-page.resetMode.addEventListener("click", () => {
-  if (confirm("Restart the current mode? A game in progress starts again.")) {
-    sendMessage(send.resetMode());
+confirmOnButton(page.resetMode, "Click again to restart the game", () => {
+  if (sendMessage(send.resetMode())) toast("Restart sent to the game.");
+});
+
+confirmOnButton(page.relearn, "Is the floor empty? Click again", () => {
+  if (sendMessage(send.relearnBackground())) {
+    toast("Re-learning the empty floor. Keep it clear for a few seconds.");
   }
 });
 
 page.explainToggle.addEventListener("click", () => {
-  const explainOn = view.game.status?.explain_view === true;
-  sendMessage(send.setExplainView(!explainOn));
+  // A second click while waiting means "no, the other way".
+  const waiting = requests.get("explain");
+  const now = waiting?.kind === "explain" ? waiting.on : view.game.status?.explain_view === true;
+  ask({ kind: "explain", on: !now }, send.setExplainView(!now));
 });
 
-page.relearn.addEventListener("click", () => {
-  if (confirm("Is the floor empty? Anyone standing on it becomes part of the floor.")) {
-    sendMessage(send.relearnBackground());
-  }
-});
+function stopLookingForCorners(): void {
+  clearTimeout(cornersTimer);
+  cornersTimer = undefined;
+}
+
+function clearCorners(text: string): void {
+  pendingCorners = undefined;
+  tapeMarks = [];
+  page.cornersMessage.textContent = text;
+}
 
 page.findCorners.addEventListener("click", () => {
   if (!sendMessage(send.requestCorners())) return;
-  pendingCorners = undefined;
-  tapeMarks = [];
-  page.cornersMessage.textContent = "Looking for the corners…";
-  clearTimeout(cornersTimer);
+  clearCorners("Looking for the corners…");
   cornersTimer = setTimeout(() => {
+    cornersTimer = undefined;
     page.cornersMessage.textContent = "Vision didn't answer. Try again.";
+    render();
   }, CORNERS_TIMEOUT_MS);
   render();
 });
 
 page.acceptCorners.addEventListener("click", () => {
-  if (!pendingCorners) return;
-  if (sendMessage(send.setCalibration(pendingCorners))) {
-    pendingCorners = undefined;
-    tapeMarks = [];
-    page.cornersMessage.textContent = "Calibration saved. Check the game status above.";
-    render();
-  }
+  if (!pendingCorners || !sendMessage(send.setCalibration(pendingCorners))) return;
+  clearCorners("Corners sent. If the game can't use them, it says so at the top.");
+  render();
 });
 
 page.rejectCorners.addEventListener("click", () => {
-  pendingCorners = undefined;
-  tapeMarks = [];
-  page.cornersMessage.textContent = "Corners rejected. The old calibration stays.";
+  clearCorners("Corners rejected. The old calibration stays.");
   render();
 });
 
@@ -528,17 +538,11 @@ page.logout.addEventListener("click", () => {
   // That also stops camera images arriving.
   client.close();
   serverConnected = false;
-  view = NOTHING_CONNECTED;
+  forgetExhibit();
+  editing = undefined; // forget unsaved typing
+  fillSettings();
   client = start();
-  // Forget unsaved edits; the form refills from the server's settings.
-  settingsEdited = false;
-  if (settings) fillSettingsForm(settings);
-  page.settingsMessage.textContent = "";
   render();
-});
-
-page.notice.addEventListener("click", () => {
-  page.notice.hidden = true;
 });
 
 render();

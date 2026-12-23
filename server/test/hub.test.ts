@@ -197,6 +197,28 @@ describe("connection status (SPEC.md S-4)", () => {
     expect(visionEntry?.status).toMatchObject({ ok: false, message: "No camera" });
   });
 
+  it("tells panels at once when a status changes, but not for every heartbeat", () => {
+    const panel = connectAs("panel");
+    const game = connectAs("game");
+    const status = (fields: object) =>
+      hub.receive(
+        game,
+        JSON.stringify({ v: 0, type: "status", component: "game", ok: true, ...fields }),
+      );
+    status({ t: 1, mode: "dots" });
+    panel.received = [];
+
+    status({ t: 2, mode: "dots" });
+    status({ t: 3, mode: "dots", detection_rate: 12 });
+    status({ t: 4, mode: "dots", detection_rate: 13 });
+    const heartbeats = panel.received.length;
+    expect(heartbeats).toBe(0);
+
+    status({ t: 5, mode: "constellation" });
+    expect(panel.received).toHaveLength(1);
+    expect(JSON.stringify(panel.received[0])).toContain('"mode":"constellation"');
+  });
+
   it("tells panels when a component disconnects", () => {
     const panel = connectAs("panel");
     const vision = connectAs("vision");

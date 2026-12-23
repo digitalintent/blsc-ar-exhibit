@@ -5,7 +5,7 @@
  * developer tools such as bots. It:
  *
  *   1. connects to the server and sends `hello` saying which component it is,
- *   2. sends a `status` heartbeat every second,
+ *   2. sends a `status` heartbeat every second, and whenever `sendStatus` is called,
  *   3. passes valid incoming messages to `onMessage` and drops invalid ones,
  *   4. reconnects after any disconnect, waiting a little longer each time
  *      (up to 5 seconds), so it recovers without anyone touching it.
@@ -43,6 +43,11 @@ export interface ClientOptions {
 export interface Client {
   /** Send a message. Returns false (and drops it) if not connected right now. */
   send(message: Message): boolean;
+  /**
+   * Send a status now instead of waiting for the next heartbeat. Call it
+   * after acting on a staff command, so the panel shows the result at once.
+   */
+  sendStatus(): void;
   /** True while connected to the server. */
   readonly connected: boolean;
   /** Close the connection and stop reconnecting. */
@@ -139,6 +144,7 @@ export function connect(options: ClientOptions): Client {
 
   return {
     send,
+    sendStatus,
     get connected() {
       return connected;
     },
