@@ -3,6 +3,7 @@
  * "waiting" at once, then as done when the game's or vision's own status says
  * so. That way the panel never claims something that didn't happen.
  */
+import { isGameOn } from "./controls.ts";
 import type { Overview } from "./status.ts";
 
 export type Request =
@@ -19,7 +20,11 @@ export const REQUEST_TIMEOUT_MS = 4000;
 export function isDone(request: Request, view: Overview): boolean {
   switch (request.kind) {
     case "mode":
-      return view.game.status?.mode === request.id;
+      // With the camera lost the game takes the choice and starts it later.
+      return (
+        view.game.status?.mode === request.id &&
+        (isGameOn(view.game.status) || view.game.status.shell_state === "camera_lost")
+      );
     case "detector":
       return view.vision.status?.detector === request.id;
     case "explain":
@@ -29,6 +34,16 @@ export function isDone(request: Request, view: Overview): boolean {
     case "lobby":
       return view.game.status?.shell_state === "lobby";
   }
+}
+
+/**
+ * Whether a click needs no message, because the exhibit is already doing it.
+ * This differs from `isDone` for a paused game: the last game played may not
+ * be the one that will carry on, so the choice is still sent.
+ */
+export function nothingToDo(request: Request, view: Overview): boolean {
+  if (request.kind === "mode" && !isGameOn(view.game.status)) return false;
+  return isDone(request, view);
 }
 
 /** What to tell staff when a request got no answer. */

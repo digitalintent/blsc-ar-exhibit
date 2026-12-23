@@ -132,11 +132,18 @@ describe("changing one field", () => {
 });
 
 describe("the mode lock", () => {
-  const modes = [{ id: "dots", name: "Dots" }];
+  const modes = [
+    { id: "dots", name: "Dots" },
+    { id: "chase", name: "Chase" },
+  ];
 
-  it("offers every mode, and letting visitors choose", () => {
-    expect(lockChoices(modes, null).map((choice) => choice.value)).toEqual(["", "dots"]);
-    expect(lockChoices(modes, "dots")).toHaveLength(2);
+  it("offers every game, but not the marker check, and letting visitors choose", () => {
+    expect(lockChoices(modes, null).map((choice) => choice.value)).toEqual(["", "chase"]);
+    expect(lockChoices(modes, "chase")).toHaveLength(2);
+  });
+
+  it("still shows a lock set to the marker check", () => {
+    expect(lockChoices(modes, "dots")).toContainEqual({ value: "dots", label: "Only Dots" });
   });
 
   it("still shows a lock on a mode the game doesn't have", () => {

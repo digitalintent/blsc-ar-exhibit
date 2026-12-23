@@ -47,13 +47,23 @@ export interface Choice {
   current: boolean;
 }
 
+/**
+ * Whether a game is on the wall: being introduced or played. `status.mode`
+ * alone can't say, because between games it keeps the last one played.
+ * A paused game (camera_lost) doesn't count: the panel can't tell whether
+ * the pause began during a game or in the lobby.
+ */
+export function isGameOn(game: Status | undefined): boolean {
+  return game?.shell_state === "intro" || game?.shell_state === "playing";
+}
+
 /** The game's modes, from its status heartbeat (G-2). */
 export function modeChoices(game: Status | undefined): Choice[] {
   return (game?.modes ?? []).map((mode) => ({
     id: mode.id,
     label: mode.name,
     detail: mode.description ? `${mode.category}: ${mode.description}` : mode.category,
-    current: mode.id === game?.mode,
+    current: isGameOn(game) && mode.id === game?.mode,
   }));
 }
 

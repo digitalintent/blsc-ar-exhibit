@@ -177,6 +177,9 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected. The exception is the game screen on the exhibit computer (the projector). The server sends camera images to a game page only if it runs on that computer: not to other devices, or to pages from other websites.
 - **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial on or off, and show which state the shell is in.
+- **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, and how-it-works. **Setup** is for whoever installs the exhibit, and is shown after the staff password: camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: which messages need the password is decided by the server (P-6).
+- **P-11 (MVP)** Today turns the health of the server, game, vision and camera into plain advice on what to do.
+- A button is offered only when it would do something: restart during a game's intro or while playing, end while playing. A game counts as showing only then, so choosing the last game played from the lobby starts it again.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
 - **P-8 (Later)** Manual calibration fallback: staff tap the four corners on a camera snapshot.
 
