@@ -2,6 +2,19 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: Shell states: what the spec left open
+
+**The state logic is `game/src/shell/state.ts`, and nothing uses it yet.** It covers the states and moves in `SPEC.md` SH-1, SH-2, SH-10, SH-11 and SH-13. It landed first because every other part of the shell depends on it. `attract.ts` stays until the shell screens replace it.
+
+The spec didn't say what to do in these cases. These are first choices, easy to change:
+
+- **Locking a mode interrupts the lobby or a different game straight away.** Staff who lock it want that game now. Unlocking lets the current game finish.
+- **A mode staff start by hand runs once even while another is locked.** Then the locked one returns.
+- **Restarting a game goes back to its intro,** so everyone sees "Ready?" again.
+- **When nobody chooses in the lobby, games that need more people are passed over.** If none fits, the lobby keeps waiting.
+- **A lost camera pauses every state, not only a game.** Anything staff ask for while it's lost happens once it's back.
+- **After the page loads, vision has 5 s to send something before the wall says the camera is lost,** so a reload doesn't flash that screen.
+
 ## 2026-12-22: A panel that answers every click
 
 **Status changes are sent at once, not at the next heartbeat.** At the first on-site test the panel felt slow. The game reported its status every second and the server passed it on every two, so a click could take 3 seconds to show, with nothing on screen until then. Now the game and vision send a status straight after acting on a command, and the server tells panels whenever a status changes (ignoring the time and detection rate, which always vary). The regular heartbeats stay as they were. No message formats changed.
