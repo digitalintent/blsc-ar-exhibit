@@ -117,3 +117,15 @@ Not tested yet.
 4. **Never sleep:** System Settings → Displays / Energy: never turn the display off, prevent sleeping. Or: `sudo pmset -a sleep 0 displaysleep 0`.
 
 Not tested yet (only the file's format was checked).
+
+## 6. Projector
+
+If the picture reaches the projector over the network, through projection software on the workstation, use these settings. They performed much better in a test in December 2026:
+
+- **Connection:** connect both the projector and the workstation by Ethernet cable, not Wi-Fi.
+- **Projection software:** choose movie mode, and set the bandwidth to the highest it allows.
+
+Not checked yet:
+
+- **Delay.** Step sideways and watch how far your dot lags behind you.
+- **Restarting.** Restart the workstation and see whether the projection software reconnects by itself with the same settings. If it doesn't, staff have to reconnect it each time.
