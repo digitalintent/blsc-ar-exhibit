@@ -180,7 +180,7 @@ export class ShellScene extends Phaser.Scene {
         anchor: "top",
       });
     } else if (stage.strips === 1) {
-      drawStrips(this.panels, this.controller, stage.layout, { width, height });
+      drawStrips(this.panels, this.controller, stage.layout, { width, height }, this.shownFor);
     }
     this.drawHost(screen.says(view), screen.pose, left, stage.strips);
   }

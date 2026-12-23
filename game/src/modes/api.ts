@@ -4,7 +4,7 @@
  *
  * HOW TO WRITE A MODE
  *
- * A mode is one folder, `game/src/modes/<id>/`, with two files. The game
+ * A mode is one folder, `game/src/modes/<id>/`, with two or three files. The game
  * finds it by itself: adding a mode changes no other file. See `dots/` for
  * a small, complete example.
  *
@@ -81,8 +81,11 @@ export interface ModeInfo {
 
 /** What a mode tells the shell each frame while it's being played (SPEC.md SH-7, M-1). */
 export interface ModeReport {
-  /** What to aim for: a big word or two, with an optional smaller line above. */
-  goal?: { small?: string; big: string };
+  /**
+   * What to aim for: a big word or two, with an optional smaller line above
+   * and a small moving picture below, for those who can't read yet.
+   */
+  goal?: { small?: string; big: string; picture?: GoalPicture };
   /** The time limit, in seconds. */
   time?: { left: number; total: number };
   score?: { label: string; value: number };
@@ -96,6 +99,23 @@ export interface ModeReport {
   finished?: boolean;
 }
 
+/** Draws the goal in this colour, centred on x and y and within a square of this size. */
+export type GoalPicture = (
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  size: number,
+  time: number,
+  colour: number,
+) => void;
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** A small moving picture of a game's world, for the lobby and the intro. */
 export interface ModePicture {
   /** The colour of the game's world, behind the picture. */
@@ -107,6 +127,11 @@ export interface ModePicture {
    * `time` is in seconds, for slow movement.
    */
   draw(g: Phaser.GameObjects.Graphics, x: number, y: number, radius: number, time: number): void;
+  /**
+   * The score as a row of pictures for the wrap-up, for those who can't read
+   * numbers yet, inside this box in pixels. The background is already there.
+   */
+  drawScore?(g: Phaser.GameObjects.Graphics, box: Box, score: number): void;
 }
 
 /** A mode's rules, separate from drawing so they can be tested headless. */

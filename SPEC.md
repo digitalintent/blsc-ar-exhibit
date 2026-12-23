@@ -238,7 +238,7 @@ The shell is the layer of the game page that visitors meet before, between and a
 - **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name.
 - **SH-8 (MVP)** Finish spot. During `playing` a circle in the bottom right corner of the floor ends the game when anyone stands in it for its longer dwell time. The shell tells the mode which area it covers, and the mode must not place targets there. Staff can turn it off. A mode that ends by itself soon enough can go without it, as States of matter does, because spreading out sends people into the corners. While the how-it-works view (G-9) is on, the finish spot is hidden and inactive, because the view covers that corner.
 - **SH-9 (MVP)** Wrap-up and today's best. The host announces the result and the shell shows the best scores of the day for that mode.
-  - The shell gives each group a team name from a list of constellations. Visitors never enter anything.
+  - The shell gives each group a random team name from a list of science and technology words, new for each game. Nobody enters or edits names, visitors or staff.
   - Each entry holds a team name, a score, a mode and a date. Nothing else is stored.
   - The board starts empty each day. It is kept in the game page's own browser storage so it survives a reload, and the exhibit must work normally if that storage is empty or unavailable.
   - If a group leaves mid-game, their score is saved and the wrap-up is skipped.
@@ -257,7 +257,7 @@ The shell is the layer of the game page that visitors meet before, between and a
 
 - **M-1 (MVP)** Every mode defines how it ends, what its score is, its fewest people and its one-line instruction. A mode may have no ending of its own and rely on the finish spot.
 - **M-2 (MVP)** Constellation: move the count and the instruction into the side strips. Its score is the number of constellations completed. It ends after a time limit (3 minutes to start with), so the score is how many a group can finish in that time. A celebration in progress is shown to its end. It must not place a star within reach of the finish spot.
-- **M-3 (MVP)** States of matter becomes a challenge. It names a target state ("Become a solid"), counts down, and gives more points the sooner the group reaches and holds it. The next target is always different from the state the group is in. It has a fixed number of rounds and then finishes. It needs at least 2 people. The targets must be reachable on the current floor size with the current number of people. Today a gas is close to impossible for 8 people on the 2.2 × 1.8 m floor, so the rules for a gas need loosening for crowded floors rather than dropping it as a target.
+- **M-3 (MVP)** States of matter becomes a challenge. It names a target state ("Become a solid"), counts down, and gives more points the sooner the group reaches and holds it. The next target is always different from the state the group is in. It has a fixed number of rounds and then finishes. It needs at least 2 people. The targets must be reachable on the current floor size with the current number of people. The lines between solid, liquid and gas come closer together on a crowded floor, so that 8 people can be a gas on 2.2 × 1.8 m. Only when a floor is too packed for that is a gas not asked for. The clock waits while fewer than 2 people are there.
 
 ## 8. Non-functional summary
 
@@ -293,7 +293,7 @@ The shell is the layer of the game page that visitors meet before, between and a
 10. ~~Whether today's best is fair for Constellation, which has no time limit.~~ Resolved: it has one (M-2).
 11. Whether the exhibit can have sound (SH-16).
 12. Delay between moving and seeing it on the wall. The dwell and timer lengths depend on it.
-13. Whether staff or an instructor may change a team name on today's best. It would mean typed names are stored (SH-9), and children's real names must not be.
+13. ~~Whether staff or an instructor may change a team name on today's best.~~ Resolved: no, names are random (SH-9).
 
 ## 12. Glossary
 

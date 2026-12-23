@@ -5,6 +5,7 @@
  * doesn't have.
  */
 import type { GameController } from "../controller.ts";
+import type { ModeReport } from "../modes/api.ts";
 import type { ScreenSize } from "../screen.ts";
 import { BRAND, WEIGHT } from "../theme.ts";
 import type { Layout } from "./layout.ts";
@@ -16,6 +17,8 @@ export function drawStrips(
   controller: GameController,
   layout: Layout,
   screen: ScreenSize,
+  /** Seconds since the game started showing, for moving pictures. */
+  seconds: number,
 ): void {
   const { height } = screen;
   const strip = layout.right;
@@ -28,7 +31,7 @@ export function drawStrips(
   if (controller.shell.state !== "playing") return;
 
   const { goal, time, score, round } = controller.report;
-  if (goal) drawGoal(paint, goal, layout.left, height);
+  if (goal) drawGoal(paint, goal, layout.left, height, seconds);
 
   // Leave out what the mode doesn't have, and close the gap.
   let y = height * 0.05;
@@ -62,21 +65,24 @@ function label(height: number) {
 
 function drawGoal(
   paint: Painter,
-  goal: { small?: string; big: string },
+  goal: NonNullable<ModeReport["goal"]>,
   strip: number,
   height: number,
+  seconds: number,
 ): void {
   const x = strip / 2;
   let y = height * 0.05;
   if (goal.small) y += paint.text(goal.small, x, y, label(height)) - height * 0.01;
   // As big as its longest word allows.
   const longest = Math.max(...goal.big.split(" ").map((word) => word.length), 1);
-  paint.text(goal.big, x, y, {
+  y += paint.text(goal.big, x, y, {
     size: Math.min(height * 0.1, (strip * 0.9) / (longest * 0.62)),
     colour: BRAND.navy,
     wrap: strip,
     anchor: "top",
   });
+  const size = Math.min(strip * 0.8, height * 0.22);
+  goal.picture?.(paint.shapes, x, y + size / 2, size, seconds, BRAND.navy);
 }
 
 /** A clock face that empties, with the seconds in the middle. */

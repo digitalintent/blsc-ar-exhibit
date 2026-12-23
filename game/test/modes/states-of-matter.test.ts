@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   GAS_ABOVE_M,
-  gasLineFor,
+  linesFor,
   hexLattice,
   GAS_SPEED,
   GATHER_SPEED,
@@ -11,6 +11,9 @@ import {
   type MatterState,
   MIN_STATE_S,
   PARTICLE_COUNT,
+  MIN_LIQUID_BAND_M,
+  CLOSEST_SOLID_LINE_M,
+  ESCAPE_M,
   SOLID_BELOW_M,
   StatesOfMatterLogic,
   stateWithHysteresis,
@@ -67,10 +70,11 @@ function changesIn(states: readonly MatterState[]): number {
 function expectParticlesSane(logic: StatesOfMatterLogic, floor: FloorSize): void {
   for (const p of logic.particles) {
     for (const value of [p.x, p.y, p.vx, p.vy]) expect(Number.isFinite(value)).toBe(true);
-    expect(p.x).toBeGreaterThanOrEqual(0);
-    expect(p.x).toBeLessThanOrEqual(floor.width);
-    expect(p.y).toBeGreaterThanOrEqual(0);
-    expect(p.y).toBeLessThanOrEqual(floor.height);
+    const past = p.escapes ? 2 * ESCAPE_M : 0;
+    expect(p.x).toBeGreaterThanOrEqual(-past);
+    expect(p.x).toBeLessThanOrEqual(floor.width + past);
+    expect(p.y).toBeGreaterThanOrEqual(-past);
+    expect(p.y).toBeLessThanOrEqual(floor.height + past);
   }
 }
 
@@ -97,10 +101,14 @@ describe("States of matter mode", () => {
       expect(typicalGap(huddle)).toBeLessThan(0.3);
     });
 
-    it("brings the gas line closer on a crowded floor, but leaves room for a liquid", () => {
-      expect(gasLineFor(2, { width: 20, height: 15 })).toBe(GAS_ABOVE_M);
-      expect(gasLineFor(10, { width: 4, height: 3 })).toBeLessThan(GAS_ABOVE_M);
-      expect(gasLineFor(500, { width: 4, height: 3 })).toBeCloseTo(SOLID_BELOW_M + 0.3);
+    it("brings both lines closer on a crowded floor, but leaves room for a liquid", () => {
+      const roomy = linesFor(2, { width: 20, height: 15 });
+      expect(roomy).toEqual({ solid: SOLID_BELOW_M, gas: GAS_ABOVE_M, hysteresis: HYSTERESIS_M });
+      const busy = linesFor(10, { width: 4, height: 3 });
+      expect(busy.gas).toBeLessThan(GAS_ABOVE_M);
+      const packed = linesFor(500, { width: 4, height: 3 });
+      expect(packed.solid).toBe(CLOSEST_SOLID_LINE_M);
+      expect(packed.gas).toBeCloseTo(CLOSEST_SOLID_LINE_M + MIN_LIQUID_BAND_M);
     });
 
     it("needs a clear move past a line to change state (hysteresis)", () => {
@@ -159,9 +167,9 @@ describe("States of matter mode", () => {
       expect(harness.run(4, crowd(50, harness.floor)).logic.state).toBe("gas");
     });
 
-    it("counts 50 people packed onto a small floor as a solid", () => {
+    it("never counts 50 people packed onto a small floor as a gas", () => {
       const harness = newHarness();
-      expect(harness.run(4, crowd(50, harness.floor)).logic.state).toBe("solid");
+      expect(harness.run(4, crowd(50, harness.floor)).logic.state).not.toBe("gas");
     });
 
     it("goes gas, liquid, solid as two people walk slowly together, changing only twice", () => {
@@ -230,6 +238,14 @@ describe("States of matter mode", () => {
       expect(harness.logic.state).toBe("solid");
       harness.run(3, []);
       expect(harness.logic).toMatchObject({ state: "gas", presence: "empty" });
+    });
+
+    it("still counts a hugging group as a solid when the camera sees them as one", () => {
+      const harness = newHarness();
+      const centre = middleOf(harness.floor);
+      harness.run(4, cluster(4, centre, 0.3));
+      harness.run(6, [centre]);
+      expect(harness.logic).toMatchObject({ state: "solid", presence: "group" });
     });
 
     it("treats one person as a lonely gas", () => {
@@ -325,7 +341,25 @@ describe("States of matter mode", () => {
     it("all fly at the same steady speed in a gas, even right next to people", () => {
       const harness = newHarness();
       harness.run(6, crowd(10, harness.floor));
-      for (const speed of speeds(harness.logic)) expect(speed).toBeCloseTo(GAS_SPEED, 2);
+      const staying = harness.logic.particles.filter((p) => !p.escapes);
+      for (const p of staying) expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(GAS_SPEED, 2);
+    });
+
+    it("partly escape over the edge in a gas, and come back to condense", () => {
+      const harness = newHarness({ width: 2.2, height: 1.8 });
+      const { width, height } = harness.floor;
+      const outside = () =>
+        harness.logic.particles.filter((p) => p.x < 0 || p.y < 0 || p.x > width || p.y > height)
+          .length;
+      harness.run(20, [
+        { x: 0.1, y: 0.1 },
+        { x: 2.1, y: 1.7 },
+      ]);
+      expect(harness.logic.state).toBe("gas");
+      expect(outside()).toBeGreaterThan(PARTICLE_COUNT * 0.25);
+      expect(outside()).toBeLessThan(PARTICLE_COUNT / 2);
+      harness.run(8, cluster(4, middleOf(harness.floor), 0.3));
+      expect(outside()).toBe(0);
     });
 
     it("never rush, even when the state changes or people dash about", () => {

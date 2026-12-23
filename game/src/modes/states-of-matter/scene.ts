@@ -1,7 +1,8 @@
 /**
  * Draws the States of matter mode as a chemistry bench: a dark slate bench
  * with faint graph-paper lines, the particles, a ring on each player, a
- * thermometer, and the state's name in big letters with a short hint.
+ * thermometer, and the points for each round. What to become is in the strip
+ * beside the floor.
  *
  * - Particles take the state's colour: hot orange-red gas, blue liquid,
  *   icy white solid.
@@ -10,7 +11,7 @@
  *   science rather than only naming it.
  * - The thermometer on the right rises as the players spread out (more
  *   space between particles means hotter), with marks where the substance
- *   freezes and boils.
+ *   freezes and boils. The part to aim for is yellow.
  *
  * The picture often reaches the projector as a compressed video stream, a
  * moment late. So particles are small with empty bench between them, and
@@ -23,27 +24,17 @@
 import type * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
 import type { ModeReport } from "../api.ts";
-import {
-  GAME_SECONDS,
-  LATTICE_GAP_M,
-  StatesOfMatterLogic,
-  type MatterState,
-  type Presence,
-} from "./mode.ts";
+import { LATTICE_GAP_M, StatesOfMatterLogic, type MatterState } from "./mode.ts";
+import { PAUSE_SECONDS, ROUND_SECONDS, ROUNDS } from "./challenge.ts";
+import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, FONT_FAMILY, WEIGHT } from "../../theme.ts";
 
-/** Colour, name and hint for each state. */
-const LOOKS: Record<MatterState, { colour: number; name: string; hint: string }> = {
-  gas: { colour: 0xff6a3d, name: "GAS", hint: "Move closer together to condense" },
-  liquid: { colour: 0x3da5ff, name: "LIQUID", hint: "Huddle up to freeze, spread out to boil" },
-  solid: { colour: 0xd8f4ff, name: "SOLID", hint: "Spread out to melt" },
-};
-
-/** What to say instead when there's nobody, or only one person, to be a substance. */
-const PRESENCE_TEXT: Record<Exclude<Presence, "group">, { title: string; hint: string }> = {
-  empty: { title: "STATES OF MATTER", hint: "Step onto the floor to begin" },
-  alone: { title: "BRING A FRIEND!", hint: "One particle on its own can only be a gas" },
-};
+const COLOURS: Record<MatterState, number> = { gas: 0xff6a3d, liquid: 0x3da5ff, solid: 0xd8f4ff };
+/** What the host says to get from one state to another. */
+const CLOSER = "Closer, closer!";
+const APART = "Spread out!";
+/** From coldest to hottest, which is also closest to furthest apart. */
+const ORDER: MatterState[] = ["solid", "liquid", "gas"];
 
 const BENCH_COLOUR = 0x132433;
 const GRID_COLOUR = 0x5f8fb0;
@@ -68,38 +59,65 @@ const THERMOMETER_EASE = 1.5;
 export default class StatesOfMatterScene extends ModeScene {
   private logic!: StatesOfMatterLogic;
   private graphics!: Phaser.GameObjects.Graphics;
-  private title!: Phaser.GameObjects.Text;
-  private hint!: Phaser.GameObjects.Text;
+  private pointsText!: Phaser.GameObjects.Text;
+  /** Seconds the last round's points have been showing. */
+  private pointsFor = 0;
   /** Thermometer level, 0 (cold) to 1 (hot), eased so it moves smoothly. */
   private level = 1;
   /** The colour on screen, fading towards the state's colour. */
-  private colour: Rgb = toRgb(LOOKS.gas.colour);
+  private colour: Rgb = toRgb(COLOURS.gas);
 
   create(): void {
     this.logic = new StatesOfMatterLogic();
     this.graphics = this.add.graphics();
     const font = { fontFamily: FONT_FAMILY, fontStyle: WEIGHT.heavy, color: "#ffffff" };
-    this.title = this.add.text(0, 0, "", font).setOrigin(0.5, 0);
-    this.hint = this.add.text(0, 0, "", { ...font, fontStyle: WEIGHT.bold }).setOrigin(0.5, 0);
+    this.pointsText = this.add.text(0, 0, "", font).setOrigin(0.5);
+    this.pointsFor = 0;
     this.level = 1;
-    this.colour = toRgb(LOOKS.gas.colour);
+    this.colour = toRgb(COLOURS.gas);
   }
 
   protected override report(): ModeReport {
-    const left = Math.max(GAME_SECONDS - this.logic.time, 0);
+    const { challenge } = this.logic;
+    const { phase, target, points } = challenge;
     return {
-      time: { left, total: GAME_SECONDS },
-      hostLine: this.logic.presence === "alone" ? "Bring a friend!" : "Move closer, or spread out!",
-      result: "Great mixing!",
-      finished: left <= 0,
+      goal:
+        phase === "round" && target
+          ? {
+              small: target === "gas" || target === "solid" ? "Become a" : "Become",
+              big: target,
+              picture: (g, x, y, size, time, colour) =>
+                drawGoalPicture(g, x, y, size, time, colour, target),
+            }
+          : { big: "Get ready" },
+      time: {
+        left: phase === "pause" ? ROUND_SECONDS : challenge.secondsLeft,
+        total: ROUND_SECONDS,
+      },
+      score: { label: "Points", value: points },
+      round: { number: challenge.round, of: ROUNDS },
+      hostLine: this.hostLine(),
+      result: points > 0 ? `${points} points!` : "Great mixing!",
+      finished: phase === "finished",
     };
+  }
+
+  private hostLine(): string {
+    const { state, challenge, presence } = this.logic;
+    if (presence !== "group") return "Bring a friend!";
+    if (challenge.phase === "round" && challenge.target) {
+      if (state === challenge.target) return "Hold it there!";
+      return ORDER.indexOf(challenge.target) < ORDER.indexOf(state) ? CLOSER : APART;
+    }
+    if (challenge.lastPoints === null) return "Move together, or apart!";
+    return challenge.lastPoints > 0
+      ? `You're a ${state}!`.replace("a liquid", "liquid")
+      : "So close!";
   }
 
   updateMode(dt: number): void {
     this.logic.update(this.people, dt, this.floorSize);
-    const look = LOOKS[this.logic.state];
-
-    const colour = this.fadeColour(look.colour, dt);
+    const colour = this.fadeColour(COLOURS[this.logic.state], dt);
 
     this.graphics.clear();
     this.drawBench();
@@ -107,7 +125,7 @@ export default class StatesOfMatterScene extends ModeScene {
     this.drawParticles(colour);
     this.drawPlayers();
     this.drawThermometer(dt, colour);
-    this.drawText(look);
+    this.drawPoints(dt);
   }
 
   private fadeColour(target: number, dt: number): number {
@@ -168,8 +186,12 @@ export default class StatesOfMatterScene extends ModeScene {
     const alpha = this.logic.presence === "empty" ? 0.5 : 1;
     const radius = Math.max(PARTICLE_MIN_PIXELS, this.metresToPixels(PARTICLE_RADIUS_METRES));
     g.fillStyle(colour, alpha);
+    const floor = this.floorOnScreen();
     for (const particle of this.logic.particles) {
       const { x, y } = this.toScreen(particle);
+      const escaped =
+        x < floor.x || y < floor.y || x > floor.x + floor.width || y > floor.y + floor.height;
+      if (escaped) continue;
       g.fillCircle(x, y, radius);
     }
   }
@@ -221,6 +243,16 @@ export default class StatesOfMatterScene extends ModeScene {
     g.fillRoundedRect(x - width / 2, yTop - width / 2, width, height + width / 2, width / 2);
     g.fillCircle(x, yBottom + bulb * 0.6, bulb);
 
+    // The part to aim for, in yellow beside the tube.
+    const heightOf = (value: number) => yBottom - height * clamp01(value / top);
+    const { phase, target: aim } = this.logic.challenge;
+    if (phase === "round" && aim) {
+      const from = aim === "solid" ? yBottom : heightOf(aim === "liquid" ? solidLine : gasLine);
+      const to = aim === "gas" ? yTop : heightOf(aim === "solid" ? solidLine : gasLine);
+      g.fillStyle(BRAND.yellow, 1);
+      g.fillRoundedRect(x - width * 1.25, to, width * 0.5, from - to, width * 0.2);
+    }
+
     // Liquid inside, in the state's colour.
     const fill = height * this.level;
     g.fillStyle(colour, 1);
@@ -230,35 +262,28 @@ export default class StatesOfMatterScene extends ModeScene {
     // Freezing and boiling marks.
     g.lineStyle(Math.max(width * 0.15, 2), THERMOMETER_MARK, 0.9);
     for (const line of [solidLine, gasLine]) {
-      const y = yBottom - height * clamp01(line / top);
+      const y = heightOf(line);
       g.lineBetween(x - width * 1.1, y, x - width * 0.6, y);
     }
   }
 
-  private drawText(look: (typeof LOOKS)[MatterState]): void {
-    const { width, height } = this.scale;
-    const presence = this.logic.presence;
-    const words =
-      presence === "group" ? { title: look.name, hint: look.hint } : PRESENCE_TEXT[presence];
-
-    // Big enough to read across a room, but never wider than the floor.
-    const floorWidth = this.floorOnScreen().width;
-    const titleSize = Math.round(Math.min(floorWidth * 0.085, height * 0.1));
-    this.title
-      .setText(words.title)
-      .setFontSize(titleSize)
-      .setColor(presence === "empty" ? "#ffffff" : css(look.colour))
-      .setStroke(TEXT_SHADOW, Math.max(4, titleSize / 10))
-      .setPosition(width / 2, height * 0.04);
-
-    const hintSize = Math.round(titleSize * 0.4);
-    this.hint
-      .setText(words.hint)
-      .setFontSize(hintSize)
-      .setStroke(TEXT_SHADOW, Math.max(3, hintSize / 6))
-      .setWordWrapWidth(floorWidth * 0.9)
-      .setAlign("center")
-      .setPosition(width / 2, height * 0.04 + titleSize * 1.15);
+  /** The points just won, rising from the middle of the floor and fading. */
+  private drawPoints(dt: number): void {
+    const { phase, lastPoints } = this.logic.challenge;
+    const won = phase === "pause" && lastPoints !== null && lastPoints > 0;
+    this.pointsFor = won ? this.pointsFor + dt : 0;
+    this.pointsText.setVisible(won);
+    if (!won) return;
+    const { x, y, width, height } = this.floorOnScreen();
+    const share = clamp01(this.pointsFor / PAUSE_SECONDS);
+    const size = Math.round(Math.min(width, height) * 0.22);
+    this.pointsText
+      .setText(`+${lastPoints}`)
+      .setFontSize(size)
+      .setColor(css(BRAND.yellow))
+      .setStroke(TEXT_SHADOW, Math.max(4, size / 10))
+      .setPosition(x + width / 2, y + height * (0.55 - 0.15 * share))
+      .setAlpha(1 - share ** 3);
   }
 }
 

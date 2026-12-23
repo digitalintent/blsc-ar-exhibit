@@ -164,6 +164,33 @@ describe("GameController", () => {
     expect(controller.finishArea).not.toBeNull();
   });
 
+  it("saves a score when the game ends or its group leaves, but not when staff move on", () => {
+    const report = { score: { label: "Points", value: 6 } };
+    const ended = playing();
+    ended.controller.report = report;
+    ended.controller.shell.endGame();
+    expect(ended.controller.entry).toMatchObject({ mode: "test", score: 6 });
+
+    const left = playing();
+    left.controller.report = report;
+    left.run(DEFAULT_SETTINGS.attract_after_seconds + 1, []);
+    expect(left.controller.shell.state).toBe("attract");
+    expect(left.controller.best.board("test")).toHaveLength(1);
+
+    const moved = playing();
+    moved.controller.report = report;
+    moved.controller.shell.goToLobby();
+    expect(moved.controller.best.board("test")).toHaveLength(0);
+  });
+
+  it("doesn't put a group that scored nothing on the board", () => {
+    const { controller } = playing();
+    controller.report = { score: { label: "Points", value: 0 } };
+    controller.shell.endGame();
+    expect(controller.entry).toBeNull();
+    expect(controller.best.board("test")).toHaveLength(0);
+  });
+
   it("pauses the game while the camera is lost, then carries on", () => {
     const { controller, scenes, run } = playing();
     run(5, null);

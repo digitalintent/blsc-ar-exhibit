@@ -2,6 +2,26 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: The States of matter challenge
+
+**The lines between solid, liquid and gas come closer on a crowded floor.** Before, a gas needed neighbours 0.9 m apart or more, however many people there were, and 8 people can't do that on 2.2 × 1.8 m. Now both lines shrink with the room each person has. The solid line stops at 0.45 m because people can't stand much closer. A test plays the game with 2 to 20 simulated people who follow the instructions, and they must win over 80% of rounds for every target. Real children will be messier, so the numbers need checking on site.
+
+**A gas is only asked for when there's room.** That fails at about 10 people on 2.2 × 1.8 m. The targets are then solid and liquid.
+
+**A huddle that looks like one person is still the group.** Vision doesn't separate people who are touching. Without this, a group that had just frozen would turn into one lonely gas particle and lose the round.
+
+**The clock stops between rounds and while someone is alone**, for up to 20 s. Then the game ends, so one person can't hold the exhibit up.
+
+**Some gas particles escape over the edge and come back to condense.** It was Reed's idea, it's what a gas in an open pan does, and it leaves a crowded floor clearer. It has no effect on the rules.
+
+## 2026-12-23: Today's best
+
+**Every game gets a new team name, even for the same group.** The exhibit can't tell groups apart when children queue without the floor emptying, so keeping a name could give two groups the same one. No name is used twice in a day.
+
+**Names are science and technology words, and nobody can edit them.** Editing would mean storing typed names, and some would be children's real names.
+
+**A score of 0 isn't put on the board**, and neither is a game that staff cut short by switching mode. Ending it with the panel's "End this game" does count.
+
 ## 2026-12-23: The shell on the wall
 
 **The shell now runs the exhibit, and replaces the attract screen and the mode switcher.** Attract, tutorial, lobby, intro, playing, wrap-up and camera lost all have a screen. The intro and wrap-up are simple versions. The exhibit no longer starts in Dots, which only staff can start.

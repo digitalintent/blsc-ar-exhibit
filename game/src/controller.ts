@@ -9,6 +9,7 @@ import { ExplainView } from "./explain.ts";
 import type { Floor } from "./floor.ts";
 import type { ModeInfo, ModeReport } from "./modes/api.ts";
 import type { ScreenSize } from "./screen.ts";
+import { TodaysBest, type Entry } from "./shell/best.ts";
 import { anyoneIn, Dwell, type Circle } from "./shell/dwell.ts";
 import { finishSpotOn } from "./shell/finish.ts";
 import { Stage } from "./shell/layout.ts";
@@ -58,6 +59,9 @@ export class GameController {
   finish = new Dwell(FINISH_DWELL_SECONDS);
   /** What the game being played last reported, kept for the wrap-up. */
   report: ModeReport = {};
+  readonly best: TodaysBest;
+  /** What the group that just played got on today's best, if they scored. */
+  entry: Entry | null = null;
   readonly modes: readonly ModeInfo[];
   /** The how-it-works view (G-9). */
   readonly explain = new ExplainView();
@@ -72,7 +76,13 @@ export class GameController {
   private lastFrameAt: number | undefined;
 
   /** @param modes Every mode there is, in lobby order. */
-  constructor(floor: Floor, modes: readonly ModeInfo[], scenes: SceneControl) {
+  constructor(
+    floor: Floor,
+    modes: readonly ModeInfo[],
+    scenes: SceneControl,
+    best = new TodaysBest(),
+  ) {
+    this.best = best;
     this.floor = floor;
     this.modes = modes;
     this.scenes = scenes;
@@ -181,10 +191,20 @@ export class GameController {
     }
   }
 
+  private saveScore(): void {
+    const { mode } = this.shell;
+    const score = this.report.score?.value ?? 0;
+    // Nobody needs to see themselves last with nothing.
+    this.entry = mode !== null && score > 0 ? this.best.add(mode, score) : null;
+  }
+
   /** The shell moved to another state: see "What a change means" in `shell/state.ts`. */
   private shellChanged(from: ShellState, to: ShellState): void {
     if (to === "tutorial" && from !== "camera_lost") this.tutorial = new Tutorial();
     if (to === "lobby") this.lobby = new Lobby();
+    // A game counts if it finished or its group walked off. Not if staff
+    // switched to something else, or the camera was lost for long (SH-9, SH-11).
+    if (from === "playing" && (to === "wrap_up" || to === "attract")) this.saveScore();
 
     const mode = this.shell.mode;
     if (to === "playing" && mode) {
