@@ -5,10 +5,12 @@ import {
   EDGE_MARGIN,
   HOLD_SECONDS,
   info,
-  MAX_STARS,
+  LARGEST_STAR_RADIUS,
   placeStars,
-  STAR_CAPTURE_RADIUS,
+  RECENT_CONSTELLATIONS,
+  SMALLEST_STAR_RADIUS,
   STAR_SPACING,
+  starRadiusFor,
   starsFor,
   TOO_FEW_PEOPLE_SECONDS,
   type RandomSource,
@@ -64,17 +66,17 @@ describe("Constellation mode", () => {
 });
 
 describe("star placement", () => {
-  it("gives about one star per person, at least one and at most the maximum", () => {
+  it("gives about one star per person, and at least one", () => {
     expect(starsFor(0)).toBe(1);
     expect(starsFor(1)).toBe(1);
     expect(starsFor(5)).toBe(5);
-    expect(starsFor(50)).toBe(MAX_STARS);
+    expect(starsFor(50)).toBe(50);
   });
 
   it("keeps stars apart and away from the edges", () => {
     const floor = { width: 4, height: 3 };
     for (let seed = 1; seed <= 20; seed++) {
-      for (let count = 1; count <= MAX_STARS; count++) {
+      for (let count = 1; count <= 8; count++) {
         const stars = placeStars(count, floor, seeded(seed));
         expect(stars).toHaveLength(count);
         expectSpacedAndInside(stars, floor);
@@ -95,7 +97,7 @@ describe("star placement", () => {
     expectSpacedAndInside(small, { width: 1.5, height: 1.5 });
 
     // Narrower than two margins: the star goes in the middle.
-    expect(placeStars(1, { width: 0.5, height: 0.5 }, seeded(3))).toEqual([{ x: 0.25, y: 0.25 }]);
+    expect(placeStars(1, { width: 0.3, height: 0.3 }, seeded(3))).toEqual([{ x: 0.15, y: 0.15 }]);
   });
 
   it("copes with a nonsense floor size without crashing", () => {
@@ -119,8 +121,21 @@ describe("star placement", () => {
     expect(startWith(crowd(5)).logic.stars).toHaveLength(5);
     // A floor big enough to fit the largest constellations.
     const big = { width: 6, height: 4.5 };
-    expect(startWith(crowd(10, big), big).logic.stars).toHaveLength(MAX_STARS);
-    expect(startWith(crowd(50, big), big).logic.stars).toHaveLength(MAX_STARS);
+    expect(startWith(crowd(10, big), big).logic.stars).toHaveLength(10);
+    expect(startWith(crowd(15, big), big).logic.stars).toHaveLength(15);
+  });
+
+  it("gives a crowd as many stars as fit, and more on a bigger floor", () => {
+    const starsOn = (floor: FloorSize) => {
+      const { stars } = startWith(crowd(50, floor), floor).logic;
+      expectSpacedAndInside(stars, floor);
+      return stars.length;
+    };
+    const small = starsOn({ width: 2.2, height: 1.8 });
+    const large = starsOn({ width: 4, height: 4 });
+    expect(small).toBeGreaterThanOrEqual(6);
+    expect(large).toBeGreaterThan(small);
+    expect(large).toBeLessThan(50);
   });
 });
 
@@ -139,7 +154,7 @@ describe("completing a constellation", () => {
   it("counts someone a little off the centre of a star", () => {
     const harness = startWith([{ x: 2, y: 1.5 }]);
     const star = harness.logic.stars[0]!;
-    harness.run(1, [{ x: star.x + STAR_CAPTURE_RADIUS * 0.9, y: star.y }]);
+    harness.run(1, [{ x: star.x + LARGEST_STAR_RADIUS * 0.9, y: star.y }]);
     expect(harness.logic.completed).toBe(1);
   });
 
@@ -197,6 +212,82 @@ describe("completing a constellation", () => {
       harness.run(CELEBRATION_SECONDS + 0.1, crowd(3));
     }
     expect(harness.logic.completed).toBe(5);
+  });
+});
+
+describe("stars getting smaller", () => {
+  /** Complete `rounds` constellations with one person, ending on a fresh one. */
+  function afterRounds(rounds: number) {
+    const harness = startWith(crowd(1));
+    for (let round = 0; round < rounds; round++) {
+      harness.run(HOLD_SECONDS + 0.1, onEveryStar(harness.logic));
+      harness.run(CELEBRATION_SECONDS, []);
+    }
+    expect(harness.logic.completed).toBe(rounds);
+    expect(harness.logic.phase).toBe("playing");
+    return harness;
+  }
+
+  it("starts at the largest size and shrinks to the smallest, never further", () => {
+    expect(starRadiusFor(0)).toBe(LARGEST_STAR_RADIUS);
+    for (let completed = 1; completed <= 50; completed++) {
+      expect(starRadiusFor(completed)).toBeLessThanOrEqual(starRadiusFor(completed - 1));
+    }
+    expect(starRadiusFor(50)).toBe(SMALLEST_STAR_RADIUS);
+  });
+
+  it("never lets one person cover two stars", () => {
+    expect(STAR_SPACING).toBeGreaterThan(2 * LARGEST_STAR_RADIUS);
+  });
+
+  it("needs people to stand more exactly in later rounds", () => {
+    const offset = LARGEST_STAR_RADIUS * 0.9;
+    const nearby = (logic: ConstellationLogic) =>
+      logic.stars.map(({ x, y }) => ({ x: x + offset, y }));
+
+    const first = startWith(crowd(1));
+    first.run(HOLD_SECONDS + 0.1, nearby(first.logic));
+    expect(first.logic.completed).toBe(1);
+
+    const later = afterRounds(5);
+    later.run(HOLD_SECONDS + 0.1, nearby(later.logic));
+    expect(later.logic.completed).toBe(5);
+    later.run(HOLD_SECONDS + 0.1, onEveryStar(later.logic));
+    expect(later.logic.completed).toBe(6);
+  });
+
+  it("keeps the same size until the next constellation appears", () => {
+    const harness = startWith(crowd(1));
+    harness.run(HOLD_SECONDS + 0.1, onEveryStar(harness.logic));
+    expect(harness.logic.phase).toBe("celebrating");
+    expect(harness.logic.starRadius).toBe(LARGEST_STAR_RADIUS);
+    harness.run(CELEBRATION_SECONDS, []);
+    expect(harness.logic.starRadius).toBe(starRadiusFor(1));
+  });
+});
+
+describe("variety", () => {
+  it("doesn't repeat any of the last few constellations, whatever the group size", () => {
+    for (const people of [1, 2, 4, 8]) {
+      const harness = startWith(crowd(people));
+      const played = [harness.logic.sky!.constellation.id];
+      for (let round = 0; round < 12; round++) {
+        harness.run(HOLD_SECONDS + 0.1, onEveryStar(harness.logic));
+        harness.run(CELEBRATION_SECONDS, crowd(people));
+        const id = harness.logic.sky!.constellation.id;
+        expect(played.slice(-RECENT_CONSTELLATIONS)).not.toContain(id);
+        played.push(id);
+      }
+    }
+  });
+
+  it("gives eight people eight stars, even on the small proof-of-concept floor", () => {
+    const floor = { width: 2.2, height: 1.8 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const { stars } = startWith(crowd(8, floor), floor, seed).logic;
+      expect(stars).toHaveLength(8);
+      expectSpacedAndInside(stars, floor);
+    }
   });
 });
 

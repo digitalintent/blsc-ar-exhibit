@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   EDGE_MARGIN,
   MAX_NUDGE,
-  MAX_STARS,
   nudgeApart,
   placeConstellation,
   STAR_SPACING,
@@ -39,6 +38,8 @@ function find(id: string): Constellation {
 }
 
 const FLOOR = { width: 4, height: 3 };
+/** A big group, which should still get a star each on `FLOOR`. */
+const BIG_GROUP = 10;
 
 describe("sky data", () => {
   it("has well-formed constellations", () => {
@@ -67,7 +68,7 @@ describe("sky data", () => {
   });
 
   it("can give the largest group a whole or partial constellation", () => {
-    expect(CONSTELLATIONS.filter((c) => c.stars.length >= MAX_STARS).length).toBeGreaterThan(5);
+    expect(CONSTELLATIONS.filter((c) => c.stars.length >= BIG_GROUP).length).toBeGreaterThan(5);
   });
 });
 
@@ -125,7 +126,7 @@ describe("placing a real constellation", () => {
   it("lays out a real piece of sky, spaced apart and inside the edges, for every group size", () => {
     let full = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      for (let count = 1; count <= MAX_STARS; count++) {
+      for (let count = 1; count <= BIG_GROUP; count++) {
         const placement = placeConstellation(count, FLOOR, seeded(seed));
         expect(placement.stars.length).toBeGreaterThanOrEqual(1);
         expect(placement.stars.length).toBeLessThanOrEqual(count);
@@ -170,7 +171,7 @@ describe("placing a real constellation", () => {
       }
     }
     // A normal floor nearly always gets one star per person.
-    expect(full).toBeGreaterThanOrEqual(0.9 * 20 * MAX_STARS);
+    expect(full).toBeGreaterThanOrEqual(0.9 * 20 * BIG_GROUP);
   });
 
   it("nudges stars that are too close apart, but not far", () => {
@@ -178,7 +179,7 @@ describe("placing a real constellation", () => {
     const nudged = nudgeApart(
       [
         { x: 1, y: 1 },
-        { x: 1.6, y: 1 },
+        { x: 1.4, y: 1 },
       ],
       box,
     );
@@ -207,8 +208,8 @@ describe("placing a real constellation", () => {
   it("doesn't pick the constellation just played", () => {
     for (let seed = 1; seed <= 30; seed++) {
       const first = placeConstellation(4, FLOOR, seeded(seed));
-      const id = first.sky?.constellation.id;
-      expect(placeConstellation(4, FLOOR, seeded(seed), id).sky?.constellation.id).not.toBe(id);
+      const id = first.sky!.constellation.id;
+      expect(placeConstellation(4, FLOOR, seeded(seed), [id]).sky?.constellation.id).not.toBe(id);
     }
   });
 
@@ -223,7 +224,7 @@ describe("placing a real constellation", () => {
   it("gives a big group all of a large constellation on a big enough floor", () => {
     const big = { width: 6, height: 4.5 };
     for (let seed = 1; seed <= 10; seed++) {
-      expect(placeConstellation(MAX_STARS, big, seeded(seed)).stars).toHaveLength(MAX_STARS);
+      expect(placeConstellation(15, big, seeded(seed)).stars).toHaveLength(15);
     }
   });
 

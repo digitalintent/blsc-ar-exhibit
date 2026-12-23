@@ -2,6 +2,18 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-22: Constellation shows everyone, and gets harder
+
+**Everyone keeps a marker all the time, including on a star and during the celebration.** Before, a marker disappeared once its star lit up. At the first on-site test that made it hard to tell who was where and who still had to move, especially from one constellation to the next. The marker is a hollow blue ring, so the star shows through it, and it dims during the zoom-out.
+
+**Stars start smaller, and shrink with each constellation completed.** A star now counts within 28 cm (it was 40), then 2 cm less each time, down to 20 cm from the fourth completion on. This gives one or two people a challenge, since their constellations have few stars. The size follows the completed count, so it goes back to the start whenever the mode restarts, such as for a new group after an empty floor. The numbers are first guesses to check on site.
+
+**Stars can be 60 cm apart and 20 cm from the edge** (they were 1 m and 40 cm, #12). On the 2.2 × 1.8 m proof-of-concept floor the old spacing had room for only 4 stars however many people came, and the few constellations that fitted kept coming back: Delphinus about half the time. Now 8 people get 8 stars there. 60 cm is still more than twice the largest star radius, so one person can't cover two stars. The risk is that people standing that close merge into one blob, which would leave a star nobody can light. That needs checking with the real camera; if it happens, raise `STAR_SPACING`. Stars are now nudged by up to 28 cm, not 35, so two stars on nearly the same spot are never spread apart, which would distort the shape.
+
+**There's no fixed most stars any more** (it was 8). The game tries one star per person, and drops one at a time until a piece of a real constellation fits the floor with the stars far enough apart. So the floor and the constellations set the limit: in simulation, about 8 stars on 2.2 × 1.8 m, 11 on 3 × 2 m, 15 on 4 × 3 m and 18 on 4 × 4 m. When there are more people than stars, the rest help. Choosing takes under 50 ms for groups that nearly fit, and up to a quarter of a second for a crowd far too big for its floor, just as the new stars fade in.
+
+**The last 5 constellations aren't repeated while others fit.** Before, only the last one was avoided.
+
 ## 2026-12-22: A calmer States of matter for a streamed projector
 
 **Design for a compressed picture that arrives a moment late.** At the first on-site test the game reached the projector over the internet, and States of matter was hard to look at. Its sizes suited a big floor: on the 2.2 × 1.8 m floor, 300 particles with their glow covered more area than the floor itself. The random shaking on every frame is also what video compression handles worst.
