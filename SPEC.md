@@ -1,6 +1,6 @@
-# Floor Game: Requirements Specification
+# Big Little AR Arcade: Requirements Specification
 
-Working title. Status: draft v0.2, December 2026.
+The visitor-facing name is "Big Little AR Arcade", pending BLSC's approval. The repository and code still say "floor game". Status: draft v0.3, December 2026.
 Owner: Digital Intent Learning Society. Partner and host site: Big Little Science Centre (BLSC), Kamloops.
 
 ## 1. Purpose
@@ -16,7 +16,7 @@ Digital Intent builds the exhibit and donates it in kind. The code is public.
 
 ## 2. Scope
 
-In scope: the floor game (camera, vision processing, server, game, operator panel, how-it-works view).
+In scope: the floor game (camera, vision processing, server, game, shell, operator panel, how-it-works view).
 
 Out of scope: the chemistry station and other camera layouts. The architecture must not prevent them (see section 9).
 
@@ -60,6 +60,7 @@ Principles:
 - Vision does not have opinions. It reports what the detector found, in normalized image coordinates. It does not know about the floor, the game or the camera's mounting angle.
 - The game owns interpretation: calibration, the mapping from image to floor, and all rules.
 - The server holds no game logic.
+- The game page has two layers. The **shell** owns everything around a game: attract, tutorial, lobby, intro, wrap-up, the host character and the side strips. A **mode** owns one game's rules and the drawing on the floor area. Modes do not know about the shell's states, P1 or the leaderboard. Section 7.9 has the requirements and `docs/shell-design.md` has the look.
 - Every input source (live camera, recorded clip, webcam, mouse, simulated players) produces the same messages, so the game cannot tell them apart.
 
 ## 6. Message contract
@@ -98,10 +99,10 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 - Detections have no stable identity between messages. Consumers MUST NOT rely on one.
 
 ### C-4 Control messages (MVP)
-At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, go to the lobby, end the current game (P-9), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
-Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4) and the background detector thresholds (V-4).
+Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the locked mode (SH-10), whether the tutorial runs (SH-3), whether the finish spot shows (SH-8) and the background detector thresholds (V-4).
 
 - The server stores settings (S-3). It sends all of them to each component when it connects, and to every component after any change.
 - Only operator panel clients that have passed the password check (P-6) may change settings.
@@ -156,12 +157,12 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 ### 7.3 Game
 
 - **G-1 (MVP)** Calibration: compute a perspective transform from the four tape corners (image coordinates) to the floor rectangle, and apply it to every detection. The floor's aspect ratio is configurable so positions are not stretched. The floor can be turned in quarter turns so the projection matches the floor as players see it, however the camera is mounted.
-- **G-2 (MVP)** Mode system: each mode is a self-contained unit (a Phaser scene) with metadata (name, category: cooperative, competitive, game or puzzle; short description). Adding a mode requires no changes to other modes, vision or the server.
-- **G-3 (MVP)** Modes MUST work without knowing who is who. Players may merge, split, appear and disappear at any time. Group and cooperative mechanics are preferred.
-- **G-4 (MVP)** At least two playable modes. Candidate ideas: constellation (everyone on targets at once), states of matter (spread out is gas, cluster is solid), paint the floor before time runs out, magnets (particles streaming between players). Final choice is open.
-- **G-5 (MVP)** Attract mode when nobody has been on the floor for a configurable time. It returns to play when people step on.
+- **G-2 (MVP)** Mode system: each mode is a self-contained unit (a Phaser scene) with metadata (name, category: cooperative, competitive, game or puzzle; short description; and the shell metadata in SH-6). Adding a mode requires no changes to other modes, vision or the server.
+- **G-3 (MVP)** Modes MUST work without knowing who is who. Players may merge, split, appear and disappear at any time. Group and cooperative mechanics are preferred. The shell follows one person for a short time to give them the red ring (SH-5). It must tolerate losing them, and it never passes this to modes.
+- **G-4 (MVP)** At least two playable modes. Candidate ideas: constellation (everyone on targets at once), states of matter (spread out is gas, cluster is solid), paint the floor before time runs out, magnets (particles streaming between players). Constellation and States of matter are built. Changes they need are in section 7.10.
+- **G-5 (MVP)** Attract mode when nobody has been on the floor for a configurable time. When people step on, the shell moves on as described in SH-2.
 - **G-6 (MVP)** Handle zero to many players (target at least 10 at once) without errors.
-- **G-7 (MVP)** If vision disconnects, keep running (attract mode or a neutral screen) and recover on reconnect without staff action.
+- **G-7 (MVP)** If vision disconnects, keep running and recover on reconnect without staff action. The shell shows the camera-lost state (SH-11).
 - **G-8 (MVP)** Render smoothly on modest hardware. Target 60 fps for rendering, independent of detection rate (interpolate or smooth positions).
 - **G-9 (MVP)** How-it-works view that staff can toggle. It shows what the active detector sees, using that detector's `explain` output and the detections drawn on the game. Content and look are flexible (section 3).
 - **G-10 (Later)** Detector comparison: run the same mode with different detectors so visitors can see where they disagree.
@@ -174,6 +175,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails or is a best guess, show the tape that was seen on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected.
+- **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial and the finish spot on or off, and show which state the shell is in.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
 - **P-8 (Later)** Manual calibration fallback: staff tap the four corners on a camera snapshot.
 
@@ -206,7 +208,56 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 - **O-1 (MVP)** Public repository in the Digital Intent GitHub organization.
 - **O-2 (MVP)** Signage includes a Digital Intent credit, a plain explanation of how the exhibit works, the privacy note and a QR code linking to the repository. Wording and design are flexible.
-- **O-3 (MVP)** Code is licensed under the Apache License 2.0. The `NOTICE` file credits the Digital Intent Learning Society and must travel with any redistribution. Non-code content such as signage and explainer text MAY later be licensed CC BY 4.0.
+- **O-3 (MVP)** Code is licensed under the Apache License 2.0. The `NOTICE` file credits the Digital Intent Learning Society and must travel with any redistribution. The BLSC and Digital Intent logos are not covered by the code licence. They belong to their organizations, as `NOTICE` and `game/src/assets/ASSETS-LICENSE.md` say. Non-code content such as signage and explainer text MAY later be licensed CC BY 4.0.
+
+### 7.9 Shell
+
+The shell is the layer of the game page that visitors meet before, between and after games. Its look, timings and screen images are in [`docs/shell-design.md`](docs/shell-design.md). That document is flexible (section 3). The behaviour below is not.
+
+- **SH-1 (MVP)** The shell is always in exactly one state: `attract`, `tutorial`, `lobby`, `intro`, `playing`, `wrap_up` or `camera_lost`. The state logic is a plain class with no Phaser, tested with fake time and simulated people, like `game/src/attract.ts`. A mode's scene runs only during `playing`.
+- **SH-2 (MVP)** Transitions:
+
+| From | When | To |
+|---|---|---|
+| `attract` | Someone has been on the floor for 0.5 s | `tutorial`, or the next step if the tutorial is off |
+| `tutorial` | Circle completed, skipped or timed out | `lobby`, or `intro` for the locked mode |
+| `lobby` | A game is chosen | `intro` |
+| `lobby` | Nobody has chosen within the lobby timeout | `intro` for the next game in lobby order |
+| `intro` | Its time is up | `playing` |
+| `playing` | The mode reports it has finished, someone completes the finish spot, or staff end it | `wrap_up` |
+| `wrap_up` | Its time is up | `lobby`, or `intro` for the locked mode |
+| any except `camera_lost` | The floor has been empty for `attract_after_seconds` | `attract` |
+| any | Detections have stopped (G-7) | `camera_lost` |
+| any | Staff choose a mode | `intro` for that mode |
+
+- **SH-3 (MVP)** Tutorial. It runs for each new group, meaning whenever people arrive after `attract`. It teaches two things: your marker follows you, and standing in a circle until it fills selects it. Anyone can complete it or skip it for the group. It never blocks: it moves on by itself after a timeout. It uses what `dots` does today, and `dots` stays in the repository as the template mode, hidden from the lobby. Staff can turn the tutorial off.
+- **SH-4 (MVP)** Dwell. Every choice on the floor is made by standing in a circle until its ring fills. If the person is missed for a moment, the ring drains back instead of resetting. One component handles this for the tutorial, lobby and finish spot. Circles must not overlap, and there must be room to stand without touching one.
+- **SH-5 (MVP)** P1. In the lobby a red ring waits at a marked spot. The first person to stand on the spot wears it, and only the wearer can choose a game. The ring follows the nearest person to its last position, using positions only. If nobody is near that position for 2 s, it returns to its spot. The ring exists only in the lobby. Each visit to the lobby starts with the ring on its spot.
+- **SH-6 (MVP)** Lobby. It shows every mode that has not opted out, with a picture, a name and the fewest people it needs. A mode that needs more people than are on the floor cannot be chosen. The lobby must not assume a fixed number of modes. If they do not all fit on the floor, it shows as many as fit.
+- **SH-6a (Later)** Lobby paging, so visitors can move through more modes than fit at once.
+- **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name.
+- **SH-8 (MVP)** Finish spot. During `playing` a circle in the bottom right corner of the floor ends the game when anyone stands in it for its longer dwell time. The shell tells the mode which area it covers, and the mode must not place targets there. Staff can turn it off. While the how-it-works view (G-9) is on, the finish spot is hidden and inactive, because the view covers that corner.
+- **SH-9 (MVP)** Wrap-up and today's best. The host announces the result and the shell shows the best scores of the day for that mode.
+  - The shell gives each group a team name from a list of constellations. Visitors never enter anything.
+  - Each entry holds a team name, a score, a mode and a date. Nothing else is stored.
+  - The board starts empty each day. It is kept in the game page's own browser storage so it survives a reload, and the exhibit must work normally if that storage is empty or unavailable.
+  - If a group leaves mid-game, their score is saved and the wrap-up is skipped.
+- **SH-10 (MVP)** Staff lock. A `locked_mode` setting holds a mode id or null. When set, the lobby, red ring and finish spot are off, and the exhibit runs only that mode. When null, players choose. Switching mode from the panel without locking starts that mode once, and the lobby follows it.
+- **SH-11 (MVP)** Camera lost. The shell pauses the game, including its timers, and the host says it can't see the floor. If detections return within 30 s and people are still there, the game carries on. Otherwise the shell goes to `attract` when the camera returns, and no score is saved.
+- **SH-12 (MVP)** Joining and leaving during `playing` needs no shell reaction. Modes adjust to the people they see (G-3).
+- **SH-13 (MVP)** After a page reload the shell starts in `attract`. If people are on the floor it goes to the lobby without the tutorial, or to the locked mode.
+- **SH-14 (MVP)** Children as young as 4 can play with a parent. Every instruction is shown by a picture or animation that makes sense without reading. Words support it, for the parent to read aloud. Timers and counts have a visual form as well as a number.
+- **SH-15 (MVP)** Host character. A character speaks in short speech bubbles in every state. Its artwork and every line it says live in one place, so BLSC can change the animal, its name or the wording without touching other code.
+- **SH-15a (MVP)** Logos and credit. The attract state shows the full BLSC logo and "Built by" with the Digital Intent Learning Society logo. The BLSC microscope mark shows in a side strip during `intro` and `playing`. Logos are drawn as supplied: not recoloured, stretched or animated.
+- **SH-16 (Later)** Sound or a recorded voice for the host's lines.
+- **SH-17 (Later)** How it works as a shell experience: an animated walk-through of the steps from camera picture to marker, including how a machine learning detector differs once V-9 exists. Until then G-9 stays as it is.
+- **SH-18 (Later)** Player-adjustable options such as difficulty or number of rounds.
+
+### 7.10 Changes the modes need
+
+- **M-1 (MVP)** Every mode defines how it ends, what its score is, its fewest people and its one-line instruction. A mode may have no ending of its own and rely on the finish spot.
+- **M-2 (MVP)** Constellation: move the count and the instruction into the side strips. Its score is the number of constellations completed. It has no ending of its own. It must not place a star within reach of the finish spot.
+- **M-3 (MVP)** States of matter becomes a challenge. It names a target state ("Become a solid"), counts down, and gives more points the sooner the group reaches and holds it. The next target is always different from the state the group is in. It has a fixed number of rounds and then finishes. It needs at least 2 people. The targets must be reachable on the current floor size with the current number of people.
 
 ## 8. Non-functional summary
 
@@ -237,6 +288,11 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 5. ~~Licence for the repository.~~ Resolved: Apache-2.0 (O-3).
 6. Who maintains the exhibit after handover.
 7. Credit and signage terms with BLSC.
+8. BLSC's approval of the exhibit name and the host character. The axolotl in the screen images is a placeholder.
+9. Whether the red ring works with real visitors (SH-5). It needs a playtest.
+10. Whether today's best is fair for Constellation, which has no time limit (M-2). A time limit is the likely fix.
+11. Whether the exhibit can have sound (SH-16).
+12. Delay between moving and seeing it on the wall. The dwell and timer lengths depend on it.
 
 ## 12. Glossary
 
@@ -244,5 +300,10 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **Background subtraction**: a rule-based detector that compares each frame to a saved image of the empty floor.
 - **Calibration**: the mapping from camera image coordinates to floor coordinates, computed from the tape corners.
 - **Mode**: one game the floor can run.
+- **Shell**: the layer of the game page around the modes (section 7.9).
+- **Lobby**: the shell state where players pick a game.
+- **Dwell**: choosing something by standing on it until it fills.
+- **P1**: the player wearing the red ring in the lobby. A role, not an identity.
+- **Host**: the character who speaks for the exhibit.
 - **Attract mode**: what the wall shows when nobody is playing.
 - **How-it-works view**: a display that shows what the computer detects.

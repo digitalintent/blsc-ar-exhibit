@@ -45,6 +45,7 @@ Video is processed on the exhibit computer and nowhere else. Frames are never sa
 ## Documentation
 
 - [`SPEC.md`](SPEC.md): what we're building and why (requirements).
+- [`docs/shell-design.md`](docs/shell-design.md): how the shell around the games looks, with screen images.
 - [`AGENTS.md`](AGENTS.md): how we work, for humans and AI agents. Includes setup and commands.
 
 ## Licence
