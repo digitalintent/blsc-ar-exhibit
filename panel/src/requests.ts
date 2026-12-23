@@ -8,7 +8,9 @@ import type { Overview } from "./status.ts";
 export type Request =
   | { kind: "mode"; id: string }
   | { kind: "detector"; id: string }
-  | { kind: "explain"; on: boolean };
+  | { kind: "explain"; on: boolean }
+  | { kind: "end" }
+  | { kind: "lobby" };
 
 /** How long to wait before telling staff that nothing happened. */
 export const REQUEST_TIMEOUT_MS = 4000;
@@ -22,6 +24,10 @@ export function isDone(request: Request, view: Overview): boolean {
       return view.vision.status?.detector === request.id;
     case "explain":
       return view.game.status?.explain_view === request.on;
+    case "end":
+      return view.game.connected && view.game.status?.shell_state !== "playing";
+    case "lobby":
+      return view.game.status?.shell_state === "lobby";
   }
 }
 

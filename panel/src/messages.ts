@@ -19,6 +19,16 @@ export function resetMode(): MessageOf<"reset_mode"> {
   return createMessage("reset_mode", {});
 }
 
+/** End the current game (P-9). */
+export function endGame(): MessageOf<"end_game"> {
+  return createMessage("end_game", {});
+}
+
+/** Take the exhibit to the lobby (P-9). */
+export function goToLobby(): MessageOf<"go_to_lobby"> {
+  return createMessage("go_to_lobby", {});
+}
+
 /** Show or hide the how-it-works view (P-2, G-9). */
 export function setExplainView(enabled: boolean): MessageOf<"set_explain_view"> {
   return createMessage("set_explain_view", { enabled });

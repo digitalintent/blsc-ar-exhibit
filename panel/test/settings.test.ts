@@ -4,6 +4,7 @@ import { updateSettings } from "../src/messages.ts";
 import {
   changedSettings,
   changeField,
+  lockChoices,
   readForm,
   toForm,
   type SettingsForm,
@@ -16,8 +17,9 @@ const form = (changes: Partial<SettingsForm> = {}): SettingsForm => ({
 
 describe("settings form", () => {
   it("round-trips the server's settings", () => {
-    const { locked_mode: _lock, finish_spot: _spot, ...covered } = DEFAULT_SETTINGS;
-    expect(readForm(toForm(DEFAULT_SETTINGS))).toEqual({ ok: true, settings: covered });
+    for (const settings of [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, locked_mode: "dots" }]) {
+      expect(readForm(toForm(settings))).toEqual({ ok: true, settings });
+    }
   });
 
   it("reports every invalid field with a clear message", () => {
@@ -129,6 +131,31 @@ describe("changing one field", () => {
     expect(changeField(DEFAULT_SETTINGS, "threshold", "900")).toEqual({
       ok: false,
       error: "Enter a number from 1 to 255.",
+    });
+  });
+});
+
+describe("the mode lock", () => {
+  const modes = [{ id: "dots", name: "Dots" }];
+
+  it("offers every mode, and letting visitors choose", () => {
+    expect(lockChoices(modes, null).map((choice) => choice.value)).toEqual(["", "dots"]);
+    expect(lockChoices(modes, "dots")).toHaveLength(2);
+  });
+
+  it("still shows a lock on a mode the game doesn't have", () => {
+    expect(lockChoices(modes, "gone").at(-1)).toMatchObject({ value: "gone" });
+  });
+
+  it("locks and unlocks", () => {
+    const locked = { ...DEFAULT_SETTINGS, locked_mode: "dots" };
+    expect(changeField(DEFAULT_SETTINGS, "locked_mode", "dots")).toEqual({
+      ok: true,
+      change: { locked_mode: "dots" },
+    });
+    expect(changeField(locked, "locked_mode", "")).toEqual({
+      ok: true,
+      change: { locked_mode: null },
     });
   });
 });

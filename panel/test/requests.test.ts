@@ -13,6 +13,7 @@ const view: Overview = {
       ok: true,
       mode: "dots",
       explain_view: false,
+      shell_state: "playing",
     }),
   },
   vision: {
@@ -34,6 +35,15 @@ describe("requests", () => {
     expect(isDone({ kind: "detector", id: "dark_blobs" }, view)).toBe(false);
     expect(isDone({ kind: "explain", on: false }, view)).toBe(true);
     expect(isDone({ kind: "explain", on: true }, view)).toBe(false);
+  });
+
+  it("ending a game and going to the lobby follow the shell", () => {
+    expect(isDone({ kind: "end" }, view)).toBe(false);
+    expect(isDone({ kind: "lobby" }, view)).toBe(false);
+    const status = { ...view.game.status!, shell_state: "lobby" as const };
+    const inLobby = { ...view, game: { connected: true, status } };
+    expect(isDone({ kind: "end" }, inLobby)).toBe(true);
+    expect(isDone({ kind: "lobby" }, inLobby)).toBe(true);
   });
 
   it("are never done while nothing is known", () => {

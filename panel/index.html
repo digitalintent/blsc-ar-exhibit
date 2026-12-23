@@ -38,10 +38,23 @@
         <div id="modes" class="choices"></div>
         <p id="modes-empty" class="hint" hidden>The game hasn't listed any modes yet.</p>
         <button id="reset-mode" type="button">Restart this mode</button>
+        <button id="end-game" type="button">End this game</button>
+        <button id="go-to-lobby" type="button">Go to the lobby</button>
+        <div class="staff field">
+          <label for="locked_mode">Who picks the game</label>
+          <select id="locked_mode"></select>
+          <p class="hint">Locking to one game skips the lobby and starts that game now.</p>
+          <p class="note" data-note-for="locked_mode"></p>
+        </div>
         <div class="staff field">
           <label for="tutorial">Tutorial for each new group</label>
           <select id="tutorial"></select>
           <p class="note" data-note-for="tutorial"></p>
+        </div>
+        <div class="staff field">
+          <label for="finish_spot">Finish spot in the corner of the floor</label>
+          <select id="finish_spot"></select>
+          <p class="note" data-note-for="finish_spot"></p>
         </div>
         <div class="staff field">
           <label for="floor_choices">Choosing by standing in circles</label>

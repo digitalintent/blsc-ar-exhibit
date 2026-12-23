@@ -33,6 +33,7 @@ import {
   FIELDS,
   FLOOR_ROTATION_CHOICES,
   LIVE_IMAGE_CHOICES,
+  lockChoices,
   ON_OFF_CHOICES,
   toForm,
   TRACK_POINT_CHOICES,
@@ -95,6 +96,8 @@ const page = {
   modes: $("modes"),
   modesEmpty: $("modes-empty"),
   resetMode: $<HTMLButtonElement>("reset-mode"),
+  endGame: $<HTMLButtonElement>("end-game"),
+  goToLobby: $<HTMLButtonElement>("go-to-lobby"),
   explainToggle: $<HTMLButtonElement>("explain-toggle"),
   visionReason: $("vision-reason"),
   detectors: $("detectors"),
@@ -125,6 +128,7 @@ fillSelect("live_image", LIVE_IMAGE_CHOICES);
 fillSelect("floor_rotation", FLOOR_ROTATION_CHOICES);
 fillSelect("track_point", TRACK_POINT_CHOICES);
 fillSelect("tutorial", ON_OFF_CHOICES);
+fillSelect("finish_spot", ON_OFF_CHOICES);
 fillSelect("floor_choices", ON_OFF_CHOICES);
 
 // ---------------------------------------------------------------------------
@@ -299,6 +303,14 @@ function renderControls(): void {
     (id) => ask({ kind: "mode", id }, send.setMode(id)),
   );
   page.resetMode.disabled = !controls.game.enabled;
+  const showing = view.game.status?.shell_state;
+  page.endGame.disabled = !controls.game.enabled || showing !== "playing";
+  page.endGame.classList.toggle("waiting", requests.has("end"));
+  // There's no lobby while a mode is locked or the camera is lost.
+  const lobbyPossible = settings?.locked_mode == null && showing !== "camera_lost";
+  page.goToLobby.disabled = !controls.game.enabled || !lobbyPossible || showing === "lobby";
+  page.goToLobby.classList.toggle("waiting", requests.has("lobby"));
+  renderLockChoices();
 
   const explain = requests.get("explain");
   const explainOn = view.game.status?.explain_view === true;
@@ -365,6 +377,18 @@ function renderChoices(
     button.firstElementChild!.textContent = choice.label + suffix;
     button.lastElementChild!.textContent = choice.detail;
   });
+}
+
+/** The lock's dropdown lists the game's modes, so it's refilled when they change. */
+function renderLockChoices(): void {
+  const choices = lockChoices(view.game.status?.modes ?? [], settings?.locked_mode ?? null);
+  const select = field("locked_mode");
+  const key = JSON.stringify(choices);
+  if (select.dataset.key === key) return;
+  select.dataset.key = key;
+  select.replaceChildren();
+  fillSelect("locked_mode", choices);
+  select.value = settings?.locked_mode ?? "";
 }
 
 function renderCorners(): void {
@@ -480,6 +504,14 @@ for (const name of FIELDS) {
 
 confirmOnButton(page.resetMode, "Click again to restart the game", () => {
   if (sendMessage(send.resetMode())) toast("Restart sent to the game.");
+});
+
+confirmOnButton(page.endGame, "Click again to end the game", () => {
+  ask({ kind: "end" }, send.endGame());
+});
+
+confirmOnButton(page.goToLobby, "Click again to go to the lobby", () => {
+  ask({ kind: "lobby" }, send.goToLobby());
 });
 
 confirmOnButton(page.relearn, "Is the floor empty? Click again", () => {
