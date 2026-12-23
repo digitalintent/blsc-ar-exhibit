@@ -124,7 +124,7 @@ export default class ConstellationScene extends ModeScene {
 
   protected override report(): ModeReport {
     const { completed, finished, secondsLeft, phase } = this.logic;
-    const heading =
+    const result =
       completed === 0
         ? "Lovely stargazing!"
         : `${completed} ${completed === 1 ? "sky" : "skies"} finished!`;
@@ -133,12 +133,13 @@ export default class ConstellationScene extends ModeScene {
       time: { left: secondsLeft, total: GAME_SECONDS },
       score: { label: "Skies", value: completed },
       hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
-      ...(finished && { finished: { heading } }),
+      result,
+      finished,
     };
   }
 
   updateMode(dt: number): void {
-    this.logic.update(this.people, dt, this.floorSize);
+    this.logic.update(this.people, dt, this.floorSize, this.finishSpot);
 
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;

@@ -27,6 +27,7 @@ export const info: ModeInfo = {
   description: "Spread out to be a gas, move closer to be a liquid, huddle up to freeze solid.",
   instruction: "Spread out, or huddle up close",
   fewestPeople: 2,
+  finishSpot: false, // it's short, and spreading out sends people into the corners
 };
 
 // ---------------------------------------------------------------------------

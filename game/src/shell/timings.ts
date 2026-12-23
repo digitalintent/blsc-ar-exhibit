@@ -29,6 +29,8 @@ export const FIRST_DETECTIONS_WITHIN_SECONDS = 5;
 
 /** Standing in a circle this long chooses it. It drains at the same speed. */
 export const DWELL_SECONDS = 2;
+/** Ending a game takes longer, so nobody does it by walking past. */
+export const FINISH_DWELL_SECONDS = 4;
 /** The red ring goes back to its spot after losing its wearer for this long. */
 export const RING_LOST_SECONDS = 2;
 

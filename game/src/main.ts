@@ -38,6 +38,7 @@ const sceneControl: SceneControl = {
     const data: ModeSceneData = {
       floor,
       stage: controller.stage,
+      finishSpot: () => controller.finishArea,
       onReport: (report) => (controller.report = report),
     };
     game.scene.start(id, data); // restarts it if it's already running

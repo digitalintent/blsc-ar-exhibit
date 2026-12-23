@@ -90,7 +90,8 @@ export default class StatesOfMatterScene extends ModeScene {
     return {
       time: { left, total: GAME_SECONDS },
       hostLine: this.logic.presence === "alone" ? "Bring a friend!" : "Move closer, or spread out!",
-      ...(left <= 0 && { finished: { heading: "Great mixing!" } }),
+      result: "Great mixing!",
+      finished: left <= 0,
     };
   }
 

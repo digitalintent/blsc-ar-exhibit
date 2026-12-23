@@ -10,10 +10,12 @@ import type { FloorPoint } from "../calibration.ts";
 import type { GameController } from "../controller.ts";
 import type { ModeInfo, ModePicture } from "../modes/api.ts";
 import { BRAND, WEIGHT } from "../theme.ts";
+import { FINISH_DRAWN_METRES } from "./finish.ts";
 import { LINES, type Pose } from "./host/host.ts";
 import type { Painter } from "./Painter.ts";
 import { attract } from "./screens/attract.ts";
 import { lobby } from "./screens/lobby.ts";
+import { drawDashedCircle } from "./screens/shapes.ts";
 import { tutorial } from "./screens/tutorial.ts";
 import type { ShellState } from "./state.ts";
 import { WRAP_UP_SECONDS } from "./timings.ts";
@@ -74,7 +76,7 @@ const intro: Screen = {
 };
 
 const wrapUp: Screen = {
-  heading: ({ controller }) => controller.report.finished?.heading ?? "Well played!",
+  heading: ({ controller }) => controller.report.result ?? "Well played!",
   says: () => LINES.wrapUp,
   pose: "happy",
   drawFloor({ controller, paint, floor, height }) {
@@ -139,12 +141,30 @@ const cameraLost: Screen = {
   },
 };
 
-/** During a game the mode draws the floor, so there's nothing to do here. */
+/** During a game the mode draws the floor. The shell only adds the finish spot. */
 const playing: Screen = {
   heading: () => "",
   says: ({ controller }) => controller.report.hostLine ?? LINES.playing,
   pose: "talking",
-  drawFloor: () => {},
+  drawFloor(view) {
+    const { controller, paint, height, toScreen, pixels } = view;
+    const spot = controller.finishSpot;
+    if (!spot) return;
+    const { x, y } = toScreen(spot);
+    const g = paint.shapes;
+    g.fillStyle(BRAND.black, 0.45); // so the word reads over any game
+    g.fillCircle(x, y, pixels(FINISH_DRAWN_METRES));
+    drawDashedCircle(view, { ...spot, radius: FINISH_DRAWN_METRES }, BRAND.white, 18);
+    const { progress } = controller.finish;
+    if (progress > 0) {
+      g.lineStyle(pixels(0.04), BRAND.yellow, 1);
+      g.beginPath();
+      g.arc(x, y, pixels(FINISH_DRAWN_METRES), -Math.PI / 2, -Math.PI / 2 + progress * 2 * Math.PI);
+      g.strokePath();
+    }
+    const size = Math.min(height * 0.042, pixels(0.08));
+    paint.text("Finish", x, y, { size, colour: BRAND.white });
+  },
 };
 
 export const SCREENS: Record<ShellState, Screen> = {
