@@ -42,13 +42,20 @@ This starts the server, vision and the kiosk browser showing the game fullscreen
 
 `pnpm exhibit --no-browser` runs without the browser.
 
+Two faults don't stop a program, so they're handled separately:
+
+- **The game page crashes** (the browser shows an error instead of the game). After about 30 s without the game, the browser is closed and opened again. This needs the browser that `pnpm exhibit` opens, so it doesn't happen with `--no-browser`. While testing on the workstation, don't leave a second game window open there: it hides a crash.
+- **The camera stops answering** (a driver fault; unplugging the camera is handled without this). After about 30 s, vision exits and is started again.
+
+**Camera pictures on the projector.** If how-it-works shows the camera picture, only the game on the workstation itself gets it: the one `pnpm exhibit` opens, or a browser there at `http://localhost:8080`. A game page opened on another device keeps waiting for a picture. Don't put a proxy or port forward in front of the server: everyone coming through it would look like the workstation.
+
 ## 4. Logs
 
 Logs are in `data/logs/` (or `LOG_DIR`), one file per part:
 
 | File             | What's in it                                                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `supervisor.log` | Every start, exit (with exit code or signal) and restart, for all parts. Start here.                                                  |
+| `supervisor.log` | Every start, exit (with exit code or signal) and restart, for all parts, and why it restarted a browser. Start here.                  |
 | `server.log`     | Connects and disconnects, staff commands, settings changes, logins, game mode changes, any component reporting a problem, and errors. |
 | `vision.log`     | Camera problems, detector changes, connection to the server, and errors.                                                              |
 | `browser.log`    | The game's console messages and page errors, plus the browser's own messages.                                                         |

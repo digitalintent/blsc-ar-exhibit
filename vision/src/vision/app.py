@@ -45,6 +45,8 @@ SIMULATED_DETECTOR = "simulated"
 STATUS_EVERY_SECONDS = 1.0
 # How long to wait for a frame to look for corners in before giving up.
 CORNERS_WAIT_SECONDS = 3.0
+# How often to check that the camera driver is still answering.
+HUNG_CHECK_SECONDS = 1.0
 
 
 class VisionApp:
@@ -349,8 +351,28 @@ def describe_marks(marks: Sequence[TapeMark]) -> str:
     return "; ".join(f"{m.kind} at {m.x:.0%}, {m.y:.0%}" for m in marks) or "none"
 
 
+class CameraHung(Exception):
+    """The camera driver stopped answering. Only a fresh process can recover."""
+
+
 async def run(app: VisionApp, server_url: str) -> None:
-    """Connect to the server and keep reporting. Reconnects forever (SPEC.md C-1)."""
+    """Connect to the server and keep reporting. Reconnects forever (SPEC.md C-1).
+
+    Only returns by raising `CameraHung`.
+    """
+    reporting = asyncio.create_task(_report(app, server_url))
+    try:
+        # Watched from here, not from the connection, so it works with the server down too.
+        while not reporting.done():
+            if getattr(app.source, "hung", False):
+                raise CameraHung(f"{app.source.description} has stopped answering")
+            await asyncio.wait([reporting], timeout=HUNG_CHECK_SECONDS)
+        await reporting
+    finally:
+        reporting.cancel()
+
+
+async def _report(app: VisionApp, server_url: str) -> None:
     # Iterating over connect() reconnects automatically, with backoff.
     async for connection in connect(server_url, open_timeout=5):
         log.info("Connected to %s", server_url)

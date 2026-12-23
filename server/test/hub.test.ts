@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type Message } from "@blsc/contract";
-import { Hub, type Connection } from "../src/hub.ts";
+import { GAME_SILENT_AFTER_SECONDS, Hub, type Connection } from "../src/hub.ts";
 import { ConfigStore } from "../src/store.ts";
 
 /** A pretend client connection that records everything sent to it. */
@@ -47,9 +47,9 @@ let hub: Hub;
 let store: ConfigStore;
 let logs: string[];
 
-function connectAs(component: string): FakeConnection {
+function connectAs(component: string, { onThisComputer = true } = {}): FakeConnection {
   const connection = new FakeConnection();
-  hub.addClient(connection);
+  hub.addClient(connection, { onThisComputer });
   hub.receive(connection, JSON.stringify({ v: 0, type: "hello", component }));
   connection.received = []; // ignore anything sent while joining
   return connection;
@@ -104,6 +104,19 @@ describe("relaying", () => {
 
     expect(game.types()).toEqual(["set_mode", "set_explain_view"]);
     expect(vision.types()).toEqual(["set_detector", "set_explain_view"]);
+  });
+
+  it("sends no explain frames to a game page that isn't on this computer (SPEC.md P-6)", () => {
+    const vision = connectAs("vision");
+    const elsewhere = connectAs("game", { onThisComputer: false });
+
+    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    hub.receive(vision, JSON.stringify(DETECTIONS));
+
+    expect(elsewhere.types()).toEqual(["detections"]);
+    expect(logs).toContain(
+      "game is from another computer or website, so it gets no camera pictures",
+    );
   });
 
   it("sends explain frames to the game and logged-in panels only (SPEC.md P-6)", () => {
@@ -396,5 +409,56 @@ describe("logging for diagnosing problems later (SPEC.md R-5)", () => {
       'panel sent set_mode {"mode":"constellation"}',
       "panel sent relearn_background {}",
     ]);
+  });
+});
+
+describe("how-it-works (SPEC.md C-4a)", () => {
+  const set = (enabled: boolean) => JSON.stringify({ v: 0, type: "set_explain_view", enabled });
+
+  /** What a component is told about how-it-works when it connects. */
+  function toldOnConnect(component: string): boolean[] {
+    const connection = new FakeConnection();
+    hub.addClient(connection);
+    hub.receive(connection, JSON.stringify({ v: 0, type: "hello", component }));
+    return connection.received.flatMap((m) => (m.type === "set_explain_view" ? [m.enabled] : []));
+  }
+
+  it("tells vision and the game whether it is on when they connect", () => {
+    const panel = connectAs("panel");
+    for (const enabled of [true, false]) {
+      hub.receive(panel, set(enabled));
+      expect(toldOnConnect("vision")).toEqual([enabled]);
+      expect(toldOnConnect("game")).toEqual([enabled]);
+    }
+  });
+
+  it("is off after a server restart, and not told to panels or tools", () => {
+    expect(toldOnConnect("game")).toEqual([false]);
+    expect(toldOnConnect("panel")).toEqual([]);
+    expect(toldOnConnect("tool")).toEqual([]);
+  });
+});
+
+describe("hasLocalGame (SPEC.md R-2)", () => {
+  it("is true only while a game page on this computer keeps talking", () => {
+    let now = 1000;
+    hub = new Hub(store, { now: () => now, log: () => {} });
+    connectAs("game", { onThisComputer: false });
+    connectAs("panel");
+    expect(hub.hasLocalGame()).toBe(false);
+
+    const game = connectAs("game");
+    expect(hub.hasLocalGame()).toBe(true);
+
+    now += GAME_SILENT_AFTER_SECONDS + 1;
+    expect(hub.hasLocalGame()).toBe(false);
+    hub.receive(
+      game,
+      JSON.stringify({ v: 0, type: "status", t: now, component: "game", ok: true }),
+    );
+    expect(hub.hasLocalGame()).toBe(true);
+
+    hub.removeClient(game);
+    expect(hub.hasLocalGame()).toBe(false);
   });
 });

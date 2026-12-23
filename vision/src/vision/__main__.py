@@ -4,8 +4,9 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import os
 
-from vision.app import VisionApp, run
+from vision.app import CameraHung, VisionApp, run
 from vision.camera import CameraSource, OpenCapture, list_cameras, open_camera
 from vision.detectors import DEFAULT_DETECTOR, detector_names
 from vision.simulated import SimulatedFloor
@@ -88,6 +89,12 @@ def main(argv: list[str] | None = None, open_capture: OpenCapture = open_camera)
         app = VisionApp(source, args.rate, detector=args.detector)
         with contextlib.suppress(KeyboardInterrupt):
             asyncio.run(run(app, args.server))
+    except CameraHung as error:
+        logging.getLogger("vision").error("%s. Exiting, so vision can be started again.", error)
+        logging.shutdown()
+        # Leave at once: a normal exit would try to tidy up a camera that is
+        # stuck, and could get stuck too. The supervisor restarts us (R-2).
+        os._exit(1)
     finally:
         if not isinstance(source, SimulatedFloor):
             source.close()  # let go of the camera, and unlock its controls

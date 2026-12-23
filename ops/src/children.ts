@@ -7,6 +7,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { kioskArgs } from "./browser.ts";
 import type { ExhibitConfig } from "./config.ts";
 import type { ChildSpec } from "./supervisor.ts";
+import type { Presence } from "./watch.ts";
+
+/**
+ * The game page reconnects within seconds of a reload or a server restart, so
+ * half a minute without it means it isn't coming back by itself. A browser
+ * that has only just started gets longer, for a slow computer.
+ */
+export const GAME_MISSING_MS = 30_000;
+export const GAME_STARTUP_MS = 120_000;
+const GAME_CHECK_EVERY_MS = 5_000;
 
 export function serverChild(config: ExhibitConfig): ChildSpec {
   return {
@@ -54,7 +64,36 @@ export function browserChild(config: ExhibitConfig, browser: string): ChildSpec 
     env: config.env,
     // Open the game only once the server answers, or the page would show an error.
     beforeStart: (signal) => waitForServer(gameUrl, signal),
+    // A crashed page leaves the browser running, so ask the server about the page.
+    watch: {
+      what: "the game page",
+      check: (signal) => gamePresence(config.localUrl, signal),
+      everyMs: GAME_CHECK_EVERY_MS,
+      missingMs: GAME_MISSING_MS,
+      startupMs: GAME_STARTUP_MS,
+    },
   };
+}
+
+/**
+ * Whether the server has the game page. "unknown" if the server doesn't answer
+ * properly: that's the server's problem, and restarting the browser won't help.
+ */
+export async function gamePresence(
+  localUrl: string,
+  signal: AbortSignal,
+  timeoutMs = 2_000,
+): Promise<Presence> {
+  try {
+    const response = await fetch(`${localUrl}/health`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+    });
+    const { game } = (await response.json()) as { game?: unknown };
+    if (!response.ok || typeof game !== "boolean") return "unknown";
+    return game ? "present" : "missing";
+  } catch {
+    return "unknown";
+  }
 }
 
 /** Resolve once anything answers at `url`. Rejects if `signal` aborts first. */

@@ -2,6 +2,16 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: Running unattended
+
+**Camera pictures go to a game page only if it's on the server's computer.** Before, anything that said it was the game got them. The connection must come from this computer, and a web page that opens it must also come from this computer (`server/src/local.ts`). This needs no password or setting. It doesn't stop programs or other users on the computer, pages from other ports there, or anything that forwards connections through it (a proxy, a port forward, `vite --host`). Panels still need the password, and #31 is unchanged.
+
+**The supervisor restarts the browser when the game page has been gone for 30 s.** A crashed page leaves the browser running. The server answers `GET /health` with whether the game on its computer has sent anything in the last 10 s. It's plain HTTP, so the message contract doesn't change. Nothing happens if the server doesn't answer. A browser that has just started gets 2 minutes. A page that has never connected since the supervisor started is left alone, so a broken setup isn't restarted for ever. The catch: a page that crashes while first loading after boot isn't recovered.
+
+**The server remembers whether how-it-works is on** and tells the game and vision when they connect. It isn't saved, so it's off after a server restart.
+
+**Vision exits if one camera call takes over 30 s.** A stuck driver call can't be interrupted, and the process otherwise looks healthy. Unplugging doesn't do this: reads fail quickly and vision keeps retrying. Under `pnpm dev:camera` or `pnpm start`, which don't restart anything, this now stops everything.
+
 ## 2026-12-23: Leaving ends the game
 
 **There's no finish spot any more. Walking off the floor ends a game.** Reed's call after playing it: leaving is what people do anyway, so it needs no explaining. The spot also took a corner of a small floor away from the games, and someone waiting there could end the game by accident. `SPEC.md` SH-8 now describes leaving.
