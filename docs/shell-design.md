@@ -2,7 +2,7 @@
 
 How the shell looks and behaves on the wall. The rules are in [`SPEC.md`](../SPEC.md) section 7.9. Everything here is flexible (`SPEC.md` section 3): use judgment, and change it when the wall or the visitors show it's wrong.
 
-The images in `shell/` are mockups at 1280 × 720 for a 2.2 × 1.8 m floor. Match their layout, proportions and feel. Lay everything out from the screen and floor size, because both will change.
+The images in `images/shell/` are mockups at 1280 × 720 for a 2.2 × 1.8 m floor. Match their layout, proportions and feel. Lay everything out from the screen and floor size, because both will change.
 
 ## Build order
 
@@ -44,21 +44,21 @@ Use `BRAND` in `game/src/theme.ts`: yellow `#F7DB02`, navy `#213E80`, deep navy 
 
 ## Screens
 
-| State         | Image                        | Panel or strips                                       | Floor                                                            |
-| ------------- | ---------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| `attract`     | [1](shell/1-attract.png)     | Exhibit name. "Come and play!"                        | BLSC logo, "Step onto the floor", credit, wandering footprints   |
-| `tutorial`    | [2](shell/2-tutorial.png)    | "That dot is you". Walk, then stand in the circle     | Markers with short trails, one circle, a skip circle             |
-| `lobby`       | [3](shell/3-lobby.png)       | "Pick a game". Grab the ring, then stand on a game    | Game circles showing each game's world, red ring spot            |
-| `intro`       | [4](shell/4-game-intro.png)  | "Ready?"                                              | Game name, one line, an animation of markers doing it            |
-| `playing`     | [5](shell/5-in-game.png)     | Left: goal, picture, host. Right: timer, score, round | The game and the finish spot                                     |
-| `wrap_up`     | [6](shell/6-wrap-up.png)     | Result and praise by team name                        | Today's best three, the score as pictures, a bar until the lobby |
-| `camera_lost` | [7](shell/7-camera-lost.png) | "I can't see the floor. Back soon!"                   | A closed eye, host asleep                                        |
+| State         | Image                               | Panel or strips                                       | Floor                                                            |
+| ------------- | ----------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `attract`     | [1](images/shell/1-attract.png)     | Exhibit name. "Come and play!"                        | BLSC logo, "Step onto the floor", credit, wandering footprints   |
+| `tutorial`    | [2](images/shell/2-tutorial.png)    | "That dot is you". Walk, then stand in the circle     | Markers with short trails, one circle, a skip circle             |
+| `lobby`       | [3](images/shell/3-lobby.png)       | "Pick a game". Grab the ring, then stand on a game    | Game circles showing each game's world, red ring spot            |
+| `intro`       | [4](images/shell/4-game-intro.png)  | "Ready?"                                              | Game name, one line, an animation of markers doing it            |
+| `playing`     | [5](images/shell/5-in-game.png)     | Left: goal, picture, host. Right: timer, score, round | The game and the finish spot                                     |
+| `wrap_up`     | [6](images/shell/6-wrap-up.png)     | Result and praise by team name                        | Today's best three, the score as pictures, a bar until the lobby |
+| `camera_lost` | [7](images/shell/7-camera-lost.png) | "I can't see the floor. Back soon!"                   | A closed eye, host asleep                                        |
 
 In the lobby, the bubble follows what's happening: how to get the ring when nobody has it, then where to stand once someone does. If a group isn't among today's best three, show their own row under the third.
 
 ## Logos and credit
 
-Files are in `game/src/assets/logos/`.
+Files are in `game/public/assets/logos/`.
 
 | File                           | Where                                                                 | Size                                                                   |
 | ------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
