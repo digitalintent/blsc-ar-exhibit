@@ -4,7 +4,7 @@
  *
  * HOW TO WRITE A MODE
  *
- * A mode is one folder, `game/src/modes/<id>/`, with two files. The game
+ * A mode is one folder, `game/src/modes/<id>/`, with two or three files. The game
  * finds it by itself: adding a mode changes no other file. See `dots/` for
  * a small, complete example.
  *
@@ -48,8 +48,9 @@
  */
 import type * as Phaser from "phaser";
 import type { FloorPoint, FloorSize } from "../calibration.ts";
+import type { Circle } from "../shell/dwell.ts";
 
-export type { FloorPoint, FloorSize };
+export type { Circle, FloorPoint, FloorSize };
 
 export const MODE_CATEGORIES = ["cooperative", "competitive", "game", "puzzle"] as const;
 
@@ -71,12 +72,20 @@ export interface ModeInfo {
   fewestPeople?: number;
   /** Whether visitors can pick it in the lobby. Default true. Staff can always start it. */
   inLobby?: boolean;
+  /**
+   * Whether players can end it early on the finish spot. Default true. Turn it
+   * off for a short game that sends people into the corners.
+   */
+  finishSpot?: boolean;
 }
 
 /** What a mode tells the shell each frame while it's being played (SPEC.md SH-7, M-1). */
 export interface ModeReport {
-  /** What to aim for: a big word or two, with an optional smaller line above. */
-  goal?: { small?: string; big: string };
+  /**
+   * What to aim for: a big word or two, with an optional smaller line above
+   * and a small moving picture below, for those who can't read yet.
+   */
+  goal?: { small?: string; big: string; picture?: GoalPicture };
   /** The time limit, in seconds. */
   time?: { left: number; total: number };
   score?: { label: string; value: number };
@@ -84,8 +93,27 @@ export interface ModeReport {
   round?: { number: number; of: number };
   /** Something for the host to say, up to about eight words. */
   hostLine?: string;
-  /** Set once the game is over. The heading says how it went, and never scolds. */
-  finished?: { heading: string };
+  /** How it's going, as the wrap-up heading if the game ended now. It never scolds. */
+  result?: string;
+  /** True once the game is over. */
+  finished?: boolean;
+}
+
+/** Draws the goal in this colour, centred on x and y and within a square of this size. */
+export type GoalPicture = (
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  size: number,
+  time: number,
+  colour: number,
+) => void;
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A small moving picture of a game's world, for the lobby and the intro. */
@@ -99,6 +127,11 @@ export interface ModePicture {
    * `time` is in seconds, for slow movement.
    */
   draw(g: Phaser.GameObjects.Graphics, x: number, y: number, radius: number, time: number): void;
+  /**
+   * The score as a row of pictures for the wrap-up, for those who can't read
+   * numbers yet, inside this box in pixels. The background is already there.
+   */
+  drawScore?(g: Phaser.GameObjects.Graphics, box: Box, score: number): void;
 }
 
 /** A mode's rules, separate from drawing so they can be tested headless. */
@@ -109,6 +142,13 @@ export interface ModeLogic {
    * @param people Everyone on the floor now, in metres. No order, no ids.
    * @param dt Seconds since the last frame (about 1/60).
    * @param floor The floor size in metres.
+   * @param finishSpot The corner that ends the game, or null if there isn't
+   *   one. Don't put anything to stand on where the two could overlap.
    */
-  update(people: readonly FloorPoint[], dt: number, floor: FloorSize): void;
+  update(
+    people: readonly FloorPoint[],
+    dt: number,
+    floor: FloorSize,
+    finishSpot?: Circle | null,
+  ): void;
 }

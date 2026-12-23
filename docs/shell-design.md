@@ -12,9 +12,9 @@ A suggested order. Each step leaves the exhibit working, and can be one or more 
 2. **Tutorial and lobby.** The dwell circle, the tutorial, the lobby and the red ring. Try this on the real floor early, because the ring is the least proven idea.
 3. **Intro, finish spot and staff controls.** Includes the new settings and messages in `contract/`, and the panel controls (P-9).
 4. **States of matter challenge** (M-3).
-5. **Wrap-up and today's best** (SH-9). Until it exists, a finished game goes straight back to the lobby.
+5. **Wrap-up and today's best** (SH-9).
 
-Built so far: step 1, step 2, a simple intro and a simple wrap-up. Still to come: the finish spot, the rest of the panel controls (lock, end game, go to the lobby), a goal picture in the strips, the States of matter challenge and today's best.
+All five steps are built. Goal pictures and intro animations are simple first versions.
 
 ## Principles
 

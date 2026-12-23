@@ -4,7 +4,8 @@ import { FROZEN_AFTER_SECONDS, GameController, RELOAD_AFTER_SECONDS } from "../s
 import { Floor } from "../src/floor.ts";
 import type { FloorPoint, ModeInfo } from "../src/modes/api.ts";
 import { lobbyPlaces } from "../src/shell/lobby.ts";
-import { DWELL_SECONDS, INTRO_SECONDS } from "../src/shell/timings.ts";
+import { finishSpotOn } from "../src/shell/finish.ts";
+import { DWELL_SECONDS, FINISH_DWELL_SECONDS, INTRO_SECONDS } from "../src/shell/timings.ts";
 import { tutorialCircles } from "../src/shell/tutorial.ts";
 
 afterEach(() => {
@@ -100,7 +101,7 @@ describe("GameController", () => {
 
   it("ends the game when the mode says it has finished, and keeps the result", () => {
     const { controller, scenes, run } = playing();
-    controller.report = { score: { label: "Skies", value: 6 }, finished: { heading: "Six!" } };
+    controller.report = { score: { label: "Skies", value: 6 }, result: "Six!", finished: true };
     run(0.1, [MIDDLE]);
     expect(controller.shell.state).toBe("wrap_up");
     expect(controller.report.score?.value).toBe(6);
@@ -130,6 +131,64 @@ describe("GameController", () => {
     const { controller } = playing();
     controller.handle(createMessage("set_mode", { mode: "nope" }), 0);
     expect(controller.status()).toMatchObject({ mode: "test", shell_state: "playing" });
+  });
+
+  it("ends the game when someone stands on the finish spot long enough", () => {
+    const { controller, run } = playing();
+    const spot = finishSpotOn(DEFAULT_SETTINGS.floor);
+    run(FINISH_DWELL_SECONDS - 0.5, [spot]);
+    expect(controller.shell.state).toBe("playing");
+    run(1, [spot]);
+    expect(controller.shell.state).toBe("wrap_up");
+  });
+
+  it.each([
+    ["staff turned it off", { finish_spot: false }],
+    ["choosing on the floor is off", { floor_choices: false }],
+    ["a mode is locked", { locked_mode: "test" }],
+  ])("has no finish spot when %s", (_, change) => {
+    const { controller, run } = playing();
+    expect(controller.finishSpot).not.toBeNull();
+    const settings = { ...DEFAULT_SETTINGS, ...change };
+    controller.handle(createMessage("settings", { settings }), 0);
+    expect(controller.finishSpot).toBeNull();
+    expect(controller.finishArea).toBeNull();
+    run(FINISH_DWELL_SECONDS + 1, [finishSpotOn(DEFAULT_SETTINGS.floor)]);
+    expect(controller.shell.state).toBe("playing");
+  });
+
+  it("hides the finish spot under the how-it-works picture, but still keeps its corner clear", () => {
+    const { controller } = playing();
+    controller.handle(createMessage("set_explain_view", { enabled: true }), 0);
+    expect(controller.finishSpot).toBeNull();
+    expect(controller.finishArea).not.toBeNull();
+  });
+
+  it("saves a score when the game ends or its group leaves, but not when staff move on", () => {
+    const report = { score: { label: "Points", value: 6 } };
+    const ended = playing();
+    ended.controller.report = report;
+    ended.controller.shell.endGame();
+    expect(ended.controller.entry).toMatchObject({ mode: "test", score: 6 });
+
+    const left = playing();
+    left.controller.report = report;
+    left.run(DEFAULT_SETTINGS.attract_after_seconds + 1, []);
+    expect(left.controller.shell.state).toBe("attract");
+    expect(left.controller.best.board("test")).toHaveLength(1);
+
+    const moved = playing();
+    moved.controller.report = report;
+    moved.controller.shell.goToLobby();
+    expect(moved.controller.best.board("test")).toHaveLength(0);
+  });
+
+  it("doesn't put a group that scored nothing on the board", () => {
+    const { controller } = playing();
+    controller.report = { score: { label: "Points", value: 0 } };
+    controller.shell.endGame();
+    expect(controller.entry).toBeNull();
+    expect(controller.best.board("test")).toHaveLength(0);
   });
 
   it("pauses the game while the camera is lost, then carries on", () => {

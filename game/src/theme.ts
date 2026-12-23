@@ -37,6 +37,7 @@ export const BRAND = {
   /** The bright accent on blscs.org. */
   yellow: 0xf7db02,
   white: 0xffffff,
+  black: 0x000000,
   /** A light tint of the navy, for unfilled rings and rows. Not a logo colour. */
   paleNavy: 0xdce4f6,
 } as const;

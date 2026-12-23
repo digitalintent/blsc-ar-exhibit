@@ -9,9 +9,13 @@ import { ExplainView } from "./explain.ts";
 import type { Floor } from "./floor.ts";
 import type { ModeInfo, ModeReport } from "./modes/api.ts";
 import type { ScreenSize } from "./screen.ts";
+import { TodaysBest, type Entry } from "./shell/best.ts";
+import { anyoneIn, Dwell, type Circle } from "./shell/dwell.ts";
+import { finishSpotOn } from "./shell/finish.ts";
 import { Stage } from "./shell/layout.ts";
 import { Lobby } from "./shell/lobby.ts";
 import { Shell, type ShellState } from "./shell/state.ts";
+import { FINISH_DWELL_SECONDS } from "./shell/timings.ts";
 import { Tutorial } from "./shell/tutorial.ts";
 
 /** Starts and stops mode scenes. Separate from Phaser, so this can be tested. */
@@ -52,13 +56,19 @@ export class GameController {
   /** What visitors are doing in the tutorial and the lobby. New for each visit to them. */
   tutorial = new Tutorial();
   lobby = new Lobby();
+  finish = new Dwell(FINISH_DWELL_SECONDS);
   /** What the game being played last reported, kept for the wrap-up. */
   report: ModeReport = {};
+  readonly best: TodaysBest;
+  /** What the group that just played got on today's best, if they scored. */
+  entry: Entry | null = null;
   readonly modes: readonly ModeInfo[];
   /** The how-it-works view (G-9). */
   readonly explain = new ExplainView();
   /** Why the latest calibration or floor size was refused, by which one it was. */
   private readonly problems = new Map<string, string>();
+  /** Whether staff have the finish spot turned on (SH-8). */
+  private finishSpotOn = true;
   private readonly scenes: SceneControl;
   /** The mode whose scene exists now, playing or paused. */
   private running: string | null = null;
@@ -66,7 +76,13 @@ export class GameController {
   private lastFrameAt: number | undefined;
 
   /** @param modes Every mode there is, in lobby order. */
-  constructor(floor: Floor, modes: readonly ModeInfo[], scenes: SceneControl) {
+  constructor(
+    floor: Floor,
+    modes: readonly ModeInfo[],
+    scenes: SceneControl,
+    best = new TodaysBest(),
+  ) {
+    this.best = best;
     this.floor = floor;
     this.modes = modes;
     this.scenes = scenes;
@@ -79,6 +95,24 @@ export class GameController {
   /** The modes visitors can pick, in order. */
   get lobbyModes(): readonly ModeInfo[] {
     return this.modes.filter((mode) => mode.inLobby !== false);
+  }
+
+  /**
+   * The area of the finish spot during this game, or null if it has none.
+   * It keeps its place while how-it-works hides it, so modes don't move things.
+   */
+  get finishArea(): Circle | null {
+    const { mode, lockedMode, floorChoices } = this.shell;
+    const info = this.modes.find(({ id }) => id === mode);
+    const wanted = this.finishSpotOn && floorChoices && lockedMode === null;
+    return wanted && info?.finishSpot !== false ? finishSpotOn(this.floor.size) : null;
+  }
+
+  /** The finish spot if visitors can use it now, or null. */
+  get finishSpot(): Circle | null {
+    // The how-it-works picture covers that corner.
+    const usable = this.shell.state === "playing" && !this.explain.enabled;
+    return usable ? this.finishArea : null;
   }
 
   /** Act on one message from the server. `now` is in seconds. */
@@ -98,6 +132,7 @@ export class GameController {
         this.checked("Floor size", this.floor.setSize(message.settings.floor));
         this.checked("Floor rotation", this.floor.setRotation(message.settings.floor_rotation));
         this.shell.setAttractDelay(message.settings.attract_after_seconds);
+        this.finishSpotOn = message.settings.finish_spot;
         this.shell.setTutorial(message.settings.tutorial);
         this.shell.setFloorChoices(message.settings.floor_choices);
         this.shell.setLockedMode(message.settings.locked_mode);
@@ -139,7 +174,7 @@ export class GameController {
     this.stage.update(state === "intro" || state === "playing", this.floor.size, screen, dt);
   }
 
-  /** Whoever is standing in the tutorial's or the lobby's circles. */
+  /** Whoever is standing in a circle: the tutorial's, the lobby's or the finish spot. */
   private updateChoices(now: number, dt: number): void {
     const people = this.floor.peopleInsideTape(now);
     const size = this.floor.size;
@@ -149,13 +184,27 @@ export class GameController {
       const ids = this.lobbyModes.map((mode) => mode.id);
       const chosen = this.lobby.update(people, ids, (id) => this.shell.canChoose(id), size, dt);
       if (chosen) this.shell.chooseGame(chosen);
+    } else if (this.shell.state === "playing") {
+      const spot = this.finishSpot;
+      if (!spot) this.finish = new Dwell(FINISH_DWELL_SECONDS);
+      else if (this.finish.update(anyoneIn(people, spot), dt)) this.shell.endGame();
     }
+  }
+
+  private saveScore(): void {
+    const { mode } = this.shell;
+    const score = this.report.score?.value ?? 0;
+    // Nobody needs to see themselves last with nothing.
+    this.entry = mode !== null && score > 0 ? this.best.add(mode, score) : null;
   }
 
   /** The shell moved to another state: see "What a change means" in `shell/state.ts`. */
   private shellChanged(from: ShellState, to: ShellState): void {
     if (to === "tutorial" && from !== "camera_lost") this.tutorial = new Tutorial();
     if (to === "lobby") this.lobby = new Lobby();
+    // A game counts if it finished or its group walked off. Not if staff
+    // switched to something else, or the camera was lost for long (SH-9, SH-11).
+    if (from === "playing" && (to === "wrap_up" || to === "attract")) this.saveScore();
 
     const mode = this.shell.mode;
     if (to === "playing" && mode) {
@@ -164,6 +213,7 @@ export class GameController {
         return;
       }
       this.report = {};
+      this.finish = new Dwell(FINISH_DWELL_SECONDS);
       this.running = mode;
       this.scenes.start(mode);
     } else if (this.running && to === "camera_lost") {

@@ -15,44 +15,54 @@
  * The screen shows a cloud of small particles that copy whatever state the
  * group is in, and gather around the players.
  *
+ * The game is a challenge: get into the state it asks for, quickly. The
+ * rounds and points are in `challenge.ts`.
+ *
  * This file has the rules only (no Phaser), so they can be tested. The
  * drawing is in `scene.ts`.
  */
 import type { FloorPoint, FloorSize, ModeInfo, ModeLogic } from "../api.ts";
+import { Challenge } from "./challenge.ts";
 
 export const info: ModeInfo = {
   id: "states-of-matter",
   name: "States of matter",
   category: "cooperative",
-  description: "Spread out to be a gas, move closer to be a liquid, huddle up to freeze solid.",
+  description: "Become a solid, a liquid or a gas together, as fast as you can.",
   instruction: "Spread out, or huddle up close",
   fewestPeople: 2,
+  finishSpot: false, // it's short, and spreading out sends people into the corners
 };
 
 // ---------------------------------------------------------------------------
 // Tunable constants. Distances are in metres, times in seconds.
 // ---------------------------------------------------------------------------
 
-/** How long a game lasts, until it becomes a challenge with rounds (SPEC.md M-3). */
-export const GAME_SECONDS = 75;
-
-/** Closer than this (typical gap to your nearest neighbour) and the group is a solid. */
+/** Closer than this (typical gap to your nearest neighbour) and the group is a solid, with plenty of room. */
 export const SOLID_BELOW_M = 0.6;
 /** Further apart than this and the group is a gas, on a floor with plenty of room. */
 export const GAS_ABOVE_M = 1.5;
 /**
- * On a crowded floor nobody can stand 1.5 m apart, so the gas line comes
- * closer: it's at most this share of the gap people would have if they
+ * On a crowded floor nobody can stand 1.5 m apart, so both lines come
+ * closer: they're at most these shares of the gap people would have if they
  * spread out perfectly evenly over the floor.
  */
 export const GAS_SHARE_OF_EVEN_GAP = 0.8;
-/** But the gas line always stays at least this far above the solid line, so there's room to be a liquid. */
-export const MIN_LIQUID_BAND_M = 0.3;
+export const SOLID_SHARE_OF_EVEN_GAP = 0.65;
+/** But people can't stand much closer than this, so the solid line stops here. */
+export const CLOSEST_SOLID_LINE_M = 0.45;
+/** And the gas line stays at least this far above the solid line, so there's room to be a liquid. */
+export const MIN_LIQUID_BAND_M = 0.12;
+/** The most of the even gap that people manage to get, without standing in perfect rows. */
+export const REACHABLE_SHARE_OF_EVEN_GAP = 0.95;
 /**
  * Hysteresis: to change state, the gap has to go this far past a line.
  * Standing right on a line doesn't make the state flicker back and forth.
+ * It's less when the lines are close together: at most this share of the
+ * space between them.
  */
 export const HYSTERESIS_M = 0.08;
+export const HYSTERESIS_SHARE_OF_BAND = 0.25;
 /** How quickly the measured gap follows the players. Bigger is calmer but slower. */
 export const GAP_SMOOTHING_S = 0.5;
 /** Once the state has changed, it stays at least this long, so the screen can't flip back and forth. */
@@ -62,6 +72,11 @@ export const MIN_STATE_S = 1.5;
  * before we believe it. Stops a detection blink from changing anything.
  */
 export const PRESENCE_HOLD_S = 0.5;
+/**
+ * The camera can see people hugging as one person. If a group seems to turn
+ * into one person this close to its middle, it's still the group, huddled.
+ */
+export const HUDDLE_RADIUS_M = 0.5;
 /** The gap we use when there's nobody to be near (0 or 1 players). Always a gas. */
 export const LONELY_GAP_M = 2.5;
 
@@ -89,6 +104,13 @@ export const GAS_SPEED = 0.35;
 export const CALM_SPEED = 0.12;
 /** How much gas particles drift off a straight line (radians per √second). */
 export const GAS_WOBBLE = 0.2;
+/**
+ * Gas: this share of the particles escape over the edge, as a real gas
+ * escapes an open pan. They come back when the group condenses.
+ */
+export const ESCAPING_SHARE = 0.4;
+/** How far past the edge escaped particles wait. */
+export const ESCAPE_M = 0.15;
 
 /** Liquid: particles flow in a pool this big around each player. */
 export const LIQUID_RADIUS_M = 0.5;
@@ -127,6 +149,8 @@ export interface Particle {
   poolAngle: number;
   poolRadius: number;
   poolSwirl: number;
+  /** Gas: whether this one escapes. */
+  escapes: boolean;
   /** Solid: which lattice place this particle fills (an index into the lattice). */
   latticeSlot: number;
 }
@@ -151,7 +175,9 @@ export class StatesOfMatterLogic implements ModeLogic {
   /** Where the gap has to go to become a solid or a gas right now (metres). */
   solidLine = SOLID_BELOW_M;
   gasLine = GAS_ABOVE_M;
-  /** The particles to draw, in metres. */
+  hysteresis = HYSTERESIS_M;
+  readonly challenge: Challenge;
+  /** The particles to draw, in metres. Escaped ones are just off the floor. */
   readonly particles: Particle[] = [];
 
   private readonly random: () => number;
@@ -174,6 +200,7 @@ export class StatesOfMatterLogic implements ModeLogic {
 
   constructor(options: StatesOfMatterOptions = {}) {
     this.random = options.random ?? Math.random;
+    this.challenge = new Challenge(this.random);
     const count = Math.max(0, Math.floor(options.particleCount ?? PARTICLE_COUNT));
     this.lattice = hexLattice(count);
     for (let i = 0; i < count; i++) {
@@ -189,6 +216,7 @@ export class StatesOfMatterLogic implements ModeLogic {
         // The square root spreads particles evenly over the pool, not bunched in the middle.
         poolRadius: Math.sqrt(this.random()) * LIQUID_RADIUS_M,
         poolSwirl: LIQUID_SWIRL * (0.5 + this.random()),
+        escapes: i < count * ESCAPING_SHARE,
         latticeSlot: i,
       });
     }
@@ -202,7 +230,7 @@ export class StatesOfMatterLogic implements ModeLogic {
     this.time += dt;
     this.timeInState += dt;
 
-    this.updatePresence(players.length, dt);
+    this.updatePresence(this.isHuddle(players) ? 2 : players.length, dt);
     this.updateGap(players, dt);
     this.updateState();
     if (players.length > 0) {
@@ -214,6 +242,23 @@ export class StatesOfMatterLogic implements ModeLogic {
       };
     }
     this.moveParticles(players, dt);
+    this.challenge.update(
+      {
+        state: this.state,
+        timeInState: this.timeInState,
+        presence: this.presence,
+        reachable: reachableStates(this.groupSize, this.floor),
+      },
+      dt,
+    );
+  }
+
+  /** Whether the one person the camera sees is really the group, standing very close. */
+  private isHuddle(players: readonly FloorPoint[]): boolean {
+    const [only] = players;
+    if (!only || players.length > 1 || this.presence !== "group") return false;
+    const { x, y } = this.crystalCentre;
+    return this.state !== "gas" && Math.hypot(only.x - x, only.y - y) < HUDDLE_RADIUS_M;
   }
 
   private spreadParticlesOverFloor(): void {
@@ -245,6 +290,8 @@ export class StatesOfMatterLogic implements ModeLogic {
     if (players.length >= 2) {
       this.gapTarget = typicalGap(players);
       this.groupSize = players.length;
+    } else if (this.isHuddle(players)) {
+      this.gapTarget = 0;
     } else if (this.presence !== "group") {
       // Nobody, or one person: there's no one to be near, so it's a gas.
       this.gapTarget = LONELY_GAP_M;
@@ -256,12 +303,20 @@ export class StatesOfMatterLogic implements ModeLogic {
 
     // The gas line depends on how much room each person has. It uses the
     // group size we last measured, so a blink doesn't move it either.
-    this.solidLine = SOLID_BELOW_M;
-    this.gasLine = gasLineFor(this.groupSize, this.floor);
+    const lines = linesFor(this.groupSize, this.floor);
+    this.solidLine = lines.solid;
+    this.gasLine = lines.gas;
+    this.hysteresis = lines.hysteresis;
   }
 
   private updateState(): void {
-    const next = stateWithHysteresis(this.state, this.gap, this.solidLine, this.gasLine);
+    const next = stateWithHysteresis(
+      this.state,
+      this.gap,
+      this.solidLine,
+      this.gasLine,
+      this.hysteresis,
+    );
     if (next === this.state || this.timeInState < MIN_STATE_S) return;
     this.state = next;
     this.timeInState = 0;
@@ -287,8 +342,16 @@ export class StatesOfMatterLogic implements ModeLogic {
     }
   }
 
-  /** Gas: fly at one steady speed in nearly straight lines, and bounce off the walls. */
+  /**
+   * Gas: fly at one steady speed in nearly straight lines, and bounce off the
+   * walls. Some fly over them instead, and wait outside.
+   */
   private moveGas(particle: Particle, dt: number): void {
+    if (this.isOutside(particle)) {
+      particle.vx = 0;
+      particle.vy = 0;
+      return;
+    }
     const wantedSpeed = this.presence === "empty" ? CALM_SPEED : GAS_SPEED;
     let speed = Math.hypot(particle.vx, particle.vy);
     let heading = speed > 1e-6 ? Math.atan2(particle.vy, particle.vx) : this.random() * 2 * Math.PI;
@@ -343,8 +406,27 @@ export class StatesOfMatterLogic implements ModeLogic {
     particle.vy += (wantedY - particle.vy) * ease;
   }
 
-  /** Keep every particle on the floor, bouncing back like a ball off a wall. */
+  /** Past the edge by enough to be out of sight. */
+  private isOutside({ x, y }: Particle): boolean {
+    const { width, height } = this.floor;
+    return x < -ESCAPE_M || y < -ESCAPE_M || x > width + ESCAPE_M || y > height + ESCAPE_M;
+  }
+
+  /** Keep particles on the floor, bouncing back like a ball off a wall. */
   private bounceOffWalls(particle: Particle): void {
+    const { width, height } = this.floor;
+    if (particle.escapes && this.presence === "group") {
+      // It may be outside, or on its way back. Only stop it going any further.
+      const past = ESCAPE_M * 1.2;
+      particle.x = Math.min(Math.max(particle.x, -past), width + past);
+      particle.y = Math.min(Math.max(particle.y, -past), height + past);
+    } else {
+      this.bounceBack(particle);
+    }
+    this.mendBrokenNumbers(particle);
+  }
+
+  private bounceBack(particle: Particle): void {
     const { width, height } = this.floor;
     if (particle.x < 0) {
       particle.x = Math.min(-particle.x, width);
@@ -360,7 +442,11 @@ export class StatesOfMatterLogic implements ModeLogic {
       particle.y = Math.max(2 * height - particle.y, 0);
       particle.vy = -Math.abs(particle.vy);
     }
-    // Last line of defence: never let a broken number escape.
+  }
+
+  /** Last line of defence: never let a broken number escape. */
+  private mendBrokenNumbers(particle: Particle): void {
+    const { width, height } = this.floor;
     if (!Number.isFinite(particle.x) || !Number.isFinite(particle.y)) {
       particle.x = width / 2;
       particle.y = height / 2;
@@ -432,16 +518,45 @@ export function typicalGap(people: readonly FloorPoint[]): number {
   return median(gaps);
 }
 
+/** Where the group freezes and boils (metres between neighbours). */
+export interface Lines {
+  solid: number;
+  gas: number;
+  hysteresis: number;
+}
+
 /**
- * Where "spread out" starts, for this many people on this floor. On a big
- * floor it's GAS_ABOVE_M. On a crowded floor it comes closer, because
- * there isn't room to stand that far apart.
+ * The lines for this many people on this floor. With plenty of room they're
+ * SOLID_BELOW_M and GAS_ABOVE_M. On a crowded floor both come closer,
+ * because there isn't room to stand that far apart.
  */
-export function gasLineFor(peopleCount: number, floor: FloorSize): number {
-  const areaEach = (floor.width * floor.height) / Math.max(peopleCount, 1);
-  const evenGap = Math.sqrt(areaEach); // the gap if everyone stood on an even grid
-  const line = Math.min(GAS_ABOVE_M, GAS_SHARE_OF_EVEN_GAP * evenGap);
-  return Math.max(line, SOLID_BELOW_M + MIN_LIQUID_BAND_M);
+export function linesFor(peopleCount: number, floor: FloorSize): Lines {
+  const evenGap = evenGapFor(peopleCount, floor);
+  const solid = Math.min(
+    SOLID_BELOW_M,
+    Math.max(SOLID_SHARE_OF_EVEN_GAP * evenGap, CLOSEST_SOLID_LINE_M),
+  );
+  const gas = Math.max(
+    Math.min(GAS_ABOVE_M, GAS_SHARE_OF_EVEN_GAP * evenGap),
+    solid + MIN_LIQUID_BAND_M,
+  );
+  return {
+    solid,
+    gas,
+    hysteresis: Math.min(HYSTERESIS_M, HYSTERESIS_SHARE_OF_BAND * (gas - solid)),
+  };
+}
+
+/** The gap if everyone stood on an even grid over the whole floor. */
+function evenGapFor(peopleCount: number, floor: FloorSize): number {
+  return Math.sqrt((floor.width * floor.height) / Math.max(peopleCount, 1));
+}
+
+/** The states this many people can get into. When it's packed, there's no room to be a gas. */
+export function reachableStates(peopleCount: number, floor: FloorSize): MatterState[] {
+  const { gas, hysteresis } = linesFor(peopleCount, floor);
+  const furthest = REACHABLE_SHARE_OF_EVEN_GAP * evenGapFor(peopleCount, floor);
+  return furthest > gas + hysteresis ? ["solid", "liquid", "gas"] : ["solid", "liquid"];
 }
 
 /**
@@ -453,9 +568,10 @@ export function stateWithHysteresis(
   gap: number,
   solidLine: number,
   gasLine: number,
+  hysteresis: number = HYSTERESIS_M,
 ): MatterState {
-  const toSolid = solidLine + (current === "solid" ? HYSTERESIS_M : -HYSTERESIS_M);
-  const toGas = gasLine + (current === "gas" ? -HYSTERESIS_M : HYSTERESIS_M);
+  const toSolid = solidLine + (current === "solid" ? hysteresis : -hysteresis);
+  const toGas = gasLine + (current === "gas" ? -hysteresis : hysteresis);
   if (gap < toSolid) return "solid";
   if (gap > toGas) return "gas";
   return "liquid";

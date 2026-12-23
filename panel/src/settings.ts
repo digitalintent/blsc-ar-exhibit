@@ -18,6 +18,9 @@ export interface SettingsForm {
   explain_rate: string;
   track_point: string;
   tutorial: string;
+  /** A mode id, or empty when visitors choose. */
+  locked_mode: string;
+  finish_spot: string;
   floor_choices: string;
   threshold: string;
   min_area: string;
@@ -35,6 +38,8 @@ export const FIELDS: readonly FieldName[] = [
   "explain_rate",
   "track_point",
   "tutorial",
+  "locked_mode",
+  "finish_spot",
   "floor_choices",
   "threshold",
   "min_area",
@@ -42,10 +47,8 @@ export const FIELDS: readonly FieldName[] = [
 
 export type FormErrors = Partial<Record<FieldName, string>>;
 
-/** The settings the form covers. The rest have no controls on the panel yet (SPEC.md P-9). */
-export type FormSettings = Omit<ExhibitSettings, "locked_mode" | "finish_spot">;
-
-export type FormResult = { ok: true; settings: FormSettings } | { ok: false; errors: FormErrors };
+export type FormResult =
+  { ok: true; settings: ExhibitSettings } | { ok: false; errors: FormErrors };
 
 /** The live image choices (PR-4), with what each one means for visitors. */
 export const LIVE_IMAGE_CHOICES: { value: ExhibitSettings["live_image"]; label: string }[] = [
@@ -78,6 +81,18 @@ export const ON_OFF_CHOICES = [
   { value: "off", label: "Off" },
 ] as const;
 
+/** Which mode to lock the exhibit to (SH-10): the game's modes, and whatever is locked now. */
+export function lockChoices(
+  modes: readonly { id: string; name: string }[],
+  locked: string | null,
+): { value: string; label: string }[] {
+  const choices = modes.map(({ id, name }) => ({ value: id, label: `Only ${name}` }));
+  if (locked !== null && !modes.some(({ id }) => id === locked)) {
+    choices.push({ value: locked, label: `Only ${locked} (not found)` });
+  }
+  return [{ value: "", label: "Visitors choose" }, ...choices];
+}
+
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
     live_image: settings.live_image,
@@ -89,6 +104,8 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
     explain_rate: String(settings.explain_rate),
     track_point: settings.track_point,
     tutorial: settings.tutorial ? "on" : "off",
+    locked_mode: settings.locked_mode ?? "",
+    finish_spot: settings.finish_spot ? "on" : "off",
     floor_choices: settings.floor_choices ? "on" : "off",
     threshold: String(settings.background.threshold),
     min_area: String(settings.background.min_area),
@@ -132,6 +149,8 @@ export function readForm(form: SettingsForm): FormResult {
       explain_rate: rate!,
       track_point: trackPoint!,
       tutorial: form.tutorial === "on",
+      locked_mode: form.locked_mode || null,
+      finish_spot: form.finish_spot === "on",
       floor_choices: form.floor_choices === "on",
       background: { threshold: threshold!, min_area: minArea! },
     },
@@ -145,10 +164,10 @@ export function readForm(form: SettingsForm): FormResult {
  */
 export function changedSettings(
   current: ExhibitSettings,
-  edited: FormSettings,
+  edited: ExhibitSettings,
 ): ExhibitSettingsChange {
   const change: Record<string, unknown> = {};
-  for (const key of Object.keys(edited) as (keyof FormSettings)[]) {
+  for (const key of Object.keys(edited) as (keyof ExhibitSettings)[]) {
     if (!sameValue(current[key], edited[key])) change[key] = edited[key];
   }
   return change as ExhibitSettingsChange;

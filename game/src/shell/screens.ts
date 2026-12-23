@@ -8,12 +8,15 @@
  */
 import type { FloorPoint } from "../calibration.ts";
 import type { GameController } from "../controller.ts";
-import type { ModeInfo, ModePicture } from "../modes/api.ts";
+import type { Box, ModeInfo, ModePicture } from "../modes/api.ts";
 import { BRAND, WEIGHT } from "../theme.ts";
+import type { Ranked } from "./best.ts";
+import { FINISH_DRAWN_METRES } from "./finish.ts";
 import { LINES, type Pose } from "./host/host.ts";
 import type { Painter } from "./Painter.ts";
 import { attract } from "./screens/attract.ts";
 import { lobby } from "./screens/lobby.ts";
+import { drawDashedCircle } from "./screens/shapes.ts";
 import { tutorial } from "./screens/tutorial.ts";
 import type { ShellState } from "./state.ts";
 import { WRAP_UP_SECONDS } from "./timings.ts";
@@ -74,32 +77,66 @@ const intro: Screen = {
 };
 
 const wrapUp: Screen = {
-  heading: ({ controller }) => controller.report.finished?.heading ?? "Well played!",
-  says: () => LINES.wrapUp,
+  heading: ({ controller }) => controller.report.result ?? "Well played!",
+  says: ({ controller: { entry } }) => (entry ? LINES.wrapUpTeam(entry.team) : LINES.wrapUp),
   pose: "happy",
-  drawFloor({ controller, paint, floor, height }) {
-    const { shell, report } = controller;
+  drawFloor(view) {
+    const { controller, paint, floor, height, picture } = view;
+    const { shell, report, entry, best } = controller;
     const x = floor.x + floor.width / 2;
-    // Nothing scored isn't worth showing in big numbers.
-    if (report.score && report.score.value > 0) {
-      const { label, value } = report.score;
-      const y = floor.y + floor.height * 0.4;
-      paint.text(String(value), x, y, { size: height * 0.32, colour: BRAND.navy });
-      paint.text(label, x, y + height * 0.19, { size: height * 0.06, colour: BRAND.navy });
-    } else {
-      const y = floor.y + floor.height * 0.4;
-      paint.text("Thanks for playing!", x, y, {
-        size: height * 0.11,
-        colour: BRAND.navy,
-        wrap: floor.width * 0.8,
-      });
+    const width = Math.min(floor.width * 0.86, height);
+    const board = shell.mode === null ? [] : best.board(shell.mode, entry);
+    const row = height * 0.1;
+    let y = floor.y + floor.height * 0.06;
+    if (board.length > 0) {
+      const size = height * 0.052;
+      paint.text("Best today", x, y, { size, colour: BRAND.navy, anchor: "top" });
+      y += size * 1.7;
+      for (const ranked of board) {
+        const mine = ranked.team === entry?.team;
+        drawRow(paint, ranked, mine, { x: x - width / 2, y, width, height: row });
+        y += row * 1.12;
+      }
     }
-    const y = floor.y + floor.height * 0.84;
+
+    // The score as pictures, in whatever room the board leaves.
+    const drawScore = picture(shell.mode).drawScore;
+    const bottom = floor.y + floor.height * 0.8;
+    const box = { x: x - width / 2, y: y + row * 0.15, width, height: 0 };
+    box.height = Math.min(bottom - box.y, row * 1.8);
+    if (entry && drawScore && box.height > row * 0.6) {
+      paint.shapes.fillStyle(picture(shell.mode).background, 1);
+      paint.shapes.fillRect(box.x, box.y, box.width, box.height);
+      drawScore(paint.shapes, box, report.score?.value ?? 0);
+    } else if (board.length === 0) {
+      const size = height * 0.11;
+      const middle = floor.y + floor.height * 0.4;
+      const wrap = floor.width * 0.8;
+      paint.text("Thanks for playing!", x, middle, { size, colour: BRAND.navy, wrap });
+    }
+
+    y = floor.y + floor.height * 0.87;
     const next = shell.lockedMode === null ? "Back to the games" : "Next go";
     paint.text(next, x, y, { size: height * 0.045, colour: BRAND.navy, weight: WEIGHT.bold });
     drawBar(paint, x, y + height * 0.05, floor.width * 0.6, shell.timeInState / WRAP_UP_SECONDS);
   },
 };
+
+/** One team on today's best: place, name and score. The group's own is yellow. */
+function drawRow(
+  paint: Painter,
+  { place, team, score }: Ranked,
+  mine: boolean,
+  { x, y, width, height }: Box,
+): void {
+  paint.shapes.fillStyle(mine ? BRAND.yellow : BRAND.paleNavy, 1);
+  paint.shapes.fillRect(x, y, width, height);
+  const middle = y + height / 2;
+  const words = { size: height * 0.52, colour: BRAND.navy };
+  paint.text(String(place), x + height * 0.5, middle, words);
+  paint.text(`Team ${team}`, x + height * 1.1, middle, { ...words, align: "left" });
+  paint.text(String(score), x + width - height * 0.75, middle, words);
+}
 
 const cameraLost: Screen = {
   heading: () => "One moment",
@@ -139,12 +176,30 @@ const cameraLost: Screen = {
   },
 };
 
-/** During a game the mode draws the floor, so there's nothing to do here. */
+/** During a game the mode draws the floor. The shell only adds the finish spot. */
 const playing: Screen = {
   heading: () => "",
   says: ({ controller }) => controller.report.hostLine ?? LINES.playing,
   pose: "talking",
-  drawFloor: () => {},
+  drawFloor(view) {
+    const { controller, paint, height, toScreen, pixels } = view;
+    const spot = controller.finishSpot;
+    if (!spot) return;
+    const { x, y } = toScreen(spot);
+    const g = paint.shapes;
+    g.fillStyle(BRAND.black, 0.45); // so the word reads over any game
+    g.fillCircle(x, y, pixels(FINISH_DRAWN_METRES));
+    drawDashedCircle(view, { ...spot, radius: FINISH_DRAWN_METRES }, BRAND.white, 18);
+    const { progress } = controller.finish;
+    if (progress > 0) {
+      g.lineStyle(pixels(0.04), BRAND.yellow, 1);
+      g.beginPath();
+      g.arc(x, y, pixels(FINISH_DRAWN_METRES), -Math.PI / 2, -Math.PI / 2 + progress * 2 * Math.PI);
+      g.strokePath();
+    }
+    const size = Math.min(height * 0.042, pixels(0.08));
+    paint.text("Finish", x, y, { size, colour: BRAND.white });
+  },
 };
 
 export const SCREENS: Record<ShellState, Screen> = {

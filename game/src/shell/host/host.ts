@@ -29,5 +29,6 @@ export const LINES = {
   intro: "Ready?",
   playing: "Have fun!",
   wrapUp: "Great work, everyone!",
+  wrapUpTeam: (team: string) => `Great work,\nTeam ${team}!`,
   cameraLost: "I can't see the floor. Back soon!",
 } as const;

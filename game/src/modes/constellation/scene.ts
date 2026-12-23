@@ -30,6 +30,7 @@ import { ModeScene } from "../ModeScene.ts";
 import type { FloorPoint, ModeReport } from "../api.ts";
 import { ConstellationLogic, GAME_SECONDS, LARGEST_STAR_RADIUS, type Star } from "./mode.ts";
 import { chartCentre, chartOf, chartToFloor, toChart, wholeView } from "./sky.ts";
+import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, textStyle, WEIGHT } from "../../theme.ts";
 
 // Sizes in metres, so they look the same on any floor.
@@ -124,21 +125,22 @@ export default class ConstellationScene extends ModeScene {
 
   protected override report(): ModeReport {
     const { completed, finished, secondsLeft, phase } = this.logic;
-    const heading =
+    const result =
       completed === 0
-        ? "Lovely stargazing!"
+        ? "Lovely stars!"
         : `${completed} ${completed === 1 ? "sky" : "skies"} finished!`;
     return {
-      goal: { small: "Light", big: "every star" },
+      goal: { small: "Light", big: "every star", picture: drawGoalPicture },
       time: { left: secondsLeft, total: GAME_SECONDS },
       score: { label: "Skies", value: completed },
       hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
-      ...(finished && { finished: { heading } }),
+      result,
+      finished,
     };
   }
 
   updateMode(dt: number): void {
-    this.logic.update(this.people, dt, this.floorSize);
+    this.logic.update(this.people, dt, this.floorSize, this.finishSpot);
 
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;

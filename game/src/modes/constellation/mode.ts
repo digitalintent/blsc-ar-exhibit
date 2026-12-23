@@ -16,7 +16,7 @@
  * This file holds all the rules and no Phaser, so it can be tested with the
  * harness in `game/test/harness.ts`. `scene.ts` only draws what this says.
  */
-import type { FloorPoint, FloorSize, ModeInfo, ModeLogic } from "../api.ts";
+import type { Circle, FloorPoint, FloorSize, ModeInfo, ModeLogic } from "../api.ts";
 import {
   chartOf,
   chartToFloor,
@@ -184,7 +184,12 @@ export function starsFor(people: number): number {
  * remaining star to the one before, so lines between them make a tidy
  * shape rather than a scribble.
  */
-export function placeStars(count: number, floor: FloorSize, random: RandomSource): FloorPoint[] {
+export function placeStars(
+  count: number,
+  floor: FloorSize,
+  random: RandomSource,
+  finishSpot: Circle | null = null,
+): FloorPoint[] {
   const wanted = Math.max(1, Math.floor(count));
   const width = usableLength(floor.width);
   const height = usableLength(floor.height);
@@ -202,10 +207,13 @@ export function placeStars(count: number, floor: FloorSize, random: RandomSource
     const stars: FloorPoint[] = [];
     for (let dart = 0; dart < wanted * PLACEMENT_TRIES && stars.length < wanted; dart++) {
       const spot = randomSpot();
+      if (!clearOf(finishSpot, spot)) continue;
       if (stars.every((star) => distance(star, spot) >= STAR_SPACING)) stars.push(spot);
     }
     if (stars.length > best.length) best = stars;
   }
+  // A floor with no room beside the finish spot still needs a star.
+  if (best.length === 0 && finishSpot) return placeStars(count, floor, random);
   return joinTheDots(best);
 }
 
@@ -216,20 +224,22 @@ export function placeStars(count: number, floor: FloorSize, random: RandomSource
  * that fits; if no constellation has a piece that big that fits the floor,
  * fewer stars, so there's always a real constellation to name at the end.
  * Constellations are tried in a random order, leaving the `recent` ones (ids,
- * oldest first) until last, the most recent last of all.
+ * oldest first) until last, the most recent last of all. No star is within
+ * reach of the finish spot.
  */
 export function placeConstellation(
   count: number,
   floor: FloorSize,
   random: RandomSource,
   recent: readonly string[] = [],
+  finishSpot: Circle | null = null,
 ): Placement {
   for (let stars = Math.max(1, Math.floor(count)); stars >= 1; stars--) {
-    const placement = placeExactly(stars, floor, random, recent);
+    const placement = placeExactly(stars, floor, random, recent, finishSpot);
     if (placement) return placement;
   }
   // Only if there were no constellations at all.
-  const stars = placeStars(count, floor, random);
+  const stars = placeStars(count, floor, random, finishSpot);
   return {
     stars,
     lines: stars.slice(1).map((_, i): [number, number] => [i, i + 1]),
@@ -243,6 +253,7 @@ function placeExactly(
   floor: FloorSize,
   random: RandomSource,
   recent: readonly string[] = [],
+  finishSpot: Circle | null = null,
 ): Placement | null {
   const wanted = Math.max(1, Math.floor(count));
   const width = usableLength(floor.width);
@@ -293,7 +304,7 @@ function placeExactly(
         part.map((i) => chartToFloor(chart[i]!, placed)),
         box,
       );
-      if (!stars) continue;
+      if (!stars || !stars.every((star) => clearOf(finishSpot, star))) continue;
       return { stars, lines: linesWithin(constellation, part), sky: { constellation, part, view } };
     }
   }
@@ -338,6 +349,11 @@ export function nudgeApart(
   return moved;
 }
 
+/** Whether nobody on this star could also be in the finish spot. */
+function clearOf(finishSpot: Circle | null, star: FloorPoint): boolean {
+  return !finishSpot || distance(star, finishSpot) > finishSpot.radius + LARGEST_STAR_RADIUS;
+}
+
 function farEnoughApart(stars: readonly FloorPoint[]): boolean {
   for (let i = 0; i < stars.length; i++) {
     for (let j = i + 1; j < stars.length; j++) {
@@ -376,6 +392,7 @@ export class ConstellationLogic implements ModeLogic {
   private recent: string[] = [];
   /** The floor size the stars were placed for. */
   private placedFor: FloorSize | null = null;
+  private finishSpot: Circle | null = null;
   private secondsSinceRecentPeoplePeak = 0;
   private secondsTooFewPeople = 0;
 
@@ -402,15 +419,25 @@ export class ConstellationLogic implements ModeLogic {
     return this.stars.filter((star) => star.covered).length;
   }
 
-  update(people: readonly FloorPoint[], dt: number, floor: FloorSize): void {
+  update(
+    people: readonly FloorPoint[],
+    dt: number,
+    floor: FloorSize,
+    finishSpot: Circle | null = null,
+  ): void {
     const seconds = Number.isFinite(dt) && dt > 0 ? dt : 0;
     this.starsAge += seconds;
     this.rememberPeopleCount(people.length, seconds);
 
+    // Staff turned the finish spot on or off. If it now touches a star, move on.
+    const spotAppeared = finishSpot !== null && this.finishSpot === null;
+    this.finishSpot = finishSpot;
+    const inTheWay = spotAppeared && !this.stars.every((star) => clearOf(finishSpot, star));
+
     // First frame, or staff changed the floor size: the old stars may now be
     // off the floor or squashed against an edge, so start a fresh
     // constellation. It doesn't count as completed.
-    if (this.placedFor === null || !sameSize(this.placedFor, floor)) {
+    if (this.placedFor === null || !sameSize(this.placedFor, floor) || inTheWay) {
       this.newConstellation(floor);
     }
 
@@ -447,6 +474,7 @@ export class ConstellationLogic implements ModeLogic {
       floor,
       this.random,
       this.recent,
+      this.finishSpot,
     );
     if (placement.sky) {
       const id = placement.sky.constellation.id;

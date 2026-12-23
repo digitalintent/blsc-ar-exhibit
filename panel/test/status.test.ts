@@ -63,6 +63,7 @@ describe("statusRows", () => {
       "Detector",
       "Detection rate",
       "Mode",
+      "Now showing",
       "How it works",
     ]);
     expect(rows.slice(2).every((r) => r.value === "Unknown")).toBe(true);
@@ -91,6 +92,7 @@ describe("statusRows", () => {
               mode: "dots",
               modes: [{ id: "dots", name: "Dots", category: "game" }],
               explain_view: true,
+              shell_state: "lobby",
             }),
           },
         ]),
@@ -103,6 +105,7 @@ describe("statusRows", () => {
     expect(row(rows, "Detection rate")?.value).toBe("30 per second");
     expect(row(rows, "Mode")?.value).toBe("Dots");
     expect(row(rows, "How it works")?.value).toBe("On");
+    expect(row(rows, "Now showing")?.value).toBe("Lobby");
   });
 
   it("flags problems", () => {

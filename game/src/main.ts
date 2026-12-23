@@ -14,6 +14,7 @@ import { Floor } from "./floor.ts";
 import type { ModeSceneData } from "./modes/ModeScene.ts";
 import { discoverModes } from "./modes/registry.ts";
 import { discoverModePictures, discoverModeScenes } from "./modes/scenes.ts";
+import { browserStore, TodaysBest } from "./shell/best.ts";
 import { ShellScene } from "./shell/ShellScene.ts";
 import { loadFonts } from "./theme.ts";
 
@@ -38,6 +39,7 @@ const sceneControl: SceneControl = {
     const data: ModeSceneData = {
       floor,
       stage: controller.stage,
+      finishSpot: () => controller.finishArea,
       onReport: (report) => (controller.report = report),
     };
     game.scene.start(id, data); // restarts it if it's already running
@@ -53,7 +55,8 @@ const sceneControl: SceneControl = {
     game?.scene.stop(id);
   },
 };
-const controller = new GameController(floor, modes, sceneControl);
+const best = new TodaysBest(browserStore());
+const controller = new GameController(floor, modes, sceneControl, best);
 
 // Text drawn before the font arrives would stay in the fallback font.
 await loadFonts();

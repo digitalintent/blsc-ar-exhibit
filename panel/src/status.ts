@@ -98,6 +98,17 @@ export function problems(serverConnected: boolean, view: Overview): string[] {
   return found;
 }
 
+/** What each state of the shell (SPEC.md SH-1) is called on the panel. */
+const SHELL_STATES: Record<NonNullable<Status["shell_state"]>, string> = {
+  attract: "Opening screen",
+  tutorial: "Tutorial",
+  lobby: "Lobby",
+  intro: "Game intro",
+  playing: "A game",
+  wrap_up: "Result",
+  camera_lost: "Paused: no camera",
+};
+
 /** The status table (P-5). Every row is always there, so gaps are obvious. */
 export function statusRows(view: Overview): Row[] {
   const vision = view.vision.status;
@@ -139,6 +150,11 @@ export function statusRows(view: Overview): Row[] {
   );
 
   rows.push(game?.mode ? { label: "Mode", value: modeName(game), state: "ok" } : unknown("Mode"));
+  rows.push(
+    game?.shell_state
+      ? { label: "Now showing", value: SHELL_STATES[game.shell_state], state: "ok" }
+      : unknown("Now showing"),
+  );
   rows.push(
     game?.explain_view === undefined
       ? unknown("How it works")
