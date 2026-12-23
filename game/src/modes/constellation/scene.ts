@@ -16,8 +16,11 @@
  * - Someone on a star lights it up warm gold; lines of the real
  *   constellation join lit stars that are joined in the sky.
  * - While everyone holds, a thin ring fills up around every star.
+ * - Everyone has a blue ring, always, so they can see where they are and who
+ *   still needs to move. On a star, the star shows through the middle.
+ * - Stars and their rings get smaller as more constellations are completed.
  *
- * Completing it: the rings and players' glows fade, then the view zooms out
+ * Completing it: the stars' rings fade and the players' dim, then the view zooms out
  * to show the whole real constellation among its neighbouring stars, with
  * the stars the players lit still gold, and its name. Then it fades, and
  * the next one appears.
@@ -25,13 +28,19 @@
 import * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
 import type { FloorPoint } from "../api.ts";
-import { ConstellationLogic, STAR_CAPTURE_RADIUS, type Star } from "./mode.ts";
+import { ConstellationLogic, LARGEST_STAR_RADIUS, type Star } from "./mode.ts";
 import { chartCentre, chartOf, chartToFloor, toChart, wholeView } from "./sky.ts";
 import { BRAND, css, textStyle, WEIGHT } from "../../theme.ts";
 
 // Sizes in metres, so they look the same on any floor.
-const STAR_SIZE_METRES = 0.13;
-const PERSON_GLOW_METRES = 0.22;
+/** A star to stand on, at its largest. It shrinks along with its ring. */
+const STAR_SIZE_METRES = 0.09;
+/** A star in the zoomed-out view, which stays the same size every time. */
+const REVEAL_STAR_SIZE_METRES = 0.13;
+/** Lit stars are drawn this much larger. */
+const LIT_STAR_SCALE = 1.25;
+const PERSON_RING_METRES = 0.1;
+const PERSON_RING_WIDTH_METRES = 0.03;
 const TEXT_HEIGHT_METRES = 0.16;
 const NAME_HEIGHT_METRES = 0.26;
 const LINE_WIDTH_METRES = 0.025;
@@ -46,6 +55,10 @@ const LINE_COLOUR = 0xfff1c9;
 const OTHER_LINE_COLOUR = 0x9fb0e8;
 const HOLD_RING_COLOUR = BRAND.white;
 const PERSON_COLOUR = 0x7fe0ff;
+/** Dark edge round a person's ring, so it stands out on a gold star. */
+const PERSON_EDGE_COLOUR = SKY_TOP_COLOUR;
+/** How strongly people show during the reveal: visible, but behind the constellation. */
+const PERSON_REVEAL_ALPHA = 0.5;
 const TEXT_COLOUR = 0xdfe6ff;
 const NAME_COLOUR = BRAND.white;
 const MEANING_COLOUR = STAR_LIT_COLOUR;
@@ -63,7 +76,7 @@ const TWINKLE_SECONDS = 2.4;
 
 /**
  * The reveal after a win, as fractions of the celebration (see mode.ts
- * CELEBRATION_SECONDS): first the rings and glows fade, then the view zooms
+ * CELEBRATION_SECONDS): first the stars' rings fade, then the view zooms
  * out, the name appears, and at the end everything fades for the next one.
  */
 const REVEAL = {
@@ -127,7 +140,7 @@ export default class ConstellationScene extends ModeScene {
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;
     const zoom = celebrating ? ease(between(p, REVEAL.zoomStart, REVEAL.zoomEnd)) : 0;
-    // Rings, glows and words fade at the start of a win; everything at the end.
+    // Rings and words fade at the start of a win; everything at the end.
     const play = celebrating ? 1 - between(p, 0, REVEAL.clearEnd) : 1;
     const whole = celebrating ? 1 - between(p, REVEAL.fadeStart, 1) : 1;
 
@@ -192,7 +205,7 @@ export default class ConstellationScene extends ModeScene {
     const g = this.graphics;
     const centre = this.toScreen(star);
     const alpha = this.fadeIn() * whole;
-    const ringRadius = this.metresToPixels(STAR_CAPTURE_RADIUS);
+    const ringRadius = this.metresToPixels(this.logic.starRadius);
     const ringWidth = Math.max(this.metresToPixels(RING_WIDTH_METRES), 1.5);
     const lit = star.covered || this.logic.phase === "celebrating";
 
@@ -217,7 +230,7 @@ export default class ConstellationScene extends ModeScene {
     const calling = !lit && this.people.length > 0;
     const wave = Math.sin((this.modeTime / TWINKLE_SECONDS) * 2 * Math.PI);
     const twinkle = calling ? 1 + 0.25 * wave : 1 + 0.06 * wave;
-    const size = this.metresToPixels(STAR_SIZE_METRES) * (lit ? 1.25 : 1) * twinkle;
+    const size = this.starPixels() * (lit ? LIT_STAR_SCALE : 1) * twinkle;
     drawStarPoint(g, centre.x, centre.y, size, lit ? STAR_LIT_COLOUR : STAR_WAITING_COLOUR, alpha);
   }
 
@@ -247,7 +260,8 @@ export default class ConstellationScene extends ModeScene {
       return lerp(this.logic.stars[onFloor]!, chartToFloor(point, end));
     });
     const starPixels = (magnitude: number): number =>
-      this.metresToPixels(STAR_SIZE_METRES) * Math.min(Math.max(1.3 - 0.18 * magnitude, 0.35), 1.3);
+      this.metresToPixels(REVEAL_STAR_SIZE_METRES) *
+      Math.min(Math.max(1.3 - 0.18 * magnitude, 0.35), 1.3);
 
     // The bright stars around the constellation.
     const floor = this.floorOnScreen();
@@ -270,37 +284,34 @@ export default class ConstellationScene extends ModeScene {
     }
 
     // The stars: theirs in gold, the rest appearing as we zoom out.
+    const litStart = this.starPixels() * LIT_STAR_SCALE;
+    const litEnd = this.metresToPixels(REVEAL_STAR_SIZE_METRES) * 0.75;
     constellation.stars.forEach((star, index) => {
       const theirs = part.includes(index);
       const at = this.toScreen(positions[index]!);
       if (!inside(at, floor)) return;
-      // Lit stars shrink a little as the view zooms out, towards their real brightness.
-      const size = theirs
-        ? this.metresToPixels(STAR_SIZE_METRES) * (1.25 - 0.5 * zoom)
-        : starPixels(star[2]) * 0.8;
+      // Lit stars go from their size on the floor to their size in the whole sky.
+      const size = theirs ? litStart + (litEnd - litStart) * zoom : starPixels(star[2]) * 0.8;
       const colour = theirs ? STAR_LIT_COLOUR : STAR_WAITING_COLOUR;
       drawStarPoint(this.graphics, at.x, at.y, size, colour, (theirs ? 1 : zoom) * whole);
     });
   }
 
   /**
-   * A soft glow under each person, so they can see they've been spotted.
-   * Not on a star: the star lighting up already shows it.
+   * A ring on each person, on a star or not, drawn above the stars. It's
+   * hollow, so someone exactly on a star sees the star inside their ring.
    */
   private drawPeople(play: number): void {
-    if (play <= 0) return;
-    const radius = Math.max(this.metresToPixels(PERSON_GLOW_METRES), 4);
-    const onAStar = (person: FloorPoint): boolean =>
-      this.logic.stars.some(
-        (star) => Math.hypot(star.x - person.x, star.y - person.y) <= STAR_CAPTURE_RADIUS,
-      );
+    const g = this.graphics;
+    const alpha = PERSON_REVEAL_ALPHA + (1 - PERSON_REVEAL_ALPHA) * play;
+    const radius = Math.max(this.metresToPixels(PERSON_RING_METRES), 5);
+    const width = Math.max(this.metresToPixels(PERSON_RING_WIDTH_METRES), 2);
     for (const person of this.people) {
-      if (onAStar(person)) continue;
       const { x, y } = this.toScreen(person);
-      this.graphics.fillStyle(PERSON_COLOUR, 0.1 * play);
-      this.graphics.fillCircle(x, y, radius);
-      this.graphics.fillStyle(PERSON_COLOUR, 0.45 * play);
-      this.graphics.fillCircle(x, y, radius * 0.35);
+      g.lineStyle(width * 2, PERSON_EDGE_COLOUR, 0.7 * alpha);
+      g.strokeCircle(x, y, radius);
+      g.lineStyle(width, PERSON_COLOUR, alpha);
+      g.strokeCircle(x, y, radius);
     }
   }
 
@@ -366,6 +377,12 @@ export default class ConstellationScene extends ModeScene {
     this.graphics.lineBetween(from.x, from.y, to.x, to.y);
     this.graphics.lineStyle(width, colour, alpha);
     this.graphics.lineBetween(from.x, from.y, to.x, to.y);
+  }
+
+  /** The size of a star to stand on now, in pixels: it shrinks along with its ring. */
+  private starPixels(): number {
+    const shrink = this.logic.starRadius / LARGEST_STAR_RADIUS;
+    return this.metresToPixels(STAR_SIZE_METRES) * shrink;
   }
 
   /** 0 when new stars have just appeared, rising to 1. */

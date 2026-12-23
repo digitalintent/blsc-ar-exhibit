@@ -2,7 +2,8 @@
  * Constellation: a cooperative mode. Stars appear on the floor, and
  * everyone works together to stand on all of them at the same time. Hold it
  * for a moment and the constellation is complete: the view zooms out to show
- * the real constellation they made, then a new one appears.
+ * the real constellation they made, then a new one appears. Each one completed
+ * makes the next one's stars smaller, so people have to stand more exactly.
  *
  * The stars are real: part of a real constellation (see `sky.ts`), one star
  * per person, scaled up to fill the floor. If no piece that big fits the
@@ -40,21 +41,32 @@ export const info: ModeInfo = {
 // Tunable constants. Distances are in metres, times in seconds.
 // ---------------------------------------------------------------------------
 
-/** How close someone must be to a star's centre to cover it. */
-export const STAR_CAPTURE_RADIUS = 0.4;
+/**
+ * How close someone must be to a star's centre to cover it. The first
+ * constellation uses the largest radius, and each one completed takes a step
+ * off the next, down to the smallest. The smallest leaves room for people
+ * swaying and for the camera's estimate of where they are to wobble.
+ */
+export const LARGEST_STAR_RADIUS = 0.28;
+export const SMALLEST_STAR_RADIUS = 0.2;
+export const STAR_RADIUS_STEP = 0.02;
 
 /**
- * Smallest distance between two stars. It's more than twice the capture
- * radius, so one person can never cover two stars at once.
+ * Smallest distance between two stars. It's more than twice the largest
+ * star radius, so one person can never cover two stars at once. Closer stars
+ * let more people play on a small floor, but people standing this close can
+ * look like one blob to the camera, so check on site before going lower.
  */
-export const STAR_SPACING = 1.0;
+export const STAR_SPACING = 0.6;
 
 /** Keep star centres at least this far from the edge of the floor. */
-export const EDGE_MARGIN = 0.4;
+export const EDGE_MARGIN = 0.2;
 
-/** Fewest and most stars in a constellation. */
+/**
+ * Fewest stars in a constellation. There's no fixed most: `placeConstellation`
+ * uses as many as there are people, if the floor and a constellation have room.
+ */
 export const MIN_STARS = 1;
-export const MAX_STARS = 8;
 
 /**
  * How long every star must be covered at once to complete the
@@ -82,6 +94,9 @@ export const PEOPLE_MEMORY_SECONDS = 1.5;
  */
 export const TOO_FEW_PEOPLE_SECONDS = 4;
 
+/** How many recent constellations to avoid repeating, if any others fit. */
+export const RECENT_CONSTELLATIONS = 5;
+
 /** How many random spots to try when placing stars (see `placeStars`). */
 const PLACEMENT_TRIES = 40;
 
@@ -99,7 +114,7 @@ const PREFER_EXTRA_STARS = 4;
  * together than people can stand. Such stars are nudged apart by up to this
  * many metres, which keeps the shape recognisable.
  */
-export const MAX_NUDGE = 0.35;
+export const MAX_NUDGE = 0.28;
 
 /** Rounds of nudging stars apart (see `nudgeApart`). */
 const NUDGE_ROUNDS = 60;
@@ -138,9 +153,14 @@ export type Phase = "playing" | "celebrating";
 /** A source of random numbers in [0, 1), like `Math.random`. Tests pass their own. */
 export type RandomSource = () => number;
 
-/** How many stars to give this many people: one each, within limits. */
+/** How close people must be to a star once this many constellations are completed. */
+export function starRadiusFor(completed: number): number {
+  return Math.max(LARGEST_STAR_RADIUS - completed * STAR_RADIUS_STEP, SMALLEST_STAR_RADIUS);
+}
+
+/** How many stars to try to give this many people: one each, and at least one. */
 export function starsFor(people: number): number {
-  return Math.min(Math.max(Math.floor(people), MIN_STARS), MAX_STARS);
+  return Math.max(Math.floor(people), MIN_STARS);
 }
 
 /**
@@ -188,17 +208,17 @@ export function placeStars(count: number, floor: FloorSize, random: RandomSource
  * the stars at least `STAR_SPACING` apart. One star per person (`count`) if
  * that fits; if no constellation has a piece that big that fits the floor,
  * fewer stars, so there's always a real constellation to name at the end.
- * Constellations are tried in a random order, skipping `avoid` (the one just
- * played) until last.
+ * Constellations are tried in a random order, leaving the `recent` ones (ids,
+ * oldest first) until last, the most recent last of all.
  */
 export function placeConstellation(
   count: number,
   floor: FloorSize,
   random: RandomSource,
-  avoid?: string,
+  recent: readonly string[] = [],
 ): Placement {
   for (let stars = Math.max(1, Math.floor(count)); stars >= 1; stars--) {
-    const placement = placeExactly(stars, floor, random, avoid);
+    const placement = placeExactly(stars, floor, random, recent);
     if (placement) return placement;
   }
   // Only if there were no constellations at all.
@@ -215,7 +235,7 @@ function placeExactly(
   count: number,
   floor: FloorSize,
   random: RandomSource,
-  avoid?: string,
+  recent: readonly string[] = [],
 ): Placement | null {
   const wanted = Math.max(1, Math.floor(count));
   const width = usableLength(floor.width);
@@ -234,7 +254,8 @@ function placeExactly(
     .sort((a, b) => rank(a.constellation) - rank(b.constellation) || a.key - b.key)
     .map(({ constellation }) => constellation);
   function rank(constellation: Constellation): number {
-    if (constellation.id === avoid) return 2;
+    const playedAt = recent.indexOf(constellation.id);
+    if (playedAt >= 0) return 2 + playedAt;
     const extra = constellation.stars.length - wanted;
     return extra >= 0 && extra <= PREFER_EXTRA_STARS ? 0 : 1;
   }
@@ -323,6 +344,8 @@ function farEnoughApart(stars: readonly FloorPoint[]): boolean {
 export class ConstellationLogic implements ModeLogic {
   /** The stars to stand on. */
   stars: Star[] = [];
+  /** How close someone must be to one of these stars to cover it, in metres. */
+  starRadius = LARGEST_STAR_RADIUS;
   /** Lines between stars, as pairs of indexes into `stars`. */
   lines: [number, number][] = [];
   /** The real constellation the stars come from, or `null` for random stars. */
@@ -340,6 +363,8 @@ export class ConstellationLogic implements ModeLogic {
   recentPeople = 0;
 
   private readonly random: RandomSource;
+  /** Ids of the last few constellations, oldest first, so they don't repeat. */
+  private recent: string[] = [];
   /** The floor size the stars were placed for. */
   private placedFor: FloorSize | null = null;
   private secondsSinceRecentPeoplePeak = 0;
@@ -377,7 +402,7 @@ export class ConstellationLogic implements ModeLogic {
     }
 
     for (const star of this.stars) {
-      star.covered = people.some((person) => distance(person, star) <= STAR_CAPTURE_RADIUS);
+      star.covered = people.some((person) => distance(person, star) <= this.starRadius);
     }
 
     if (this.phase === "celebrating") {
@@ -406,9 +431,16 @@ export class ConstellationLogic implements ModeLogic {
       starsFor(this.recentPeople),
       floor,
       this.random,
-      this.sky?.constellation.id,
+      this.recent,
     );
+    if (placement.sky) {
+      const id = placement.sky.constellation.id;
+      this.recent = [...this.recent.filter((other) => other !== id), id].slice(
+        -RECENT_CONSTELLATIONS,
+      );
+    }
     this.stars = placement.stars.map((spot) => ({ ...spot, covered: false }));
+    this.starRadius = starRadiusFor(this.completed);
     this.lines = placement.lines;
     this.sky = placement.sky;
     this.placedFor = { width: floor.width, height: floor.height };
