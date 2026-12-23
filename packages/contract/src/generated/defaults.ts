@@ -6,7 +6,6 @@ import type { ExhibitSettings } from "./messages.ts";
 /** Settings used until the server sends `settings`, and stored by the server on first run. */
 export const DEFAULT_SETTINGS: ExhibitSettings = {
   "live_image": "mask",
-  "attract_after_seconds": 30,
   "floor": {
     "width": 4,
     "height": 3
@@ -21,6 +20,5 @@ export const DEFAULT_SETTINGS: ExhibitSettings = {
   },
   "locked_mode": null,
   "tutorial": true,
-  "finish_spot": true,
   "floor_choices": true
 };

@@ -31,7 +31,6 @@ export const info: ModeInfo = {
   description: "Become a solid, a liquid or a gas together, as fast as you can.",
   instruction: "Spread out, or huddle up close",
   fewestPeople: 2,
-  finishSpot: false, // it's short, and spreading out sends people into the corners
 };
 
 // ---------------------------------------------------------------------------
@@ -77,6 +76,11 @@ export const PRESENCE_HOLD_S = 0.5;
  * into one person this close to its middle, it's still the group, huddled.
  */
 export const HUDDLE_RADIUS_M = 0.5;
+/**
+ * But not for longer than this. After that it's more likely that the others
+ * left, and the one still here should be told to bring a friend.
+ */
+export const HUDDLE_SECONDS = 8;
 /** The gap we use when there's nobody to be near (0 or 1 players). Always a gas. */
 export const LONELY_GAP_M = 2.5;
 
@@ -192,6 +196,8 @@ export class StatesOfMatterLogic implements ModeLogic {
   private gapTarget = LONELY_GAP_M;
   /** How many people were in the group last time we could measure it. */
   private groupSize = 2;
+  /** Seconds the group has looked like one person. */
+  private oneFor = 0;
   /** A presence that has been seen but not yet held long enough to believe. */
   private newPresence: Presence = "empty";
   private newPresenceTime = 0;
@@ -230,6 +236,8 @@ export class StatesOfMatterLogic implements ModeLogic {
     this.time += dt;
     this.timeInState += dt;
 
+    if (players.length === 1) this.oneFor += dt;
+    else if (players.length > 1) this.oneFor = 0;
     this.updatePresence(this.isHuddle(players) ? 2 : players.length, dt);
     this.updateGap(players, dt);
     this.updateState();
@@ -257,6 +265,7 @@ export class StatesOfMatterLogic implements ModeLogic {
   private isHuddle(players: readonly FloorPoint[]): boolean {
     const [only] = players;
     if (!only || players.length > 1 || this.presence !== "group") return false;
+    if (this.oneFor > HUDDLE_SECONDS) return false;
     const { x, y } = this.crystalCentre;
     return this.state !== "gas" && Math.hypot(only.x - x, only.y - y) < HUDDLE_RADIUS_M;
   }

@@ -5,6 +5,7 @@ import {
   hexLattice,
   GAS_SPEED,
   GATHER_SPEED,
+  HUDDLE_SECONDS,
   HYSTERESIS_M,
   info,
   LATTICE_GAP_M,
@@ -246,6 +247,16 @@ describe("States of matter mode", () => {
       harness.run(4, cluster(4, centre, 0.3));
       harness.run(6, [centre]);
       expect(harness.logic).toMatchObject({ state: "solid", presence: "group" });
+    });
+
+    it("stops counting one person as a huddle once the others must have left", () => {
+      const harness = newHarness();
+      const centre = middleOf(harness.floor);
+      harness.run(4, cluster(3, centre, 0.2));
+      harness.run(HUDDLE_SECONDS - 1, [centre]);
+      expect(harness.logic.presence).toBe("group");
+      harness.run(4, [centre]);
+      expect(harness.logic).toMatchObject({ state: "gas", presence: "alone" });
     });
 
     it("treats one person as a lonely gas", () => {

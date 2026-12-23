@@ -3,7 +3,6 @@
   "type": "settings",
   "settings": {
     "live_image": "pixelated",
-    "attract_after_seconds": 30,
     "floor": {
       "width": 4,
       "height": 3

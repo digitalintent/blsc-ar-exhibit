@@ -7,6 +7,9 @@
  *   strips   a strip on each side, and the floor fitted between them. Used
  *            during the intro and the game (SPEC.md SH-7).
  *
+ * While how-it-works is on, the right strip is wide enough for its picture, so
+ * the picture never covers the game.
+ *
  * `Stage` eases between the two, so people see their marker move with the
  * floor instead of jump. The shell and the modes both read the floor's place
  * from it. No Phaser here.
@@ -20,6 +23,30 @@ export const SMALLEST_STRIP_SHARE = 0.125;
 const MARGIN_SHARE = 1 / 15;
 const EASE_SECONDS = 0.6;
 
+/**
+ * SIZES
+ *
+ * Words and logos are sized as shares of a "unit", which is the screen's
+ * height in pixels on a 16:9 screen with a floor of about 4:3. When something
+ * has less room than that, its unit shrinks to match, so everything gets
+ * smaller together instead of overlapping.
+ */
+
+/** For the yellow panel, whose width is a share of the screen's. */
+export function screenUnit(screen: ScreenSize): number {
+  return Math.min(screen.height, (screen.width * 9) / 16);
+}
+
+/** For what the shell draws on the floor area, which is this many pixels big. */
+export function floorUnit(floor: { width: number; height: number }, screen: ScreenSize): number {
+  return Math.min(screenUnit(screen), floor.width / 1.05, floor.height / 0.81);
+}
+
+/** For the words in a strip this wide. */
+export function stripUnit(strip: number, screen: ScreenSize): number {
+  return Math.min(screen.height, strip / 0.26);
+}
+
 export interface Layout {
   /** Widths of the yellow areas on the left and right, in pixels. */
   left: number;
@@ -29,7 +56,7 @@ export interface Layout {
 
 export function panelLayout(floor: FloorSize, screen: ScreenSize): Layout {
   const left = screen.width * PANEL_SHARE;
-  const margin = screen.height * MARGIN_SHARE;
+  const margin = screenUnit(screen) * MARGIN_SHARE;
   return {
     left,
     right: 0,
@@ -42,16 +69,19 @@ export function panelLayout(floor: FloorSize, screen: ScreenSize): Layout {
   };
 }
 
-export function stripsLayout(floor: FloorSize, screen: ScreenSize): Layout {
-  const strip = screen.width * SMALLEST_STRIP_SHARE;
+/** @param picture The width the how-it-works picture needs on the right, or 0. */
+export function stripsLayout(floor: FloorSize, screen: ScreenSize, picture = 0): Layout {
+  const left = screen.width * SMALLEST_STRIP_SHARE;
+  const right = Math.max(left, picture);
   const fit = fitInto(floor, {
-    x: strip,
+    x: left,
     y: 0,
-    width: screen.width - 2 * strip,
+    width: screen.width - left - right,
     height: screen.height,
   });
   // The strips take all the width the floor doesn't need.
-  return { left: fit.left, right: fit.left, floor: fit };
+  const floorRight = fit.left + floor.width * fit.scale;
+  return { left: fit.left, right: screen.width - floorRight, floor: fit };
 }
 
 interface Rect {
@@ -76,24 +106,45 @@ export class Stage {
   /** 0 is the panel arrangement, 1 is strips, and in between is on the way. */
   strips = 0;
   private progress = 0;
+  /** How far the strips have made room for the how-it-works picture, 0 to 1. */
+  private room = 0;
+  private picture = 0;
 
-  /** Call every frame, before anything is drawn. */
-  update(wantStrips: boolean, floor: FloorSize, screen: ScreenSize, dt: number): void {
-    const step = (wantStrips ? dt : -dt) / EASE_SECONDS;
-    this.progress = Math.min(Math.max(this.progress + step, 0), 1);
-    this.strips = this.progress * this.progress * (3 - 2 * this.progress); // slow start and end
+  /**
+   * Call every frame, before anything is drawn. `picture` is the width the
+   * how-it-works picture needs on the right, or 0 while it's off.
+   */
+  update(wantStrips: boolean, floor: FloorSize, screen: ScreenSize, dt: number, picture = 0): void {
+    this.progress = towards(this.progress, wantStrips, dt);
+    this.strips = ease(this.progress);
+    this.room = towards(this.room, picture > 0, dt);
+    if (picture > 0) this.picture = picture; // kept while it closes again
     const from = panelLayout(floor, screen);
-    const to = stripsLayout(floor, screen);
-    this.layout = {
-      left: mix(from.left, to.left, this.strips),
-      right: mix(from.right, to.right, this.strips),
-      floor: {
-        scale: mix(from.floor.scale, to.floor.scale, this.strips),
-        left: mix(from.floor.left, to.floor.left, this.strips),
-        top: mix(from.floor.top, to.floor.top, this.strips),
-      },
-    };
+    const plain = stripsLayout(floor, screen);
+    const to = mixLayouts(plain, stripsLayout(floor, screen, this.picture), ease(this.room));
+    this.layout = mixLayouts(from, to, this.strips);
   }
+}
+
+function towards(progress: number, on: boolean, dt: number): number {
+  return Math.min(Math.max(progress + (on ? dt : -dt) / EASE_SECONDS, 0), 1);
+}
+
+/** Slow at the start and the end. */
+function ease(share: number): number {
+  return share * share * (3 - 2 * share);
+}
+
+function mixLayouts(from: Layout, to: Layout, share: number): Layout {
+  return {
+    left: mix(from.left, to.left, share),
+    right: mix(from.right, to.right, share),
+    floor: {
+      scale: mix(from.floor.scale, to.floor.scale, share),
+      left: mix(from.floor.left, to.floor.left, share),
+      top: mix(from.floor.top, to.floor.top, share),
+    },
+  };
 }
 
 /** Part of the way from one number to another: share 0 is `from`, 1 is `to`. */

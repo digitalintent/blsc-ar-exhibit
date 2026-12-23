@@ -19,7 +19,6 @@ The floor game (`SPEC.md` 7.3): a fullscreen Phaser page shown on the projector.
 | `src/shell/state.ts`                                       | Which state the shell is in and when it changes (SH-1, SH-2). No drawing.                                         |
 | `src/shell/timings.ts`                                     | **How long everything in the shell takes.** Tune these on site.                                                   |
 | `src/shell/dwell.ts`, `ring.ts`, `tutorial.ts`, `lobby.ts` | The rules for choosing by standing in circles, and the red ring. No drawing.                                      |
-| `src/shell/finish.ts`                                      | Where the finish spot is (SH-8).                                                                                  |
 | `src/shell/best.ts`                                        | Today's best, kept in the browser's storage (SH-9).                                                               |
 | `src/shell/teamNames.ts`                                   | **The team names.** Edit freely.                                                                                  |
 | `src/shell/layout.ts`                                      | Where the floor and the yellow panels go on the screen.                                                           |

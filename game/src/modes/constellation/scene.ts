@@ -140,7 +140,7 @@ export default class ConstellationScene extends ModeScene {
   }
 
   updateMode(dt: number): void {
-    this.logic.update(this.people, dt, this.floorSize, this.finishSpot);
+    this.logic.update(this.people, dt, this.floorSize);
 
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;

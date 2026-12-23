@@ -10,7 +10,6 @@ import type { ExhibitSettings, ExhibitSettingsChange } from "@blsc/contract";
 /** What the form fields hold: text, exactly as typed. */
 export interface SettingsForm {
   live_image: string;
-  attract_after_seconds: string;
   floor_width: string;
   floor_height: string;
   floor_rotation: string;
@@ -20,7 +19,6 @@ export interface SettingsForm {
   tutorial: string;
   /** A mode id, or empty when visitors choose. */
   locked_mode: string;
-  finish_spot: string;
   floor_choices: string;
   threshold: string;
   min_area: string;
@@ -30,7 +28,6 @@ export type FieldName = keyof SettingsForm;
 
 export const FIELDS: readonly FieldName[] = [
   "live_image",
-  "attract_after_seconds",
   "floor_width",
   "floor_height",
   "floor_rotation",
@@ -39,7 +36,6 @@ export const FIELDS: readonly FieldName[] = [
   "track_point",
   "tutorial",
   "locked_mode",
-  "finish_spot",
   "floor_choices",
   "threshold",
   "min_area",
@@ -96,7 +92,6 @@ export function lockChoices(
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
     live_image: settings.live_image,
-    attract_after_seconds: String(settings.attract_after_seconds),
     floor_width: String(settings.floor.width),
     floor_height: String(settings.floor.height),
     floor_rotation: String(settings.floor_rotation),
@@ -105,7 +100,6 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
     track_point: settings.track_point,
     tutorial: settings.tutorial ? "on" : "off",
     locked_mode: settings.locked_mode ?? "",
-    finish_spot: settings.finish_spot ? "on" : "off",
     floor_choices: settings.floor_choices ? "on" : "off",
     threshold: String(settings.background.threshold),
     min_area: String(settings.background.min_area),
@@ -127,7 +121,6 @@ export function readForm(form: SettingsForm): FormResult {
   const trackPoint = TRACK_POINT_CHOICES.find((c) => c.value === form.track_point)?.value;
   if (!trackPoint) errors.track_point = "Choose which part of a person to track.";
 
-  const attract = number(form, "attract_after_seconds", errors, { min: 1, max: 3600 });
   const width = number(form, "floor_width", errors, { above: 0, max: 100 });
   const height = number(form, "floor_height", errors, { above: 0, max: 100 });
   const rate = number(form, "explain_rate", errors, { above: 0, max: 15 });
@@ -142,7 +135,6 @@ export function readForm(form: SettingsForm): FormResult {
     ok: true,
     settings: {
       live_image: liveImage!,
-      attract_after_seconds: attract!,
       floor: { width: width!, height: height! },
       floor_rotation: rotation!,
       tape_color: color.toLowerCase(),
@@ -150,7 +142,6 @@ export function readForm(form: SettingsForm): FormResult {
       track_point: trackPoint!,
       tutorial: form.tutorial === "on",
       locked_mode: form.locked_mode || null,
-      finish_spot: form.finish_spot === "on",
       floor_choices: form.floor_choices === "on",
       background: { threshold: threshold!, min_area: minArea! },
     },

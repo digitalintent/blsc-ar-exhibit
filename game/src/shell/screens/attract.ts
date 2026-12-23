@@ -14,20 +14,20 @@ export const attract: Screen = {
   says: () => LINES.attract,
   pose: "talking",
   drawFloor(view) {
-    const { paint, floor, height } = view;
+    const { paint, floor, unit } = view;
     const x = floor.x + floor.width / 2;
     drawFootprints(view);
 
-    const logoHeight = height * 0.28;
+    const logoHeight = unit * 0.28;
     paint.image(
       PICTURES.blscLogo.key,
       x,
-      floor.y + height * 0.02 + logoHeight / 2,
+      floor.y + unit * 0.02 + logoHeight / 2,
       logoHeight * paint.aspect(PICTURES.blscLogo.key),
       logoHeight,
     );
     paint.text("Step onto the floor", x, floor.y + floor.height * 0.54, {
-      size: height * 0.115,
+      size: unit * 0.115,
       colour: BRAND.navy,
       wrap: floor.width * 0.56,
     });
@@ -35,20 +35,20 @@ export const attract: Screen = {
   },
 };
 
-function drawCredit({ paint, floor, height }: ScreenView, x: number, y: number): void {
+function drawCredit({ paint, floor, unit }: ScreenView, x: number, y: number): void {
   const { key } = PICTURES.digitalIntent;
   const width = floor.width * 0.34;
   paint.image(key, x + width * 0.27, y, width, width / paint.aspect(key));
-  paint.text("Built by", x - width * 0.52, y - height * 0.005, {
-    size: height * 0.04,
+  paint.text("Built by", x - width * 0.52, y - unit * 0.005, {
+    size: unit * 0.04,
     colour: BRAND.navy,
     weight: WEIGHT.bold,
   });
 }
 
-function drawFootprints({ paint, floor, height, time }: ScreenView): void {
+function drawFootprints({ paint, floor, unit, time }: ScreenView): void {
   const { key } = PICTURES.shoe;
-  const length = height * 0.07;
+  const length = unit * 0.07;
   for (const print of footprintsAt(time, floor.width / floor.height)) {
     paint.print(
       key,

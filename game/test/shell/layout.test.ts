@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { panelLayout, Stage, stripsLayout } from "../../src/shell/layout.ts";
+import {
+  floorUnit,
+  panelLayout,
+  screenUnit,
+  Stage,
+  stripsLayout,
+  stripUnit,
+} from "../../src/shell/layout.ts";
 
 const SCREEN = { width: 1280, height: 720 };
 const SMALL = { width: 2.2, height: 1.8 };
@@ -28,6 +35,15 @@ describe("shell layout", () => {
     expect(stripsLayout(floor, SCREEN).left).toBeGreaterThanOrEqual(160 - 1e-6);
   });
 
+  it("makes room on the right for the how-it-works picture", () => {
+    for (const floor of FLOORS) {
+      const { left, right, floor: fit } = stripsLayout(floor, SCREEN, 400);
+      expect(right).toBeGreaterThanOrEqual(400 - 1e-6);
+      expect(left).toBeGreaterThanOrEqual(160 - 1e-6);
+      expect(left + floor.width * fit.scale + right).toBeCloseTo(SCREEN.width);
+    }
+  });
+
   it("eases from one to the other without jumping", () => {
     const stage = new Stage();
     stage.update(false, SMALL, SCREEN, 1 / 60);
@@ -38,5 +54,45 @@ describe("shell layout", () => {
       before = stage.layout.floor.left;
     }
     expect(stage.layout).toEqual(stripsLayout(SMALL, SCREEN));
+  });
+});
+
+describe("sizes of words and logos", () => {
+  const unitsOn = (screen: typeof SCREEN, floor = { width: 4, height: 3 }) => {
+    const panel = panelLayout(floor, screen);
+    const { scale } = panel.floor;
+    const size = { width: floor.width * scale, height: floor.height * scale };
+    return {
+      ...{ panel, size },
+      screen: screenUnit(screen),
+      floor: floorUnit(size, screen),
+      strip: stripUnit(stripsLayout(floor, screen).left, screen),
+    };
+  };
+
+  it("are the screen's height on a 16:9 screen, where they were designed", () => {
+    const units = unitsOn(SCREEN, SMALL);
+    expect(units.screen).toBe(720);
+    expect(units.floor).toBeCloseTo(720, -1);
+    expect(units.strip).toBe(720);
+  });
+
+  it.each([
+    { width: 1920, height: 1080 },
+    { width: 1024, height: 768 },
+    { width: 960, height: 720 },
+    { width: 760, height: 720 },
+    { width: 1000, height: 460 },
+    { width: 600, height: 900 },
+  ])("never outgrow what they're in at $width × $height", (screen) => {
+    for (const floor of FLOORS) {
+      const units = unitsOn(screen, floor);
+      // The shares the 16:9 design has, give or take a little.
+      expect(units.screen / units.panel.left).toBeLessThan(1.83);
+      expect(units.floor / units.size.width).toBeLessThan(0.96);
+      expect(units.floor / units.size.height).toBeLessThan(1.24);
+      expect(units.strip / stripsLayout(floor, screen).left).toBeLessThan(3.9);
+      expect(Math.max(units.screen, units.floor, units.strip)).toBeLessThanOrEqual(screen.height);
+    }
   });
 });

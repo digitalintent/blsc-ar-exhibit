@@ -7,7 +7,6 @@ import {
   HOLD_SECONDS,
   info,
   LARGEST_STAR_RADIUS,
-  placeConstellation,
   placeStars,
   RECENT_CONSTELLATIONS,
   SMALLEST_STAR_RADIUS,
@@ -17,7 +16,6 @@ import {
   TOO_FEW_PEOPLE_SECONDS,
   type RandomSource,
 } from "../../src/modes/constellation/mode.ts";
-import { finishSpotOn } from "../../src/shell/finish.ts";
 import { cluster, crowd, ModeHarness, walk, type FloorPoint, type FloorSize } from "../harness.ts";
 
 /** A repeatable random source (mulberry32), so star positions are the same every run. */
@@ -404,52 +402,28 @@ describe("the time limit (SPEC.md M-2)", () => {
     expect(harness.logic.finished).toBe(true);
   });
 
-  it("stops the clock during a celebration", () => {
+  /** Complete one constellation when there are this many seconds left. */
+  function completeWith(secondsLeft: number) {
     const harness = new ModeHarness(new ConstellationLogic(seeded(1)));
-    harness.step([]);
-    const onStars = harness.logic.stars.map(({ x, y }) => ({ x, y }));
-    harness.run(HOLD_SECONDS + 0.1, onStars);
-    expect(harness.logic.phase).toBe("celebrating");
-    const before = harness.logic.secondsLeft;
-    harness.run(CELEBRATION_SECONDS / 2, []);
-    expect(harness.logic.secondsLeft).toBe(before);
-  });
-});
+    harness.run(GAME_SECONDS - secondsLeft - HOLD_SECONDS, []);
+    harness.run(HOLD_SECONDS + 0.05, onEveryStar(harness.logic));
+    expect(harness.logic).toMatchObject({ phase: "celebrating", completed: 1 });
+    return harness;
+  }
 
-describe("the finish spot (SPEC.md M-2)", () => {
-  const floors: FloorSize[] = [
-    { width: 2.2, height: 1.8 },
-    { width: 4, height: 3 },
-  ];
-
-  it.each(floors)("never has a star in reach on $width × $height m", (floor) => {
-    const spot = finishSpotOn(floor);
-    for (let people = 1; people <= 8; people += 1) {
-      for (let seed = 0; seed < 25; seed += 1) {
-        for (const star of placeConstellation(people, floor, seeded(seed), [], spot).stars) {
-          const gap = Math.hypot(star.x - spot.x, star.y - spot.y);
-          expect(gap).toBeGreaterThan(spot.radius + LARGEST_STAR_RADIUS);
-        }
-      }
-    }
+  it("keeps the clock running during a celebration", () => {
+    const { logic } = completeWith(60).run(CELEBRATION_SECONDS / 2, []);
+    expect(logic.phase).toBe("celebrating");
+    expect(logic.secondsLeft).toBeCloseTo(60 - CELEBRATION_SECONDS / 2, 0);
   });
 
-  it("moves on if staff turn it on over a star", () => {
-    for (let seed = 0; seed < 30; seed += 1) {
-      const harness = new ModeHarness(new ConstellationLogic(seeded(seed)), { floor: floors[0]! });
-      const group = crowd(6, floors[0]);
-      harness.run(1, group);
-      harness.finishSpot = finishSpotOn(floors[0]!);
-      harness.step(group);
-      for (const star of harness.logic.stars) {
-        const gap = Math.hypot(star.x - harness.finishSpot.x, star.y - harness.finishSpot.y);
-        expect(gap).toBeGreaterThan(harness.finishSpot.radius + LARGEST_STAR_RADIUS);
-      }
-    }
-  });
-
-  it("still finds a star on a floor too small to avoid it", () => {
-    const floor = { width: 0.5, height: 0.5 };
-    expect(placeStars(1, floor, seeded(1), finishSpotOn(floor))).toHaveLength(1);
+  it("shows the last celebration to its end, with no new stars after it", () => {
+    const harness = completeWith(1);
+    const { stars } = harness.logic;
+    harness.run(CELEBRATION_SECONDS - 0.5, []);
+    expect(harness.logic).toMatchObject({ secondsLeft: 0, finished: false });
+    harness.run(1, []);
+    expect(harness.logic.finished).toBe(true);
+    expect(harness.logic.stars).toBe(stars);
   });
 });

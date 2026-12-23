@@ -5,7 +5,6 @@
  * It gives the scene, each frame:
  *   - `this.people`: everyone on the floor, in metres,
  *   - `this.floorSize`: the floor's width and height in metres,
- *   - `this.finishSpot`: the corner that ends the game, or null,
  *   - `this.modeTime`: seconds since the mode started or was reset,
  * and helpers to turn metres into screen pixels.
  *
@@ -18,15 +17,13 @@ import type { FloorPoint, FloorSize } from "../calibration.ts";
 import type { Floor } from "../floor.ts";
 import type { Stage } from "../shell/layout.ts";
 import { floorToScreen, type FloorOnScreen, type ScreenPoint } from "../screen.ts";
-import type { Circle, ModeReport } from "./api.ts";
+import type { ModeReport } from "./api.ts";
 
 /** What the game passes to a mode scene when it starts. */
 export interface ModeSceneData {
   floor: Floor;
   /** Where the shell has put the floor on the screen. */
   stage: Stage;
-  /** The finish spot's area during this game, or null. */
-  finishSpot: () => Circle | null;
   /** Called every frame with what the shell should show. */
   onReport: (report: ModeReport) => void;
 }
@@ -42,14 +39,11 @@ export abstract class ModeScene extends Phaser.Scene {
   protected people: readonly FloorPoint[] = [];
   /** The floor size in metres. */
   protected floorSize: FloorSize = { width: 1, height: 1 };
-  /** The corner that ends the game: keep targets away from it. */
-  protected finishSpot: Circle | null = null;
   /** Seconds since this mode started or was last reset. */
   protected modeTime = 0;
 
   private floor!: Floor;
   private stage!: Stage;
-  private findFinishSpot!: ModeSceneData["finishSpot"];
   private onReport!: ModeSceneData["onReport"];
   private fit: FloorOnScreen = { scale: 0, left: 0, top: 0 };
 
@@ -57,7 +51,6 @@ export abstract class ModeScene extends Phaser.Scene {
   init(data: ModeSceneData): void {
     this.floor = data.floor;
     this.stage = data.stage;
-    this.findFinishSpot = data.finishSpot;
     this.onReport = data.onReport;
     this.modeTime = 0;
     this.refresh();
@@ -102,7 +95,6 @@ export abstract class ModeScene extends Phaser.Scene {
   private refresh(): void {
     this.people = this.floor.people(Date.now() / 1000);
     this.floorSize = this.floor.size;
-    this.finishSpot = this.findFinishSpot();
     this.fit = this.stage.layout.floor;
   }
 }

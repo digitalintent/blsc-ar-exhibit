@@ -29,7 +29,7 @@ export const lobby: Screen = {
 };
 
 function drawChoices(view: ScreenView): void {
-  const { controller, people, paint, height, toScreen, pixels } = view;
+  const { controller, people, paint, unit, toScreen, pixels } = view;
   const games = controller.lobbyModes;
   const places = lobbyPlaces(games.length, controller.floor.size);
   const { ring } = controller.lobby;
@@ -48,8 +48,8 @@ function drawChoices(view: ScreenView): void {
   if (!ring.position) {
     drawDashedCircle(view, places.spot, BRAND.red);
     const label = toScreen({ x: places.spot.x, y: places.spot.y + places.spot.radius });
-    paint.text("Red ring", label.x, label.y + height * 0.032, {
-      size: height * 0.042,
+    paint.text("Red ring", label.x, label.y + unit * 0.032, {
+      size: unit * 0.042,
       colour: BRAND.navy,
     });
   }
@@ -68,7 +68,7 @@ function drawChoices(view: ScreenView): void {
 
 /** A game's world in a circle, with its name. Faded if it needs more people. */
 function drawGame(view: ScreenView, game: ModeInfo, circle: Circle): void {
-  const { controller, paint, height, time, toScreen, pixels, picture } = view;
+  const { controller, paint, unit, time, toScreen, pixels, picture } = view;
   const { x, y } = toScreen(circle);
   const radius = pixels(circle.radius) * 0.98;
   const look = picture(game.id);
@@ -82,11 +82,11 @@ function drawGame(view: ScreenView, game: ModeInfo, circle: Circle): void {
   }
 
   const labelY = y + pixels(circle.radius + 0.12);
-  paint.text(game.name, x, labelY, { size: height * 0.043, colour: BRAND.navy });
+  paint.text(game.name, x, labelY, { size: unit * 0.043, colour: BRAND.navy });
   const fewest = game.fewestPeople ?? 1;
   if (fewest > 1) {
-    paint.text(`${fewest} or more people`, x, labelY + height * 0.045, {
-      size: height * 0.037,
+    paint.text(`${fewest} or more people`, x, labelY + unit * 0.045, {
+      size: unit * 0.037,
       colour: BRAND.navy,
       weight: WEIGHT.bold,
     });
@@ -95,7 +95,7 @@ function drawGame(view: ScreenView, game: ModeInfo, circle: Circle): void {
 
 /** Choosing is turned off: show the game that's about to start. */
 function drawNextGame(view: ScreenView): void {
-  const { controller, people, paint, floor, height } = view;
+  const { controller, people, paint, floor, unit } = view;
   const { shell } = controller;
   const next = controller.lobbyModes.find((mode) => mode.id === shell.nextGame);
   for (const person of people) drawPerson(view, person);
@@ -104,7 +104,7 @@ function drawNextGame(view: ScreenView): void {
   drawGame(view, next, { x: width / 2, y: depth * 0.38, radius: Math.min(width, depth) * 0.3 });
   const y = floor.y + floor.height * 0.93;
   const share = shell.timeInState / shell.lobbySeconds;
-  drawBar(paint, floor.x + floor.width / 2, y, height * 0.5, share);
+  drawBar(paint, floor.x + floor.width / 2, y, unit * 0.5, share);
 }
 
 function isAt(person: FloorPoint, place: FloorPoint | null): boolean {

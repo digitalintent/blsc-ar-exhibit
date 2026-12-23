@@ -48,9 +48,8 @@
  */
 import type * as Phaser from "phaser";
 import type { FloorPoint, FloorSize } from "../calibration.ts";
-import type { Circle } from "../shell/dwell.ts";
 
-export type { Circle, FloorPoint, FloorSize };
+export type { FloorPoint, FloorSize };
 
 export const MODE_CATEGORIES = ["cooperative", "competitive", "game", "puzzle"] as const;
 
@@ -72,11 +71,6 @@ export interface ModeInfo {
   fewestPeople?: number;
   /** Whether visitors can pick it in the lobby. Default true. Staff can always start it. */
   inLobby?: boolean;
-  /**
-   * Whether players can end it early on the finish spot. Default true. Turn it
-   * off for a short game that sends people into the corners.
-   */
-  finishSpot?: boolean;
 }
 
 /** What a mode tells the shell each frame while it's being played (SPEC.md SH-7, M-1). */
@@ -91,12 +85,21 @@ export interface ModeReport {
   score?: { label: string; value: number };
   /** The round being played, counting from 1. */
   round?: { number: number; of: number };
+  /** How each finished round went, in order, for the wrap-up. */
+  rounds?: readonly RoundResult[];
   /** Something for the host to say, up to about eight words. */
   hostLine?: string;
   /** How it's going, as the wrap-up heading if the game ended now. It never scolds. */
   result?: string;
   /** True once the game is over. */
   finished?: boolean;
+}
+
+export interface RoundResult {
+  /** What the round was, in a word, e.g. "Solid". */
+  label: string;
+  /** Whether the group made it. */
+  made: boolean;
 }
 
 /** Draws the goal in this colour, centred on x and y and within a square of this size. */
@@ -130,6 +133,7 @@ export interface ModePicture {
   /**
    * The score as a row of pictures for the wrap-up, for those who can't read
    * numbers yet, inside this box in pixels. The background is already there.
+   * Not needed for a game that reports `rounds`: the shell draws those.
    */
   drawScore?(g: Phaser.GameObjects.Graphics, box: Box, score: number): void;
 }
@@ -142,13 +146,6 @@ export interface ModeLogic {
    * @param people Everyone on the floor now, in metres. No order, no ids.
    * @param dt Seconds since the last frame (about 1/60).
    * @param floor The floor size in metres.
-   * @param finishSpot The corner that ends the game, or null if there isn't
-   *   one. Don't put anything to stand on where the two could overlap.
    */
-  update(
-    people: readonly FloorPoint[],
-    dt: number,
-    floor: FloorSize,
-    finishSpot?: Circle | null,
-  ): void;
+  update(people: readonly FloorPoint[], dt: number, floor: FloorSize): void;
 }

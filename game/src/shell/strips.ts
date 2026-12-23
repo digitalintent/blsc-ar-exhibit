@@ -8,7 +8,7 @@ import type { GameController } from "../controller.ts";
 import type { ModeReport } from "../modes/api.ts";
 import type { ScreenSize } from "../screen.ts";
 import { BRAND, WEIGHT } from "../theme.ts";
-import type { Layout } from "./layout.ts";
+import { stripUnit, type Layout } from "./layout.ts";
 import type { Painter } from "./Painter.ts";
 import { PICTURES } from "./pictures.ts";
 
@@ -20,43 +20,48 @@ export function drawStrips(
   /** Seconds since the game started showing, for moving pictures. */
   seconds: number,
 ): void {
-  const { height } = screen;
+  // How-it-works fills the bottom of this strip, so everything above it is smaller.
+  const unit = stripUnit(layout.right, screen) * (controller.explain.enabled ? 0.8 : 1);
   const strip = layout.right;
   const x = screen.width - strip / 2;
 
   // The file has empty space round the microscope. The full picture is this tall.
-  const logo = Math.min(height * 0.21, strip * 0.95);
+  // The how-it-works picture takes its place.
+  const logo = Math.min(unit * 0.21, strip * 0.95);
   const { key } = PICTURES.microscope;
-  paint.image(key, x, height * 0.975 - logo / 2, logo * paint.aspect(key), logo);
+  if (!controller.explain.enabled) {
+    paint.image(key, x, screen.height * 0.975 - logo / 2, logo * paint.aspect(key), logo);
+  }
   if (controller.shell.state !== "playing") return;
 
   const { goal, time, score, round } = controller.report;
-  if (goal) drawGoal(paint, goal, layout.left, height, seconds);
+  if (goal) drawGoal(paint, goal, layout.left, stripUnit(layout.left, screen), seconds);
 
   // Leave out what the mode doesn't have, and close the gap.
-  let y = height * 0.05;
+  let y = unit * 0.05;
   if (time) {
-    drawTimer(paint, time, x, y + strip * 0.39, strip * 0.39);
-    y += strip * 0.78 + height * 0.05;
+    const radius = Math.min(strip * 0.39, unit * 0.11);
+    drawTimer(paint, time, x, y + radius, radius);
+    y += 2 * radius + unit * 0.05;
   }
   if (score) {
-    y += paint.text(score.label, x, y, label(height));
-    y += paint.text(String(score.value), x, y - height * 0.01, {
-      size: height * 0.1,
+    y += paint.text(score.label, x, y, label(unit));
+    y += paint.text(String(score.value), x, y - unit * 0.01, {
+      size: unit * 0.1,
       colour: BRAND.navy,
       anchor: "top",
     });
-    y += height * 0.02;
+    y += unit * 0.02;
   }
   if (round) {
-    y += paint.text("Round", x, y, label(height));
-    drawRounds(paint, round, x, y + height * 0.025, strip);
+    y += paint.text("Round", x, y, label(unit));
+    drawRounds(paint, round, x, y + unit * 0.025, Math.min(strip, unit * 0.28));
   }
 }
 
-function label(height: number) {
+function label(unit: number) {
   return {
-    size: height * 0.044,
+    size: unit * 0.044,
     colour: BRAND.navy,
     weight: WEIGHT.bold,
     anchor: "top" as const,
@@ -67,21 +72,21 @@ function drawGoal(
   paint: Painter,
   goal: NonNullable<ModeReport["goal"]>,
   strip: number,
-  height: number,
+  unit: number,
   seconds: number,
 ): void {
   const x = strip / 2;
-  let y = height * 0.05;
-  if (goal.small) y += paint.text(goal.small, x, y, label(height)) - height * 0.01;
+  let y = unit * 0.05;
+  if (goal.small) y += paint.text(goal.small, x, y, label(unit)) - unit * 0.01;
   // As big as its longest word allows.
   const longest = Math.max(...goal.big.split(" ").map((word) => word.length), 1);
   y += paint.text(goal.big, x, y, {
-    size: Math.min(height * 0.1, (strip * 0.9) / (longest * 0.62)),
+    size: Math.min(unit * 0.1, (strip * 0.9) / (longest * 0.62)),
     colour: BRAND.navy,
     wrap: strip,
     anchor: "top",
   });
-  const size = Math.min(strip * 0.8, height * 0.22);
+  const size = Math.min(strip * 0.8, unit * 0.22);
   goal.picture?.(paint.shapes, x, y + size / 2, size, seconds, BRAND.navy);
 }
 

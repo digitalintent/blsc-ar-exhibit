@@ -90,6 +90,22 @@ describe("the States of matter challenge (SPEC.md M-3)", () => {
     expect(challenge.phase).toBe("finished");
   });
 
+  it("leaves an empty floor to the shell, which gives people time to step on", () => {
+    const challenge = started("gas");
+    run(challenge, 2 * WAIT_FOR_FRIEND_SECONDS, { ...group("gas"), presence: "empty" });
+    expect(challenge.phase).toBe("round");
+  });
+
+  it("remembers how each round went, for the wrap-up", () => {
+    const challenge = started("gas");
+    const first = challenge.target!;
+    challenge.update(group(first, HOLD_SECONDS), STEP);
+    run(challenge, PAUSE_SECONDS + ROUND_SECONDS + 0.2, group(first));
+    expect(challenge.results).toHaveLength(2);
+    expect(challenge.results[0]).toEqual({ target: first, made: true });
+    expect(challenge.results[1]!.made).toBe(false);
+  });
+
   it("asks for something else if there's no longer room to be a gas", () => {
     const challenge = new Challenge(() => 0.99); // the last choice: a gas
     run(challenge, PAUSE_SECONDS + STEP, group("solid"));

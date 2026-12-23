@@ -215,7 +215,6 @@ export const schemas = {
         "type": "object",
         "required": [
           "live_image",
-          "attract_after_seconds",
           "floor",
           "floor_rotation",
           "tape_color",
@@ -224,18 +223,11 @@ export const schemas = {
           "background",
           "locked_mode",
           "tutorial",
-          "finish_spot",
           "floor_choices"
         ],
         "properties": {
           "live_image": {
             "$ref": "#/$defs/liveImage"
-          },
-          "attract_after_seconds": {
-            "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
-            "type": "number",
-            "minimum": 1,
-            "maximum": 3600
           },
           "floor": {
             "$ref": "#/$defs/floorSize"
@@ -272,10 +264,6 @@ export const schemas = {
           },
           "tutorial": {
             "description": "Whether each new group gets the tutorial (SPEC.md SH-3).",
-            "type": "boolean"
-          },
-          "finish_spot": {
-            "description": "Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).",
             "type": "boolean"
           },
           "floor_choices": {
@@ -293,12 +281,6 @@ export const schemas = {
           "live_image": {
             "$ref": "#/$defs/liveImage"
           },
-          "attract_after_seconds": {
-            "description": "Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).",
-            "type": "number",
-            "minimum": 1,
-            "maximum": 3600
-          },
           "floor": {
             "$ref": "#/$defs/floorSize"
           },
@@ -334,10 +316,6 @@ export const schemas = {
           },
           "tutorial": {
             "description": "Whether each new group gets the tutorial (SPEC.md SH-3).",
-            "type": "boolean"
-          },
-          "finish_spot": {
-            "description": "Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).",
             "type": "boolean"
           },
           "floor_choices": {
@@ -558,7 +536,7 @@ export const schemas = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/end_game.schema.json",
     "title": "end_game",
-    "description": "End the current game, as if someone used the finish spot (P-9). Does nothing between games. Panel → game.",
+    "description": "End the current game and show its result (P-9). Does nothing between games. Panel → game.",
     "type": "object",
     "required": [
       "v",

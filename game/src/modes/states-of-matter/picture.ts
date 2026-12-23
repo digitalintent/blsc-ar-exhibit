@@ -1,7 +1,6 @@
 /** States of matter's picture for the lobby and the intro: a crystal melting and freezing again. */
 import type { ModePicture } from "../api.ts";
 import type * as Phaser from "phaser";
-import { POINTS_FOR_MAKING_IT, POINTS_FOR_SPEED, ROUNDS } from "./challenge.ts";
 import { hexLattice, type MatterState } from "./mode.ts";
 
 const SOLID_COLOUR = 0xd8f4ff;
@@ -12,7 +11,6 @@ const TIGHT = 0.24;
 const LOOSE = 0.33;
 
 const PARTICLES = hexLattice(19);
-const SMALL_CRYSTAL = hexLattice(7);
 /** Pairs next to each other in the crystal, joined by a bond while it's solid. */
 const BONDS = PARTICLES.flatMap((a, i) =>
   PARTICLES.slice(i + 1)
@@ -33,19 +31,6 @@ export const picture: ModePicture = {
     g.fillStyle(SOLID_COLOUR, 1);
     for (const particle of PARTICLES) {
       g.fillCircle(x + particle.x * gap, y + particle.y * gap, radius * 0.06);
-    }
-  },
-  /** A small crystal for each round, with more particles lit the more points. */
-  drawScore(g, { x, y, width, height }, score) {
-    const most = ROUNDS * (POINTS_FOR_MAKING_IT + POINTS_FOR_SPEED);
-    const lit = Math.round((score / most) * ROUNDS * SMALL_CRYSTAL.length);
-    const step = width / ROUNDS;
-    const gap = Math.min(step, height) * 0.26;
-    for (let i = 0; i < ROUNDS * SMALL_CRYSTAL.length; i += 1) {
-      const place = SMALL_CRYSTAL[i % SMALL_CRYSTAL.length]!;
-      const middle = x + (Math.floor(i / SMALL_CRYSTAL.length) + 0.5) * step;
-      g.fillStyle(SOLID_COLOUR, i < lit ? 1 : 0.2);
-      g.fillCircle(middle + place.x * gap, y + height / 2 + place.y * gap, gap * 0.36);
     }
   },
 };

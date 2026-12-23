@@ -30,6 +30,7 @@ import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, FONT_FAMILY, WEIGHT } from "../../theme.ts";
 
 const COLOURS: Record<MatterState, number> = { gas: 0xff6a3d, liquid: 0x3da5ff, solid: 0xd8f4ff };
+const LABELS: Record<MatterState, string> = { gas: "Gas", liquid: "Liquid", solid: "Solid" };
 /** What the host says to get from one state to another. */
 const CLOSER = "Closer, closer!";
 const APART = "Spread out!";
@@ -96,6 +97,7 @@ export default class StatesOfMatterScene extends ModeScene {
       },
       score: { label: "Points", value: points },
       round: { number: challenge.round, of: ROUNDS },
+      rounds: challenge.results.map(({ target, made }) => ({ label: LABELS[target], made })),
       hostLine: this.hostLine(),
       result: points > 0 ? `${points} points!` : "Great mixing!",
       finished: phase === "finished",

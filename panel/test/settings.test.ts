@@ -26,7 +26,6 @@ describe("settings form", () => {
     const result = readForm(
       form({
         live_image: "everything",
-        attract_after_seconds: "",
         floor_width: "0",
         floor_height: "101",
         floor_rotation: "45",
@@ -41,7 +40,6 @@ describe("settings form", () => {
       ok: false,
       errors: {
         live_image: "Choose how the camera image may appear.",
-        attract_after_seconds: "Enter a number.",
         floor_width: "Enter a number above 0 and up to 100.",
         floor_height: "Enter a number above 0 and up to 100.",
         floor_rotation: "Choose how to turn the floor picture.",
@@ -55,9 +53,7 @@ describe("settings form", () => {
   });
 
   it("accepts values at the limits", () => {
-    const result = readForm(
-      form({ attract_after_seconds: "3600", threshold: "255", min_area: "0", explain_rate: "15" }),
-    );
+    const result = readForm(form({ threshold: "255", min_area: "0", explain_rate: "15" }));
     expect(result.ok).toBe(true);
   });
 

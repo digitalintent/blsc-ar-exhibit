@@ -38,30 +38,30 @@ describe("ConfigStore", () => {
 
   it("keeps changed settings across restarts, and only stores what changed", () => {
     const path = tempFile();
-    new ConfigStore(path).updateSettings({ attract_after_seconds: 60 });
+    new ConfigStore(path).updateSettings({ explain_rate: 10 });
     new ConfigStore(path).updateSettings({ live_image: "hidden" });
 
     const reloaded = new ConfigStore(path);
     expect(reloaded.settings()).toEqual({
       ...DEFAULT_SETTINGS,
-      attract_after_seconds: 60,
+      explain_rate: 10,
       live_image: "hidden",
     });
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      settings: { attract_after_seconds: 60, live_image: "hidden" },
+      settings: { explain_rate: 10, live_image: "hidden" },
     });
   });
 
   it("falls back to the default for a stored setting that is no longer valid", () => {
     const path = tempFile();
-    new ConfigStore(path).updateSettings({ attract_after_seconds: 60 });
+    new ConfigStore(path).updateSettings({ explain_rate: 10 });
     const stored = JSON.parse(readFileSync(path, "utf8")) as { settings: Record<string, unknown> };
     stored.settings.live_image = "sepia";
     writeFileSync(path, JSON.stringify(stored));
 
     const logs: string[] = [];
     const reloaded = new ConfigStore(path, (text) => logs.push(text));
-    expect(reloaded.settings()).toEqual({ ...DEFAULT_SETTINGS, attract_after_seconds: 60 });
+    expect(reloaded.settings()).toEqual({ ...DEFAULT_SETTINGS, explain_rate: 10 });
     expect(logs).toEqual(["Ignoring invalid stored setting live_image, using the default instead"]);
   });
 });

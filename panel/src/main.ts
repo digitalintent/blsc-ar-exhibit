@@ -128,7 +128,6 @@ fillSelect("live_image", LIVE_IMAGE_CHOICES);
 fillSelect("floor_rotation", FLOOR_ROTATION_CHOICES);
 fillSelect("track_point", TRACK_POINT_CHOICES);
 fillSelect("tutorial", ON_OFF_CHOICES);
-fillSelect("finish_spot", ON_OFF_CHOICES);
 fillSelect("floor_choices", ON_OFF_CHOICES);
 
 // ---------------------------------------------------------------------------
