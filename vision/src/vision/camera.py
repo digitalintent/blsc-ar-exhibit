@@ -17,6 +17,10 @@ things a video file doesn't need:
    closes it, reports `camera_connected: false` and tries to open it again
    every few seconds. When it comes back, everything starts afresh.
 
+A broken driver can also stop answering altogether, in the middle of a read or
+an open. Nothing in this process can interrupt that, so `hung` says it has
+happened and vision exits, to be started again (SPEC.md R-2).
+
 After warm-up, vision tries to lock exposure, white balance and focus so the
 picture stays steady (V-2). Cameras differ a lot here, so this is best
 effort: see `lock_controls`.
@@ -48,6 +52,10 @@ FAILED_READS_BEFORE_LOST = 10
 
 STALLED_SECONDS = 5.0
 """A camera that hasn't sent a picture for this long is reported as a problem."""
+
+HUNG_SECONDS = 30.0
+"""A single piece of camera work that hasn't finished after this long never
+will. Generous: opening a camera or locking its controls can take a while."""
 
 SETTLE_FRAMES = 15
 """Pictures to wait (about half a second) after changing a camera control."""
@@ -156,6 +164,8 @@ class CameraSource:
         self._last_read_at = 0.0
         self._failed_reads = 0
         self._settled = False
+        # When the reading thread began the step it is in, or None between steps.
+        self._step_began_at: float | None = None
 
         # The latest picture, shared between the reading thread and read().
         self._lock = threading.Lock()
@@ -202,6 +212,12 @@ class CameraSource:
     def frame_size(self) -> tuple[int, int] | None:
         return self._size
 
+    @property
+    def hung(self) -> bool:
+        """True if the reading thread is stuck inside the camera driver."""
+        began = self._step_began_at
+        return began is not None and self._clock() - began > HUNG_SECONDS
+
     def read(self) -> np.ndarray | None:
         """The newest picture, or None if there's no new one since the last call.
 
@@ -232,12 +248,14 @@ class CameraSource:
     def _run(self) -> None:
         while not self._stop.is_set():
             # Catch everything: the thread must keep going whatever the driver does.
+            self._step_began_at = self._clock()
             try:
                 wait = self.step()
             except Exception:
                 log.exception("Camera %d: unexpected error, starting again", self.index)
                 self._lose(f"Camera {self.index} had an unexpected error.")
                 wait = RETRY_SECONDS
+            self._step_began_at = None
             if wait > 0:
                 self._stop.wait(wait)  # wakes early if close() is called
         self._release()

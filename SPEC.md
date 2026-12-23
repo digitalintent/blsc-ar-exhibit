@@ -126,7 +126,8 @@ The how-it-works view (G-9) needs the image from a detector's `explain()` method
 - Vision sends explain frames only while the how-it-works view is switched on.
 - They are downscaled and sent at a low, configurable rate (default 5 per second) to keep load down on modest hardware.
 - The live-image setting (PR-4: raw, blurred, mask only, or not shown) is applied by vision **before** the image is encoded, so a raw frame never leaves the vision process unless that setting allows it.
-- The server relays explain frames only to the game and to operator panel clients that have passed the password check (P-6). It never writes them to disk (PR-2).
+- The server relays explain frames only to the game page on the exhibit computer and to operator panel clients that have passed the password check (P-6). It never writes them to disk (PR-2).
+- The server remembers whether the how-it-works view is on and tells the game and vision when they connect, so either can restart while it's on. After a server restart it is off.
 
 ### C-5 Rate (MVP)
 Vision sends detections at the camera's processing rate. The game MUST tolerate rates from 5 to 60 messages per second, and gaps.
@@ -174,7 +175,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-3 (MVP)** Switch the active detector and trigger a background re-learn.
 - **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails or is a best guess, show the tape that was seen on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
-- **P-6 (MVP)** Any screen that shows the live camera image is password protected.
+- **P-6 (MVP)** Any screen that shows the live camera image is password protected. The exception is the game screen on the exhibit computer (the projector). The server sends camera images to a game page only if it runs on that computer: not to other devices, or to pages from other websites.
 - **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial on or off, and show which state the shell is in.
 - **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, and how-it-works. **Setup** is for whoever installs the exhibit, and is shown after the staff password: camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: which messages need the password is decided by the server (P-6).
 - **P-11 (MVP)** Today turns the health of the server, game, vision and camera into plain advice on what to do.
@@ -193,7 +194,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 ### 7.6 Reliability and operations
 
 - **R-1 (MVP)** All components start automatically when the workstation boots, with the game fullscreen on the projector output (browser kiosk mode).
-- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others.
+- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering.
 - **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
 - **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.
 - **R-5 (MVP)** Each component writes rotating text logs (no images). Logs are enough to diagnose a crash after the fact.

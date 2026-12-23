@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogBook } from "../src/logbook.ts";
 import { Supervisor, type ChildSpec } from "../src/supervisor.ts";
+import type { Presence } from "../src/watch.ts";
 
 /** A pretend child process that the test decides when to end. */
 class FakeChild extends EventEmitter {
@@ -201,5 +202,79 @@ describe("Supervisor", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(sawAbort).toBe(true);
     expect(supervisor.startCounts().browser).toBe(0);
+  });
+
+  describe("a watched child", () => {
+    let presence: Presence;
+    const watched = (): ChildSpec => ({
+      ...spec("browser"),
+      watch: {
+        what: "the game page",
+        check: async () => presence,
+        everyMs: 5_000,
+        missingMs: 30_000,
+        startupMs: 120_000,
+      },
+    });
+    const run = async () => {
+      const supervisor = new Supervisor([spec("server"), watched()], { logs, spawn });
+      supervisor.start();
+      await vi.advanceTimersByTimeAsync(0);
+      return supervisor;
+    };
+
+    it("is restarted when what it should be doing goes missing, and says why", async () => {
+      presence = "present";
+      const supervisor = await run();
+      await vi.advanceTimersByTimeAsync(600_000);
+      const crashed = latest("browser");
+
+      presence = "missing"; // the page crashed; the process carries on
+      await vi.advanceTimersByTimeAsync(34_999);
+      expect(crashed.signals).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(crashed.signals).toEqual(["SIGTERM"]);
+      await vi.advanceTimersByTimeAsync(1_000); // it had worked for long: shortest wait
+      expect(supervisor.startCounts()).toEqual({ server: 1, browser: 2 });
+      expect(logOf("supervisor")).toContain(
+        "browser: Restarting it: the game page has been missing for 30 s after being connected",
+      );
+    });
+
+    it("waits longer each time a restart doesn't help", async () => {
+      presence = "present";
+      const supervisor = await run();
+      await vi.advanceTimersByTimeAsync(600_000);
+      presence = "missing";
+      await vi.advanceTimersByTimeAsync(600_000);
+      const waits = logOf("supervisor").filter((line) => line.startsWith("browser: Restarting in"));
+      expect(waits.slice(0, 4).map((line) => line.replace("browser: Restarting in ", ""))).toEqual([
+        "1 s",
+        "2 s",
+        "4 s",
+        "8 s",
+      ]);
+      expect(supervisor.startCounts().browser).toBeLessThan(7);
+    });
+
+    it("is left alone if the check fails or can't tell", async () => {
+      presence = "present";
+      const supervisor = await run();
+      await vi.advanceTimersByTimeAsync(5_000);
+      presence = "unknown";
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(supervisor.startCounts().browser).toBe(1);
+    });
+
+    it("isn't checked or restarted while shutting down", async () => {
+      presence = "present";
+      const supervisor = await run();
+      await vi.advanceTimersByTimeAsync(5_000);
+      presence = "missing";
+      await supervisor.stop();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(supervisor.startCounts().browser).toBe(1);
+      expect(latest("browser").signals).toEqual(["SIGTERM"]);
+    });
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Starts the HTTP server (pages, SPEC.md S-1) and the WebSocket endpoint at
- * /ws (messages, SPEC.md C-1) on one port.
+ * /ws (messages, SPEC.md C-1) on one port. GET /health says whether the game
+ * page is connected, for the supervisor (SPEC.md R-2).
  */
 import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -9,6 +10,7 @@ import sirv from "sirv";
 import { WebSocketServer } from "ws";
 import type { ServerConfig } from "./config.ts";
 import { Hub } from "./hub.ts";
+import { isOnThisComputer } from "./local.ts";
 import { ConfigStore } from "./store.ts";
 
 /** How often panels get a fresh connection list (SPEC.md S-4). */
@@ -30,7 +32,10 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const servePanel = staticFiles(config.panelDir, "operator panel");
   const serveGame = staticFiles(config.gameDir, "game");
   const http = createServer((request, response) => {
-    if (request.url?.startsWith("/panel")) {
+    if (request.url === "/health") {
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(JSON.stringify({ game: hub.hasLocalGame() }));
+    } else if (request.url?.startsWith("/panel")) {
       request.url = request.url.slice("/panel".length) || "/";
       servePanel(request, response);
     } else {
@@ -39,8 +44,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   });
 
   const sockets = new WebSocketServer({ server: http, path: "/ws" });
-  sockets.on("connection", (socket) => {
-    hub.addClient(socket);
+  sockets.on("connection", (socket, request) => {
+    hub.addClient(socket, { onThisComputer: isOnThisComputer(request, config.host) });
     socket.on("message", (data) => hub.receive(socket, String(data)));
     socket.on("close", () => hub.removeClient(socket));
     socket.on("error", (error) => console.error("WebSocket error:", error.message));

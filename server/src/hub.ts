@@ -1,7 +1,8 @@
 /**
  * The message hub (SPEC.md S-2, S-4). Keeps track of connected clients,
  * relays messages according to ROUTES, checks the panel password (P-6),
- * stores settings (S-3) and tells operator panels who is connected.
+ * decides who may have camera images, stores settings (S-3) and tells operator
+ * panels who is connected.
  *
  * The hub works with a tiny `Connection` interface instead of real sockets,
  * so it can be tested without a network.
@@ -42,7 +43,15 @@ interface ClientInfo {
   status?: Status;
   /** A panel that has given the right password (SPEC.md P-6). */
   loggedIn: boolean;
+  /** Connected from the exhibit computer itself (see local.ts). */
+  onThisComputer: boolean;
 }
+
+/**
+ * The game page sends a status every second. If nothing has arrived for this
+ * long, it counts as gone, even if its connection is still open.
+ */
+export const GAME_SILENT_AFTER_SECONDS = 10;
 
 export class Hub {
   private readonly clients = new Map<Connection, ClientInfo>();
@@ -50,6 +59,8 @@ export class Hub {
   private readonly password: string | undefined;
   private readonly now: () => number;
   private readonly log: (text: string) => void;
+  /** Whether how-it-works is on. Not stored: off after a restart is the safe answer. */
+  private explainView = false;
 
   constructor(store: ConfigStore, options: HubOptions = {}) {
     this.store = store;
@@ -58,8 +69,19 @@ export class Hub {
     this.log = options.log ?? console.log;
   }
 
-  addClient(connection: Connection): void {
-    this.clients.set(connection, { lastSeen: this.now(), loggedIn: false });
+  addClient(connection: Connection, { onThisComputer = false } = {}): void {
+    this.clients.set(connection, { lastSeen: this.now(), loggedIn: false, onThisComputer });
+  }
+
+  /**
+   * Whether the game page on this computer is connected and talking. The
+   * supervisor asks, to restart a browser whose page has crashed (SPEC.md R-2).
+   */
+  hasLocalGame(): boolean {
+    const since = this.now() - GAME_SILENT_AFTER_SECONDS;
+    return [...this.clients.values()].some(
+      (info) => info.component === "game" && info.onThisComputer && info.lastSeen > since,
+    );
   }
 
   removeClient(connection: Connection): void {
@@ -163,6 +185,9 @@ export class Hub {
         this.store.setCalibration(message.corners);
         this.log("Calibration saved");
         break;
+      case "set_explain_view":
+        this.explainView = message.enabled;
+        break;
     }
   }
 
@@ -172,6 +197,12 @@ export class Hub {
     const { calibration } = this.store.get();
     if (info.component === "game" && calibration) {
       this.reply(connection, "set_calibration", { corners: calibration });
+    }
+    if (info.component === "game" || info.component === "vision") {
+      this.reply(connection, "set_explain_view", { enabled: this.explainView });
+    }
+    if (info.component === "game" && !info.onThisComputer) {
+      this.log(`${label(info)} is from another computer or website, so it gets no camera pictures`);
     }
   }
 
@@ -215,21 +246,21 @@ export class Hub {
 
   private relay(message: Message, from: Connection): void {
     const route = ROUTES[message.type];
-    this.sendTo(route.to, message, from, route.loggedInPanelsOnly);
+    this.sendTo(route.to, message, from, route.cameraImage);
   }
 
   private sendTo(
     components: readonly Component[],
     message: Message,
     except?: Connection,
-    loggedInPanelsOnly = false,
+    cameraImage = false,
   ): void {
     if (components.length === 0) return;
     const text = JSON.stringify(message);
     for (const [connection, info] of this.clients) {
       if (connection === except || !info.component) continue;
       if (!components.includes(info.component)) continue;
-      if (loggedInPanelsOnly && info.component === "panel" && !info.loggedIn) continue;
+      if (cameraImage && !maySeeCameraImages(info)) continue;
       connection.send(text);
     }
   }
@@ -253,6 +284,12 @@ const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
 function sameStatus(before: Status | undefined, after: Status): boolean {
   const steady = (status: Status) => JSON.stringify({ ...status, t: 0, detection_rate: 0 });
   return before !== undefined && steady(before) === steady(after);
+}
+
+/** Logged-in panels, and the game page on this computer (SPEC.md P-6). */
+function maySeeCameraImages(info: ClientInfo): boolean {
+  if (info.component === "panel") return info.loggedIn;
+  return info.component === "game" && info.onThisComputer;
 }
 
 /**

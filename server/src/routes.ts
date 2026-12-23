@@ -3,7 +3,7 @@
  * logic, and it matches the "From → to" column in contract/README.md.
  *
  * The server never looks inside a message to decide where it goes, only at
- * its type (and, for camera images, whether a panel has logged in). It holds
+ * its type (and, for camera images, who the receiver is). It holds
  * no game logic (SPEC.md section 5).
  */
 import type { MessageType } from "@blsc/contract";
@@ -12,13 +12,15 @@ type Component = "vision" | "game" | "panel" | "server" | "tool";
 
 /**
  * - `to`: components that receive this message.
- * - `handledByServer`: the server reads it itself (hello, status, auth, settings, calibration).
- * - `loggedInPanelsOnly`: panels receive it only after logging in (SPEC.md P-6).
+ * - `handledByServer`: the server reads it itself (hello, status, auth, settings,
+ *   calibration, the how-it-works switch).
+ * - `cameraImage`: it may hold a camera picture. Panels receive it only after
+ *   logging in, and the game only if it runs on this computer (SPEC.md P-6).
  */
 export interface Route {
   to: readonly Component[];
   handledByServer?: boolean;
-  loggedInPanelsOnly?: boolean;
+  cameraImage?: boolean;
 }
 
 export const ROUTES: Record<MessageType, Route> = {
@@ -39,9 +41,9 @@ export const ROUTES: Record<MessageType, Route> = {
 
   // Vision (or a stand-in source) → game.
   detections: { to: ["game"] },
-  // Camera-derived images: the game, and panels that have logged in
-  // (SPEC.md C-4a, P-6).
-  explain_frame: { to: ["game", "panel"], loggedInPanelsOnly: true },
+  // Camera-derived images: the game on this computer, and panels that have
+  // logged in (SPEC.md C-4a, P-6).
+  explain_frame: { to: ["game", "panel"], cameraImage: true },
 
   // Operator panel → game.
   set_mode: { to: ["game"] },
@@ -60,5 +62,6 @@ export const ROUTES: Record<MessageType, Route> = {
   set_calibration: { to: ["game"], handledByServer: true },
 
   // How-it-works view: the game shows it, vision starts or stops explain frames.
-  set_explain_view: { to: ["game", "vision"] },
+  // The server remembers it, to tell whichever of them connects later.
+  set_explain_view: { to: ["game", "vision"], handledByServer: true },
 };

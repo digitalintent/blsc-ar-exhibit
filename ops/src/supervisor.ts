@@ -7,11 +7,14 @@
  * restart is logged, and each child's output goes to its own log.
  *
  * Nothing a child does can crash the supervisor: a program that can't be
- * found, exits straight away or prints garbage is logged and retried.
+ * found, exits straight away or prints garbage is logged and retried. A child
+ * with a `watch` is also restarted if it's running but not doing its job (see
+ * watch.ts).
  */
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
 import { Backoff, DEFAULT_BACKOFF, type BackoffOptions } from "./backoff.ts";
 import { LineSplitter, type LogBook } from "./logbook.ts";
+import { Watch, type WatchSpec } from "./watch.ts";
 
 export interface ChildSpec {
   /** Short name, also the log file name: "server" → server.log. */
@@ -22,6 +25,8 @@ export interface ChildSpec {
   cwd?: string;
   /** Runs before every start, e.g. waiting for the server before opening the browser. */
   beforeStart?: (signal: AbortSignal) => Promise<void>;
+  /** Restart it if this stops being there while the process carries on. */
+  watch?: WatchSpec;
 }
 
 export type SpawnFunction = (spec: ChildSpec) => ChildProcess;
@@ -43,6 +48,10 @@ interface Child {
   restartTimer?: ReturnType<typeof setTimeout>;
   /** Resolves when the running process has exited. */
   exited?: Promise<void>;
+  watch?: Watch;
+  watchTimer?: ReturnType<typeof setTimeout>;
+  /** Set when the watch stops a process: the uptime to give the backoff. */
+  workedForMs?: number;
   starts: number;
 }
 
@@ -71,6 +80,7 @@ export class Supervisor {
       backoff: new Backoff(options.backoff ?? DEFAULT_BACKOFF),
       startedAt: 0,
       starts: 0,
+      ...(spec.watch ? { watch: new Watch(spec.watch) } : {}),
     }));
   }
 
@@ -118,6 +128,7 @@ export class Supervisor {
     child.starts += 1;
     this.childEvent(child, `Started (pid ${childProcess.pid ?? "unknown"}): ${spec.command}`);
     this.captureOutput(child, childProcess);
+    child.watch?.started(Date.now());
 
     let finish: () => void = () => {};
     child.exited = new Promise((resolve) => (finish = resolve));
@@ -126,10 +137,13 @@ export class Supervisor {
       if (ended) return;
       ended = true;
       child.process = undefined;
+      clearTimeout(child.watchTimer);
       const uptimeMs = Date.now() - child.startedAt;
       this.childEvent(child, `${how} after ${(uptimeMs / 1000).toFixed(1)} s`);
       finish();
-      if (!this.stopping.signal.aborted) this.scheduleRestart(child, uptimeMs);
+      const workedForMs = child.workedForMs ?? uptimeMs;
+      child.workedForMs = undefined;
+      if (!this.stopping.signal.aborted) this.scheduleRestart(child, workedForMs);
     };
     childProcess.on("exit", (code, signal) => {
       onEnd(signal ? `Stopped by signal ${signal}` : `Exited with code ${code}`);
@@ -140,6 +154,24 @@ export class Supervisor {
       if (childProcess.pid === undefined) onEnd(`Could not run ${spec.command}: ${error.message}`);
       else this.childEvent(child, `Error: ${error.message}`);
     });
+    this.scheduleCheck(child, childProcess);
+  }
+
+  /** Look again in a while, for as long as this process is the running one. */
+  private scheduleCheck(child: Child, childProcess: ChildProcess): void {
+    const { spec, watch } = child;
+    if (!spec.watch || !watch) return;
+    const { check, everyMs } = spec.watch;
+    child.watchTimer = setTimeout(async () => {
+      const presence = await check(this.stopping.signal).catch(() => "unknown" as const);
+      if (this.stopping.signal.aborted || child.process !== childProcess) return;
+      const reason = watch.observe(presence, Date.now());
+      if (!reason) return this.scheduleCheck(child, childProcess);
+      this.childEvent(child, `Restarting it: ${reason}`);
+      child.workedForMs = watch.workedForMs();
+      // Once it has exited, onEnd schedules the next start as usual.
+      await this.stopChild(child);
+    }, everyMs);
   }
 
   private scheduleRestart(child: Child, uptimeMs: number): void {
@@ -150,6 +182,7 @@ export class Supervisor {
 
   private async stopChild(child: Child): Promise<void> {
     clearTimeout(child.restartTimer);
+    clearTimeout(child.watchTimer);
     const childProcess = child.process;
     if (!childProcess || !child.exited) return;
     this.childEvent(child, "Asking it to stop");
