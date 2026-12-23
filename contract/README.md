@@ -13,6 +13,8 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 | `explain_frame`      | vision → game, authed panels   | How the detector sees the scene (image)    | C-4a, G-9 |
 | `set_mode`           | panel → game                   | Switch mode                                | P-2       |
 | `reset_mode`         | panel → game                   | Restart the current mode                   | P-2       |
+| `end_game`           | panel → game                   | End the current game                       | P-9       |
+| `go_to_lobby`        | panel → game                   | Go to the lobby                            | P-9       |
 | `set_detector`       | panel → vision                 | Switch detector                            | V-6, P-3  |
 | `relearn_background` | panel → vision                 | Re-learn the empty floor                   | V-5, P-3  |
 | `request_corners`    | panel → vision                 | Find the tape corners                      | V-7, P-4  |

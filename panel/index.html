@@ -39,6 +39,17 @@
         <p id="modes-empty" class="hint" hidden>The game hasn't listed any modes yet.</p>
         <button id="reset-mode" type="button">Restart this mode</button>
         <div class="staff field">
+          <label for="tutorial">Tutorial for each new group</label>
+          <select id="tutorial"></select>
+          <p class="note" data-note-for="tutorial"></p>
+        </div>
+        <div class="staff field">
+          <label for="floor_choices">Choosing by standing in circles</label>
+          <select id="floor_choices"></select>
+          <p class="hint">If it misbehaves, turn it off. The exhibit then picks games by itself.</p>
+          <p class="note" data-note-for="floor_choices"></p>
+        </div>
+        <div class="staff field">
           <label for="attract_after_seconds">Attract screen after (seconds empty)</label>
           <input id="attract_after_seconds" type="number" min="1" max="3600" step="1" />
           <p class="note" data-note-for="attract_after_seconds"></p>

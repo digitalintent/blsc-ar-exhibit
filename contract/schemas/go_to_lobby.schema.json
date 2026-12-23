@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/go_to_lobby.schema.json",
+  "title": "go_to_lobby",
+  "description": "Take the exhibit to the lobby (P-9). Does nothing while a mode is locked. Panel → game.",
+  "type": "object",
+  "required": ["v", "type"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "go_to_lobby"
+    }
+  }
+}

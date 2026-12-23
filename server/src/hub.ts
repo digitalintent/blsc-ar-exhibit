@@ -241,6 +241,8 @@ const ALL_COMPONENTS: readonly Component[] = ["vision", "game", "panel", "server
 const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
   "set_mode",
   "reset_mode",
+  "end_game",
+  "go_to_lobby",
   "set_detector",
   "relearn_background",
   "set_explain_view",

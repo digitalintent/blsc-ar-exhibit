@@ -6,10 +6,18 @@
   "type": "object",
   "required": ["v", "type", "t", "component", "ok"],
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/version" },
-    "type": { "const": "status" },
-    "t": { "$ref": "common.schema.json#/$defs/timestamp" },
-    "component": { "$ref": "common.schema.json#/$defs/component" },
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "status"
+    },
+    "t": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "component": {
+      "$ref": "common.schema.json#/$defs/component"
+    },
     "ok": {
       "description": "True if the component is working normally.",
       "type": "boolean"
@@ -34,7 +42,9 @@
     "detectors": {
       "description": "Vision only. Detectors available to switch to.",
       "type": "array",
-      "items": { "$ref": "common.schema.json#/$defs/id" }
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
     },
     "detection_rate": {
       "description": "Vision only. Detections messages sent per second, averaged.",
@@ -42,7 +52,7 @@
       "minimum": 0
     },
     "mode": {
-      "description": "Game only. The active mode.",
+      "description": "Game only. The mode being played or introduced, or between games the last one that was.",
       "$ref": "common.schema.json#/$defs/id"
     },
     "modes": {
@@ -52,16 +62,29 @@
         "type": "object",
         "required": ["id", "name", "category"],
         "properties": {
-          "id": { "$ref": "common.schema.json#/$defs/id" },
-          "name": { "type": "string", "minLength": 1 },
-          "category": { "enum": ["cooperative", "competitive", "game", "puzzle"] },
-          "description": { "type": "string" }
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "enum": ["cooperative", "competitive", "game", "puzzle"]
+          },
+          "description": {
+            "type": "string"
+          }
         }
       }
     },
     "explain_view": {
       "description": "Game only. Whether the how-it-works view is showing.",
       "type": "boolean"
+    },
+    "shell_state": {
+      "description": "Game only. What the shell around the games is doing (SPEC.md SH-1).",
+      "enum": ["attract", "tutorial", "lobby", "intro", "playing", "wrap_up", "camera_lost"]
     }
   }
 }

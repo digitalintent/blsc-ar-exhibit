@@ -13,6 +13,11 @@
       "category": "cooperative",
       "description": "Everyone on a star at once."
     },
-    { "id": "states-of-matter", "name": "States of Matter", "category": "game" }
-  ]
+    {
+      "id": "states-of-matter",
+      "name": "States of Matter",
+      "category": "game"
+    }
+  ],
+  "shell_state": "playing"
 }
