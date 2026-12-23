@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/end_game.schema.json",
   "title": "end_game",
-  "description": "End the current game, as if someone used the finish spot (P-9). Does nothing between games. Panel → game.",
+  "description": "End the current game and show its result (P-9). Does nothing between games. Panel → game.",
   "type": "object",
   "required": ["v", "type"],
   "properties": {

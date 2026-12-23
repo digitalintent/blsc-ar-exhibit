@@ -32,7 +32,7 @@ export const tutorial: Screen = {
 };
 
 function drawCircles(view: ScreenView): void {
-  const { controller, paint, height, toScreen, pixels, time } = view;
+  const { controller, paint, unit, toScreen, pixels, time } = view;
   const { practice, skip } = tutorialCircles(controller.floor.size);
   const { progress } = controller.tutorial.practice;
 
@@ -40,8 +40,8 @@ function drawCircles(view: ScreenView): void {
   const swell = progress > 0 ? 0 : 0.02 * Math.sin(time * 3);
   drawFillingRing(view, { ...practice, radius: practice.radius + swell }, progress, BRAND.navy);
   const label = toScreen({ x: practice.x, y: practice.y + practice.radius });
-  paint.text("Stand here", label.x, label.y + height * 0.04, {
-    size: height * 0.05,
+  paint.text("Stand here", label.x, label.y + unit * 0.04, {
+    size: unit * 0.05,
     colour: BRAND.navy,
   });
 
@@ -53,7 +53,7 @@ function drawCircles(view: ScreenView): void {
   if (skipping > 0)
     drawFillingRing(view, { ...skip, radius: skip.radius + 0.06 }, skipping, BRAND.navy);
   else drawDashedCircle(view, skip, BRAND.navy);
-  paint.text("Skip", middle.x, middle.y, { size: height * 0.042, colour: BRAND.navy });
+  paint.text("Skip", middle.x, middle.y, { size: unit * 0.042, colour: BRAND.navy });
 }
 
 function drawTrail({ paint, people, dt, time, toScreen, pixels }: ScreenView): void {

@@ -3,7 +3,6 @@
   "type": "settings",
   "settings": {
     "live_image": "mask",
-    "attract_after_seconds": 30,
     "floor": {
       "width": 4,
       "height": 3
@@ -18,7 +17,6 @@
     },
     "locked_mode": null,
     "tutorial": true,
-    "finish_spot": true,
     "floor_choices": true
   }
 }

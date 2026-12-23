@@ -12,7 +12,7 @@
  * that `run`) returning the list for each frame. Lists can change length
  * from one frame to the next: people appearing and disappearing.
  */
-import type { Circle, FloorPoint, FloorSize, ModeLogic } from "../src/modes/api.ts";
+import type { FloorPoint, FloorSize, ModeLogic } from "../src/modes/api.ts";
 
 export type { FloorPoint, FloorSize };
 
@@ -30,8 +30,6 @@ export class ModeHarness<L extends ModeLogic> {
   readonly logic: L;
   floor: FloorSize;
   readonly fps: number;
-  /** The finish spot's area, if the test wants one. */
-  finishSpot: Circle | null = null;
   /** Seconds simulated so far. */
   time = 0;
   /** Frames simulated so far. */
@@ -45,7 +43,7 @@ export class ModeHarness<L extends ModeLogic> {
 
   /** Run one frame with these people. */
   step(people: readonly FloorPoint[], dt = 1 / this.fps): this {
-    this.logic.update(people, dt, this.floor, this.finishSpot);
+    this.logic.update(people, dt, this.floor);
     this.time += dt;
     this.frames += 1;
     return this;

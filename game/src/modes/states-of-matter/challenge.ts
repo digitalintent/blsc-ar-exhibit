@@ -17,7 +17,10 @@ export const PAUSE_SECONDS = 2.5;
 /** For making it at the last moment, and the most extra for being quick. */
 export const POINTS_FOR_MAKING_IT = 40;
 export const POINTS_FOR_SPEED = 60;
-/** With fewer than two people the clock waits this long for a friend, then the game ends. */
+/**
+ * With one person the clock waits this long for a friend, then the game ends.
+ * With nobody at all it only waits: the shell ends games everyone has left.
+ */
 export const WAIT_FOR_FRIEND_SECONDS = 20;
 
 /** What the challenge needs to know about the group each frame. */
@@ -38,6 +41,8 @@ export class Challenge {
   points = 0;
   /** Points from the last round: 0 if time ran out, null before the first one ends. */
   lastPoints: number | null = null;
+  /** The rounds so far: what was asked for, and whether the group made it. */
+  readonly results: { target: MatterState; made: boolean }[] = [];
   private pausedFor = 0;
   private aloneFor = 0;
   private readonly random: () => number;
@@ -49,7 +54,7 @@ export class Challenge {
   update(group: Substance, dt: number): void {
     if (this.phase === "finished") return;
     if (group.presence !== "group") {
-      this.aloneFor += dt;
+      if (group.presence === "alone") this.aloneFor += dt;
       if (this.aloneFor >= WAIT_FOR_FRIEND_SECONDS) this.phase = "finished";
       return;
     }
@@ -89,6 +94,7 @@ export class Challenge {
   private endRound(points: number): void {
     this.points += points;
     this.lastPoints = points;
+    if (this.target) this.results.push({ target: this.target, made: points > 0 });
     this.pausedFor = 0;
     if (this.round === ROUNDS) {
       this.phase = "finished";

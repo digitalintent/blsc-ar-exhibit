@@ -3,9 +3,13 @@ import { Shell, type ShellMode, type ShellState } from "../../src/shell/state.ts
 import {
   CAMERA_BACK_WITHIN_SECONDS,
   FIRST_DETECTIONS_WITHIN_SECONDS,
+  GAME_EMPTY_SECONDS,
   INTRO_SECONDS,
+  LEAVING_SECONDS,
   LOBBY_SECONDS,
   LOBBY_WITHOUT_CHOICES_SECONDS,
+  MENU_EMPTY_SECONDS,
+  STAFF_STEP_ON_SECONDS,
   STEP_ON_SECONDS,
   TUTORIAL_SECONDS,
   TUTORIAL_WITHOUT_CHOICES_SECONDS,
@@ -17,7 +21,6 @@ const MODES: ShellMode[] = [
   { id: "dots", fewestPeople: 1, inLobby: false },
   { id: "states-of-matter", fewestPeople: 2, inLobby: true },
 ];
-const ATTRACT_AFTER = 30;
 /** Enough to be safely past a time limit, whatever the rounding. */
 const A_MOMENT = 0.1;
 
@@ -28,7 +31,6 @@ class Exhibit {
 
   constructor(modes: ShellMode[] = MODES) {
     this.shell = new Shell(modes, (from, to) => this.changes.push(`${from} → ${to}`));
-    this.shell.setAttractDelay(ATTRACT_AFTER);
   }
 
   run(seconds: number, people: number, visionLive = true): this {
@@ -126,35 +128,66 @@ describe("a normal visit (SH-2)", () => {
   });
 });
 
-describe("an empty floor", () => {
-  it.each(AFTER_ATTRACT)("leads from %s to attract", (state) => {
+describe("an empty floor (SH-2)", () => {
+  it.each(["tutorial", "lobby"] as ShellState[])("soon leads from %s to attract", (state) => {
     const exhibit = exhibitIn(state);
-    exhibit.shell.setAttractDelay(3); // shorter than any state lasts
-    exhibit.run(2.9, 0);
+    exhibit.run(MENU_EMPTY_SECONDS - A_MOMENT, 0);
     expect(exhibit.shell.state).toBe(state);
-    exhibit.run(0.2, 0);
-    expect(exhibit.shell.state).toBe("attract");
-  });
-
-  it("counts from when the last person left, even if the state changes", () => {
-    const exhibit = exhibitIn("intro");
-    exhibit.run(ATTRACT_AFTER - 1, 0);
-    expect(exhibit.shell.state).toBe("playing");
-    exhibit.run(1 + A_MOMENT, 0);
+    exhibit.run(2 * A_MOMENT, 0);
     expect(exhibit.shell.state).toBe("attract");
   });
 
   it("starts counting again when someone comes back", () => {
+    const exhibit = exhibitIn("lobby");
+    for (let i = 0; i < 5; i += 1) exhibit.run(MENU_EMPTY_SECONDS - 1, 0).run(A_MOMENT, 1);
+    expect(exhibit.shell.state).toBe("lobby");
+  });
+
+  it("shows the wrap-up to its end, then goes to attract", () => {
+    const exhibit = exhibitIn("wrap_up");
+    exhibit.run(WRAP_UP_SECONDS - 1, 0);
+    expect(exhibit.shell.state).toBe("wrap_up");
+    exhibit.run(1 + A_MOMENT, 0);
+    expect(exhibit.changes).toEqual(["wrap_up → attract"]);
+  });
+});
+
+describe("everyone leaving a game (SH-8)", () => {
+  it("counts down, then ends the game with its result, then goes to attract", () => {
     const exhibit = exhibitIn("playing");
-    exhibit.run(20, 0).run(A_MOMENT, 1).run(20, 0);
+    exhibit.run(GAME_EMPTY_SECONDS - A_MOMENT, 0);
+    expect(exhibit.shell.leavingIn).toBeNull();
+    exhibit.run(2 * A_MOMENT, 0);
+    expect(exhibit.shell.leavingIn).toBeCloseTo(LEAVING_SECONDS - A_MOMENT);
+    exhibit.run(LEAVING_SECONDS - 2 * A_MOMENT, 0);
+    expect(exhibit.shell.state).toBe("playing");
+    exhibit.run(2 * A_MOMENT, 0);
+    expect(exhibit.shell.state).toBe("wrap_up");
+    exhibit.run(WRAP_UP_SECONDS + A_MOMENT, 0);
+    expect(exhibit.changes).toEqual(["playing → wrap_up", "wrap_up → attract"]);
+  });
+
+  it("carries on when someone steps back on, with a full countdown next time", () => {
+    const exhibit = exhibitIn("playing");
+    exhibit.run(GAME_EMPTY_SECONDS + LEAVING_SECONDS - 1, 0).run(A_MOMENT, 1);
+    expect(exhibit.shell).toMatchObject({ state: "playing", leavingIn: null });
+    exhibit.run(GAME_EMPTY_SECONDS + LEAVING_SECONDS - 1, 0);
     expect(exhibit.shell.state).toBe("playing");
   });
 
-  it("ignores nonsense timeouts", () => {
+  it("opens the lobby after the wrap-up if a new group has stepped on", () => {
     const exhibit = exhibitIn("playing");
-    exhibit.shell.setAttractDelay(0);
-    exhibit.shell.setAttractDelay(Number.NaN);
-    expect(exhibit.run(ATTRACT_AFTER - 1, 0).shell.state).toBe("playing");
+    exhibit.run(GAME_EMPTY_SECONDS + LEAVING_SECONDS + A_MOMENT, 0);
+    exhibit.run(WRAP_UP_SECONDS + A_MOMENT, 2);
+    expect(exhibit.changes).toEqual(["playing → wrap_up", "wrap_up → lobby"]);
+  });
+
+  it("forgets the countdown if the camera is lost during it", () => {
+    const exhibit = exhibitIn("playing")
+      .run(GAME_EMPTY_SECONDS + 2, 0)
+      .loseCamera(2);
+    exhibit.run(1 / 60, 1);
+    expect(exhibit.shell).toMatchObject({ state: "playing", leavingIn: null });
   });
 });
 
@@ -214,12 +247,14 @@ describe("staff controls (SH-10, P-9)", () => {
     expect([shell.state, shell.mode]).toEqual(["intro", "dots"]);
   });
 
-  it("give people the full time to step on after starting a mode from attract", () => {
+  it("give people time to step on after starting a mode on an empty floor", () => {
     const exhibit = exhibitIn("attract");
     exhibit.run(100, 0);
     exhibit.shell.staffChooseMode("dots");
-    expect(exhibit.run(ATTRACT_AFTER - 1, 0).shell.state).toBe("playing");
-    expect(exhibit.run(2, 0).shell.state).toBe("attract");
+    exhibit.run(STAFF_STEP_ON_SECONDS + GAME_EMPTY_SECONDS - 1, 0);
+    expect(exhibit.shell).toMatchObject({ state: "playing", leavingIn: null });
+    exhibit.run(1 + LEAVING_SECONDS + A_MOMENT, 0);
+    expect(exhibit.shell.state).toBe("wrap_up");
   });
 
   it("ignore an unknown mode", () => {
@@ -344,7 +379,7 @@ describe("when the page loads (SH-13)", () => {
   it("skips the tutorial for people already there, but not for the next group", () => {
     const exhibit = new Exhibit().loseCamera(0.5).run(1, 2);
     expect(exhibit.shell.state).toBe("lobby");
-    exhibit.run(ATTRACT_AFTER + 1, 0).run(1, 2);
+    exhibit.run(MENU_EMPTY_SECONDS + 1, 0).run(1, 2);
     expect(exhibit.shell.state).toBe("tutorial");
   });
 

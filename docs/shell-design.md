@@ -2,7 +2,7 @@
 
 How the shell looks and behaves on the wall. The rules are in [`SPEC.md`](../SPEC.md) section 7.9. Everything here is flexible (`SPEC.md` section 3): use judgment, and change it when the wall or the visitors show it's wrong.
 
-The images in `images/shell/` are mockups at 1280 × 720 for a 2.2 × 1.8 m floor. Match their layout, proportions and feel. Lay everything out from the screen and floor size, because both will change.
+The images in `images/shell/` are mockups at 1280 × 720 for a 2.2 × 1.8 m floor. Match their layout, proportions and feel. Lay everything out from the screen and floor size, because both will change. The "Sizes" note in `game/src/shell/layout.ts` says how. Image 5 still shows a finish spot, which has since been removed.
 
 ## Build order
 
@@ -10,7 +10,7 @@ A suggested order. Each step leaves the exhibit working, and can be one or more 
 
 1. **States and frame.** The state logic (SH-1, SH-2, SH-11, SH-13), the yellow panel, side strips, host and logos. Modes report their goal, score and timer to the strips.
 2. **Tutorial and lobby.** The dwell circle, the tutorial, the lobby and the red ring. Try this on the real floor early, because the ring is the least proven idea.
-3. **Intro, finish spot and staff controls.** Includes the new settings and messages in `contract/`, and the panel controls (P-9).
+3. **Intro and staff controls.** Includes the new settings and messages in `contract/`, and the panel controls (P-9).
 4. **States of matter challenge** (M-3).
 5. **Wrap-up and today's best** (SH-9).
 
@@ -52,7 +52,7 @@ Use `BRAND` in `game/src/theme.ts`: yellow `#F7DB02`, navy `#213E80`, deep navy 
 | `tutorial`    | [2](images/shell/2-tutorial.png)    | "That dot is you". Walk, then stand in the circle     | Markers with short trails, one circle, a skip circle             |
 | `lobby`       | [3](images/shell/3-lobby.png)       | "Pick a game". Grab the ring, then stand on a game    | Game circles showing each game's world, red ring spot            |
 | `intro`       | [4](images/shell/4-game-intro.png)  | "Ready?"                                              | Game name, one line, an animation of markers doing it            |
-| `playing`     | [5](images/shell/5-in-game.png)     | Left: goal, picture, host. Right: timer, score, round | The game and the finish spot                                     |
+| `playing`     | [5](images/shell/5-in-game.png)     | Left: goal, picture, host. Right: timer, score, round | The game, or a countdown over it if everyone leaves              |
 | `wrap_up`     | [6](images/shell/6-wrap-up.png)     | Result and praise by team name                        | Today's best three, the score as pictures, a bar until the lobby |
 | `camera_lost` | [7](images/shell/7-camera-lost.png) | "I can't see the floor. Back soon!"                   | A closed eye, host asleep                                        |
 
@@ -84,21 +84,23 @@ Files are in `game/public/assets/logos/`.
 
 First guesses. Keep them together as named constants and tune them on site.
 
-| What                                                  | Value                                                                   |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| Dwell to choose                                       | 2 s                                                                     |
-| Dwell on the finish spot                              | 4 s                                                                     |
-| Dwell drain when someone is missed                    | Same speed as filling                                                   |
-| Tutorial timeout                                      | 30 s                                                                    |
-| Lobby timeout                                         | 60 s                                                                    |
-| Intro                                                 | 5 s                                                                     |
-| Wrap-up                                               | 10 s                                                                    |
-| Ring returns to its spot after losing P1              | 2 s                                                                     |
-| Farthest the ring looks for P1 from its last position | 0.5 m                                                                   |
-| Game circle radius                                    | 0.38 m                                                                  |
-| Tutorial circle radius                                | 0.35 m                                                                  |
-| Finish spot                                           | Drawn 0.18 m radius, counts within 0.3 m, centre 0.25 m from both edges |
-| States of matter                                      | 5 rounds, 15 s each                                                     |
+| What                                                  | Value                 |
+| ----------------------------------------------------- | --------------------- |
+| Dwell to choose                                       | 2 s                   |
+| Empty floor before a menu goes to attract             | 5 s                   |
+| Empty floor before a game pauses                      | 3 s                   |
+| Countdown before a game everyone has left ends        | 10 s                  |
+| Time to step on after staff start something           | 30 s                  |
+| Dwell drain when someone is missed                    | Same speed as filling |
+| Tutorial timeout                                      | 30 s                  |
+| Lobby timeout                                         | 60 s                  |
+| Intro                                                 | 5 s                   |
+| Wrap-up                                               | 10 s                  |
+| Ring returns to its spot after losing P1              | 2 s                   |
+| Farthest the ring looks for P1 from its last position | 0.5 m                 |
+| Game circle radius                                    | 0.38 m                |
+| Tutorial circle radius                                | 0.35 m                |
+| States of matter                                      | 5 rounds, 15 s each   |
 
 ## What a mode gives the shell
 
@@ -108,10 +110,10 @@ Names are suggestions. Extend `ModeInfo` with the fixed parts:
 
 During play the mode reports, and the shell draws:
 
-- goal text and picture, seconds left and total, score with its label, round and number of rounds, an optional line for the host
+- goal text and picture, seconds left and total, score with its label, round and number of rounds, how each finished round went, an optional line for the host
 - when it has finished, with the result heading and final score
 
-The mode receives the area covered by the finish spot along with the people and floor size.
+The mode receives the people and the floor size.
 
 ## Host
 

@@ -259,7 +259,7 @@ export interface Detection {
   confidence: number | null;
 }
 /**
- * End the current game, as if someone used the finish spot (P-9). Does nothing between games. Panel → game.
+ * End the current game and show its result (P-9). Does nothing between games. Panel → game.
  */
 export interface EndGame {
   /**
@@ -437,10 +437,6 @@ export interface ExhibitSettings {
    * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
    */
   live_image: "raw" | "blurred" | "mask" | "hidden";
-  /**
-   * Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).
-   */
-  attract_after_seconds: number;
   floor: FloorSize;
   /**
    * Degrees to turn the camera's view of the floor clockwise so the projection matches the floor as players see it, facing the wall. 0 keeps the camera's own top edge at the top. The floor size (width across, height up and down) is as seen on the wall, after turning.
@@ -467,10 +463,6 @@ export interface ExhibitSettings {
    * Whether each new group gets the tutorial (SPEC.md SH-3).
    */
   tutorial: boolean;
-  /**
-   * Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).
-   */
-  finish_spot: boolean;
   /**
    * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
    */
@@ -515,10 +507,6 @@ export interface ExhibitSettingsChange {
    * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
    */
   live_image?: "raw" | "blurred" | "mask" | "hidden";
-  /**
-   * Show attract mode after nobody has been on the floor for this long (SPEC.md G-5).
-   */
-  attract_after_seconds?: number;
   floor?: FloorSize;
   /**
    * Degrees to turn the camera's view of the floor clockwise so the projection matches the floor as players see it, facing the wall. 0 keeps the camera's own top edge at the top. The floor size (width across, height up and down) is as seen on the wall, after turning.
@@ -545,10 +533,6 @@ export interface ExhibitSettingsChange {
    * Whether each new group gets the tutorial (SPEC.md SH-3).
    */
   tutorial?: boolean;
-  /**
-   * Whether visitors can end a game by standing on the finish spot (SPEC.md SH-8).
-   */
-  finish_spot?: boolean;
   /**
    * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
    */

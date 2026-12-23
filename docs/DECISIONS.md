@@ -2,6 +2,26 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-23: Leaving ends the game
+
+**There's no finish spot any more. Walking off the floor ends a game.** Reed's call after playing it: leaving is what people do anyway, so it needs no explaining. The spot also took a corner of a small floor away from the games, and someone waiting there could end the game by accident. `SPEC.md` SH-8 now describes leaving.
+
+**An empty floor pauses the game after 3 s and counts down from 10,** then shows the wrap-up. Before, a game went straight to attract and its group never saw how they did. The pause means a group that steps off for a moment loses nothing. Menus go back to attract after 5 s.
+
+**These times replace the `attract_after_seconds` setting.** One number can't suit both a menu and a game. They're in `game/src/shell/timings.ts` with the others. A value stored from before is ignored. The risk is vision losing people who stand very still, so check the 3 s on site.
+
+**Staff who start a game on an empty floor get 30 s** before it counts as empty, so they can press the button and then invite people on.
+
+**Constellation's 3 minutes now include celebrations.** This reverses the choice below. Simulated groups that never made a mistake played for 8 to 13 minutes, because every constellation added 6.5 s. The last celebration is still shown to its end.
+
+**A huddle counts as a group for 8 s after it starts to look like one person.** Longer than that, the others have probably left, and the one still there is told to bring a friend. The camera can't tell the two apart.
+
+**The States of matter wrap-up shows a tick or an empty ring for each round.** The five small crystals before it looked like one per round but were a bar for the total points, which confused Reed.
+
+**The floor moves over while how-it-works is on,** so its picture never covers the game. The games don't need to know about it.
+
+**Words and logos are sized by whichever is tighter, width or height.** They were sized by height only, so they overlapped on anything narrower than 16:9.
+
 ## 2026-12-23: The States of matter challenge
 
 **The lines between solid, liquid and gas come closer on a crowded floor.** Before, a gas needed neighbours 0.9 m apart or more, however many people there were, and 8 people can't do that on 2.2 × 1.8 m. Now both lines shrink with the room each person has. The solid line stops at 0.45 m because people can't stand much closer. A test plays the game with 2 to 20 simulated people who follow the instructions, and they must win over 80% of rounds for every target. Real children will be messier, so the numbers need checking on site.

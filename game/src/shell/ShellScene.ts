@@ -13,7 +13,7 @@ import type { ModeInfo, ModePicture } from "../modes/api.ts";
 import { floorToScreen } from "../screen.ts";
 import { BRAND, WEIGHT } from "../theme.ts";
 import { HOST_ASPECT, type Pose } from "./host/host.ts";
-import { mix } from "./layout.ts";
+import { floorUnit, mix, screenUnit, stripUnit } from "./layout.ts";
 import { Painter } from "./Painter.ts";
 import { loadPictures, PICTURES } from "./pictures.ts";
 import { SCREENS, type ScreenView } from "./screens.ts";
@@ -92,17 +92,19 @@ export class ShellScene extends Phaser.Scene {
     const { floor, stage } = this.controller;
     const fit = stage.layout.floor;
     const size = floor.size;
+    const onScreen = {
+      x: fit.left,
+      y: fit.top,
+      width: size.width * fit.scale,
+      height: size.height * fit.scale,
+    };
     return {
       controller: this.controller,
       paint: this.content,
       people: floor.people(Date.now() / 1000),
-      floor: {
-        x: fit.left,
-        y: fit.top,
-        width: size.width * fit.scale,
-        height: size.height * fit.scale,
-      },
-      height: this.scale.height,
+      floor: onScreen,
+      screen: { width: this.scale.width, height: this.scale.height },
+      unit: floorUnit(onScreen, this.scale),
       time: this.shownFor,
       dt,
       toScreen: (point) => floorToScreen(point, fit),
@@ -172,8 +174,9 @@ export class ShellScene extends Phaser.Scene {
     const screen = SCREENS[this.shown];
     if (stage.strips === 0) {
       const margin = left * 0.09;
-      this.panels.text(screen.heading(view), margin, height * 0.055, {
-        size: height * 0.092,
+      const unit = screenUnit(this.scale);
+      this.panels.text(screen.heading(view), margin, unit * 0.055, {
+        size: unit * 0.092,
         colour: BRAND.navy,
         wrap: left - 1.5 * margin,
         align: "left",
@@ -188,19 +191,20 @@ export class ShellScene extends Phaser.Scene {
   /** The host at the bottom of the left panel, with its speech bubble above. */
   private drawHost(says: string, pose: Pose, panelWidth: number, strips: number): void {
     const { height } = this.scale;
+    const unit = mix(screenUnit(this.scale), stripUnit(panelWidth, this.scale), strips);
     const hostWidth = panelWidth * mix(0.6, 0.9, strips);
     const hostHeight = hostWidth * HOST_ASPECT;
     const x = panelWidth / 2;
     this.panels.image(PICTURES[pose].key, x, height - hostHeight / 2, hostWidth, hostHeight);
 
     const width = panelWidth * mix(0.82, 0.92, strips);
-    const padding = height * 0.022;
-    const tail = height * 0.033;
-    const bottom = height - hostHeight - tail - height * 0.01;
+    const padding = unit * 0.022;
+    const tail = unit * 0.033;
+    const bottom = height - hostHeight - tail - unit * 0.01;
     // The words' height is only known once they're laid out, so write them
     // first, then move them into place.
     const words = {
-      size: height * mix(0.043, 0.04, strips),
+      size: unit * mix(0.043, 0.04, strips),
       colour: BRAND.navy,
       weight: WEIGHT.bold,
       wrap: width - padding * mix(2, 1, strips),
@@ -208,11 +212,11 @@ export class ShellScene extends Phaser.Scene {
     const bubbleHeight = this.panels.measure(says, words) + 2 * padding;
     const top = bottom - bubbleHeight;
     const g = this.panels.shapes;
-    const line = height * 0.008;
+    const line = unit * 0.008;
     g.fillStyle(BRAND.white, 1);
     g.lineStyle(line, BRAND.navy, 1);
-    g.fillRoundedRect(x - width / 2, top, width, bubbleHeight, height * 0.035);
-    g.strokeRoundedRect(x - width / 2, top, width, bubbleHeight, height * 0.035);
+    g.fillRoundedRect(x - width / 2, top, width, bubbleHeight, unit * 0.035);
+    g.strokeRoundedRect(x - width / 2, top, width, bubbleHeight, unit * 0.035);
     // The tail covers the bubble's edge, then gets its own two sides.
     g.fillTriangle(x - tail * 0.8, bottom - line, x + tail * 0.8, bottom - line, x, bottom + tail);
     g.lineBetween(x - tail * 0.8, bottom, x, bottom + tail);

@@ -102,7 +102,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, go to the lobby, end the current game (P-9), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
-Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the attract mode timeout (G-5), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the locked mode (SH-10), whether the tutorial runs (SH-3), whether the finish spot shows (SH-8), whether visitors choose by standing in circles (SH-4) and the background detector thresholds (V-4).
+Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the locked mode (SH-10), whether the tutorial runs (SH-3), whether visitors choose by standing in circles (SH-4) and the background detector thresholds (V-4).
 
 - The server stores settings (S-3). It sends all of them to each component when it connects, and to every component after any change.
 - Only operator panel clients that have passed the password check (P-6) may change settings.
@@ -160,7 +160,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **G-2 (MVP)** Mode system: each mode is a self-contained unit (a Phaser scene) with metadata (name, category: cooperative, competitive, game or puzzle; short description; and the shell metadata in SH-6). Adding a mode requires no changes to other modes, vision or the server.
 - **G-3 (MVP)** Modes MUST work without knowing who is who. Players may merge, split, appear and disappear at any time. Group and cooperative mechanics are preferred. The shell follows one person for a short time to give them the red ring (SH-5). It must tolerate losing them, and it never passes this to modes.
 - **G-4 (MVP)** At least two playable modes. Candidate ideas: constellation (everyone on targets at once), states of matter (spread out is gas, cluster is solid), paint the floor before time runs out, magnets (particles streaming between players). Constellation and States of matter are built. Changes they need are in section 7.10.
-- **G-5 (MVP)** Attract mode when nobody has been on the floor for a configurable time. When people step on, the shell moves on as described in SH-2.
+- **G-5 (MVP)** Attract mode when nobody is on the floor (SH-2). When people step on, the shell moves on as described in SH-2.
 - **G-6 (MVP)** Handle zero to many players (target at least 10 at once) without errors.
 - **G-7 (MVP)** If vision disconnects, keep running and recover on reconnect without staff action. The shell shows the camera-lost state (SH-11).
 - **G-8 (MVP)** Render smoothly on modest hardware. Target 60 fps for rendering, independent of detection rate (interpolate or smooth positions).
@@ -175,7 +175,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails or is a best guess, show the tape that was seen on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected.
-- **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial and the finish spot on or off, and show which state the shell is in.
+- **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial on or off, and show which state the shell is in.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
 - **P-8 (Later)** Manual calibration fallback: staff tap the four corners on a camera snapshot.
 
@@ -224,27 +224,30 @@ The shell is the layer of the game page that visitors meet before, between and a
 | `lobby` | A game is chosen | `intro` |
 | `lobby` | Nobody has chosen within the lobby timeout | `intro` for the next game in lobby order |
 | `intro` | Its time is up | `playing` |
-| `playing` | The mode reports it has finished, someone completes the finish spot, or staff end it | `wrap_up` |
-| `wrap_up` | Its time is up | `lobby`, or `intro` for the locked mode |
-| any except `camera_lost` | The floor has been empty for `attract_after_seconds` | `attract` |
+| `playing` | The mode reports it has finished, everyone has left (SH-8), or staff end it | `wrap_up` |
+| `wrap_up` | Its time is up | `lobby`, or `intro` for the locked mode. `attract` if the floor is empty |
+| `tutorial`, `lobby`, `intro` | The floor has been empty for 5 s | `attract` |
 | any | Detections have stopped (G-7) | `camera_lost` |
 | any | Staff choose a mode | `intro` for that mode |
 
+After staff start a mode or open the lobby on an empty floor, people get 30 s to step on before the floor counts as empty.
+
 - **SH-3 (MVP)** Tutorial. It runs for each new group, meaning whenever people arrive after `attract`. It teaches two things: your marker follows you, and standing in a circle until it fills selects it. Anyone can complete it or skip it for the group. It never blocks: it moves on by itself after a timeout. It uses what `dots` does today, and `dots` stays in the repository as the template mode, hidden from the lobby. Staff can turn the tutorial off.
-- **SH-4 (MVP)** Dwell. Every choice on the floor is made by standing in a circle until its ring fills. If the person is missed for a moment, the ring drains back instead of resetting. One component handles this for the tutorial, lobby and finish spot. Circles must not overlap, and there must be room to stand without touching one. Only people inside the tape count, so someone watching from the edge can't choose. Staff can turn all choosing off (`floor_choices`) if it misbehaves. Then the circles, the ring and the finish spot are gone, the tutorial moves on by itself, and the lobby shows the next game and starts it.
+- **SH-4 (MVP)** Dwell. Every choice on the floor is made by standing in a circle until its ring fills. If the person is missed for a moment, the ring drains back instead of resetting. One component handles this for the tutorial and lobby. Circles must not overlap, and there must be room to stand without touching one. Only people inside the tape count, so someone watching from the edge can't choose. Staff can turn all choosing off (`floor_choices`) if it misbehaves. Then the circles and the ring are gone, the tutorial moves on by itself, and the lobby shows the next game and starts it.
 - **SH-5 (MVP)** P1. In the lobby a red ring waits at a marked spot. The first person to stand on the spot wears it, and only the wearer can choose a game. The ring follows the nearest person to its last position, using positions only. If nobody is near that position for 2 s, it returns to its spot. The ring exists only in the lobby. Each visit to the lobby starts with the ring on its spot.
 - **SH-6 (MVP)** Lobby. It shows every mode that has not opted out, with a picture, a name and the fewest people it needs. A mode that needs more people than are on the floor cannot be chosen. The lobby must not assume a fixed number of modes. If they do not all fit on the floor, it shows as many as fit.
 - **SH-6a (Later)** Lobby paging, so visitors can move through more modes than fit at once.
-- **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name.
-- **SH-8 (MVP)** Finish spot. During `playing` a circle in the bottom right corner of the floor ends the game when anyone stands in it for its longer dwell time. The shell tells the mode which area it covers, and the mode must not place targets there. Staff can turn it off. A mode that ends by itself soon enough can go without it, as States of matter does, because spreading out sends people into the corners. While the how-it-works view (G-9) is on, the finish spot is hidden and inactive, because the view covers that corner.
+- **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name. While the how-it-works view (G-9) is on, the right strip is wide enough for its picture, so it never covers the game.
+- **SH-8 (MVP)** Leaving ends the game. Visitors end a game by walking off the floor. After 3 s with nobody there, the game pauses and a 10 s countdown shows over it. If anyone steps back on, the game carries on where it was. Otherwise it ends, and its wrap-up is shown to the end.
 - **SH-9 (MVP)** Wrap-up and today's best. The host announces the result and the shell shows the best scores of the day for that mode.
   - The shell gives each group a random team name from a list of science and technology words, new for each game. Nobody enters or edits names, visitors or staff.
   - Each entry holds a team name, a score, a mode and a date. Nothing else is stored.
   - The board starts empty each day. It is kept in the game page's own browser storage so it survives a reload, and the exhibit must work normally if that storage is empty or unavailable.
-  - If a group leaves mid-game, their score is saved and the wrap-up is skipped.
-- **SH-10 (MVP)** Staff lock. A `locked_mode` setting holds a mode id or null. When set, the lobby, red ring and finish spot are off, and the exhibit runs only that mode. When null, players choose. Switching mode from the panel without locking starts that mode once, and the lobby follows it.
+  - A group that leaves mid-game still gets its score saved and its wrap-up shown (SH-8).
+  - A game with rounds shows how each one went: what it was, and whether the group made it.
+- **SH-10 (MVP)** Staff lock. A `locked_mode` setting holds a mode id or null. When set, the lobby and red ring are off, and the exhibit runs only that mode. When null, players choose. Switching mode from the panel without locking starts that mode once, and the lobby follows it.
 - **SH-11 (MVP)** Camera lost. The shell pauses the game, including its timers, and the host says it can't see the floor. If detections return within 30 s and people are still there, the game carries on. Otherwise the shell goes to `attract` when the camera returns, and no score is saved.
-- **SH-12 (MVP)** Joining and leaving during `playing` needs no shell reaction. Modes adjust to the people they see (G-3).
+- **SH-12 (MVP)** Joining and leaving during `playing` needs no shell reaction, unless everyone leaves (SH-8). Modes adjust to the people they see (G-3).
 - **SH-13 (MVP)** After a page reload the shell starts in `attract`. If people are on the floor it goes to the lobby without the tutorial, or to the locked mode.
 - **SH-14 (MVP)** Children as young as 4 can play with a parent. Every instruction is shown by a picture or animation that makes sense without reading. Words support it, for the parent to read aloud. Timers and counts have a visual form as well as a number.
 - **SH-15 (MVP)** Host character. A character speaks in short speech bubbles in every state. Its artwork and every line it says live in one place, so BLSC can change the animal, its name or the wording without touching other code.
@@ -255,9 +258,9 @@ The shell is the layer of the game page that visitors meet before, between and a
 
 ### 7.10 Changes the modes need
 
-- **M-1 (MVP)** Every mode defines how it ends, what its score is, its fewest people and its one-line instruction. A mode may have no ending of its own and rely on the finish spot.
-- **M-2 (MVP)** Constellation: move the count and the instruction into the side strips. Its score is the number of constellations completed. It ends after a time limit (3 minutes to start with), so the score is how many a group can finish in that time. A celebration in progress is shown to its end. It must not place a star within reach of the finish spot.
-- **M-3 (MVP)** States of matter becomes a challenge. It names a target state ("Become a solid"), counts down, and gives more points the sooner the group reaches and holds it. The next target is always different from the state the group is in. It has a fixed number of rounds and then finishes. It needs at least 2 people. The targets must be reachable on the current floor size with the current number of people. The lines between solid, liquid and gas come closer together on a crowded floor, so that 8 people can be a gas on 2.2 × 1.8 m. Only when a floor is too packed for that is a gas not asked for. The clock waits while fewer than 2 people are there.
+- **M-1 (MVP)** Every mode defines how it ends, what its score is, its fewest people and its one-line instruction. A mode may have no ending of its own and rely on people leaving (SH-8).
+- **M-2 (MVP)** Constellation: move the count and the instruction into the side strips. Its score is the number of constellations completed. It ends after a time limit (3 minutes to start with, celebrations included), so the score is how many a group can finish in that time. A celebration in progress is shown to its end.
+- **M-3 (MVP)** States of matter becomes a challenge. It names a target state ("Become a solid"), counts down, and gives more points the sooner the group reaches and holds it. The next target is always different from the state the group is in. It has a fixed number of rounds and then finishes. It needs at least 2 people. The targets must be reachable on the current floor size with the current number of people. The lines between solid, liquid and gas come closer together on a crowded floor, so that 8 people can be a gas on 2.2 × 1.8 m. Only when a floor is too packed for that is a gas not asked for. The clock waits while only 1 person is there, and the game ends if nobody joins them.
 
 ## 8. Non-functional summary
 

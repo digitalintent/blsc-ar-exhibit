@@ -5,8 +5,9 @@
  *
  *   attract → tutorial → lobby → intro → playing → wrap_up → lobby → …
  *
- * From anywhere, an empty floor leads back to attract, and a lost camera
- * leads to camera_lost. With a locked mode, the lobby is skipped.
+ * When everyone leaves, a game counts down to its wrap-up, and anything else
+ * goes back to attract. A lost camera leads to camera_lost. With a locked
+ * mode, the lobby is skipped.
  *
  * This class only decides. Drawing the states, filling the circles people
  * stand in and running the game's scene happen elsewhere. They tell this
@@ -16,18 +17,22 @@
  * WHAT A CHANGE MEANS FOR THE GAME'S SCENE
  *
  *   intro → playing          start it afresh
+ *   leaving starts or stops  pause it, or carry on
  *   playing → camera_lost    pause it
  *   camera_lost → playing    carry on
  *   anything else            stop it, if there is one
  */
-import { DEFAULT_SETTINGS } from "@blsc/contract";
 import {
   CAMERA_BACK_WITHIN_SECONDS,
   FIRST_DETECTIONS_WITHIN_SECONDS,
+  GAME_EMPTY_SECONDS,
   INTRO_SECONDS,
+  LEAVING_SECONDS,
   LOBBY_SECONDS,
   LOBBY_WITHOUT_CHOICES_SECONDS,
   LOOK_FOR_PEOPLE_SECONDS,
+  MENU_EMPTY_SECONDS,
+  STAFF_STEP_ON_SECONDS,
   STEP_ON_SECONDS,
   TUTORIAL_SECONDS,
   TUTORIAL_WITHOUT_CHOICES_SECONDS,
@@ -59,13 +64,13 @@ export class Shell {
   private elapsed = 0;
 
   // Settings staff can change.
-  private attractAfter: number = DEFAULT_SETTINGS.attract_after_seconds;
   private tutorialOn = true;
   private choices = true;
   private locked: string | null = null;
 
   // What's been seen on the floor.
   private people = 0;
+  /** Seconds nobody has been there. Below 0 while staff are waiting for people to step on. */
   private emptyFor = 0;
   private occupiedFor = 0;
   private hasSeenFloor = false;
@@ -110,12 +115,16 @@ export class Shell {
     return this.elapsed;
   }
 
-  // --- Settings -----------------------------------------------------------
-
-  /** How long the floor must be empty before attract. Applies straight away. */
-  setAttractDelay(seconds: number): void {
-    if (Number.isFinite(seconds) && seconds > 0) this.attractAfter = seconds;
+  /**
+   * Everyone has left the game, so it's paused: seconds until it ends, or null
+   * (SH-8). It carries on as soon as someone steps back on.
+   */
+  get leavingIn(): number | null {
+    if (this.current !== "playing" || this.emptyFor < GAME_EMPTY_SECONDS) return null;
+    return Math.max(GAME_EMPTY_SECONDS + LEAVING_SECONDS - this.emptyFor, 0);
   }
+
+  // --- Settings -----------------------------------------------------------
 
   /** Turning it off while it's showing moves on from it. */
   setTutorial(on: boolean): void {
@@ -177,7 +186,7 @@ export class Shell {
     if (this.current === "lobby" && this.canChoose(id)) this.startIntro(id);
   }
 
-  /** The game finished, someone completed the finish spot, or staff ended it. */
+  /** The game finished, or staff ended it. */
   endGame(): void {
     if (this.current === "playing") this.enter("wrap_up");
   }
@@ -230,17 +239,27 @@ export class Shell {
       return;
     }
 
-    this.elapsed += dt;
     this.emptyFor = people === 0 ? this.emptyFor + dt : 0;
+    if (this.leavingIn === null) this.elapsed += dt;
     this.occupiedFor = people === 0 ? 0 : this.occupiedFor + dt;
 
     if (this.current === "attract") {
       this.updateAttract();
-    } else if (this.emptyFor >= this.attractAfter) {
+    } else if (this.current === "playing") {
+      if (this.leavingIn === 0) this.endGame();
+    } else if (this.current === "wrap_up") {
+      // The result is always shown to its end, even if everyone has left.
+      if (this.elapsed >= WRAP_UP_SECONDS) this.leaveWrapUp();
+    } else if (this.emptyFor >= MENU_EMPTY_SECONDS) {
       this.enter("attract");
     } else {
       this.checkTimeUp();
     }
+  }
+
+  private leaveWrapUp(): void {
+    if (this.emptyFor >= MENU_EMPTY_SECONDS) this.enter("attract");
+    else this.goToGames();
   }
 
   private updateAttract(): void {
@@ -255,7 +274,6 @@ export class Shell {
     if (this.current === "tutorial" && this.elapsed >= tutorialSeconds) this.goToGames();
     else if (this.current === "lobby" && this.elapsed >= this.lobbySeconds) this.pickNextGame();
     else if (this.current === "intro" && this.elapsed >= INTRO_SECONDS) this.enter("playing");
-    else if (this.current === "wrap_up" && this.elapsed >= WRAP_UP_SECONDS) this.goToGames();
   }
 
   /** The game the lobby picks if nobody chooses: the next in order that enough people are here for. */
@@ -297,6 +315,7 @@ export class Shell {
     } else if (this.lostFor > CAMERA_BACK_WITHIN_SECONDS) {
       this.enter("attract");
     } else if (this.people > 0) {
+      this.emptyFor = 0;
       this.enter(state);
       this.elapsed = elapsed;
     } else {
@@ -328,7 +347,7 @@ export class Shell {
     this.currentMode = mode;
     // Staff may do this with nobody on the floor. Give people the full time
     // to step on, instead of going straight back to attract.
-    this.emptyFor = 0;
+    this.emptyFor = -STAFF_STEP_ON_SECONDS;
     if (this.current === "camera_lost") this.resume = { state, elapsed: 0, byStaff: true };
     else this.enter(state);
   }

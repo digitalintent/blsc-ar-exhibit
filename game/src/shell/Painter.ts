@@ -65,7 +65,8 @@ export class Painter {
       fontSize: `${Math.max(Math.round(options.size), 1)}px`,
       color: css(colour),
       align,
-      wordWrap: { width: Math.round(wrap) || null },
+      // 0 for none. With null, Phaser keeps the width from the last words written here.
+      wordWrap: { width: Math.round(wrap) },
       lineSpacing: -Math.round(options.size * 0.25),
     };
     const key = JSON.stringify(style);

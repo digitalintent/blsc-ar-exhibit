@@ -3,7 +3,6 @@
   "type": "update_settings",
   "settings": {
     "tutorial": false,
-    "finish_spot": false,
     "floor_choices": false
   }
 }

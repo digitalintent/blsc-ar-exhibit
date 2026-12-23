@@ -28,6 +28,7 @@ export const LINES = {
   lobbyWithoutCircles: "Get ready!\nHere comes a game.",
   intro: "Ready?",
   playing: "Have fun!",
+  leaving: "Come back!\nYour game is waiting.",
   wrapUp: "Great work, everyone!",
   wrapUpTeam: (team: string) => `Great work,\nTeam ${team}!`,
   cameraLost: "I can't see the floor. Back soon!",

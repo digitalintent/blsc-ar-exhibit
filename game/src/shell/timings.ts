@@ -12,6 +12,15 @@ export const TUTORIAL_SECONDS = 30;
 export const LOBBY_SECONDS = 60;
 export const INTRO_SECONDS = 5;
 export const WRAP_UP_SECONDS = 10;
+
+/** With nobody on the floor, the tutorial, lobby and intro go back to attract after this long. */
+export const MENU_EMPTY_SECONDS = 5;
+/** With nobody on the floor, a game pauses after this long and starts counting down. */
+export const GAME_EMPTY_SECONDS = 3;
+/** The countdown, before a game everyone has left goes to its wrap-up. */
+export const LEAVING_SECONDS = 10;
+/** After staff start something on an empty floor, people get this long to step on. */
+export const STAFF_STEP_ON_SECONDS = 30;
 /** A game paused by a lost camera carries on if it's back within this long. */
 export const CAMERA_BACK_WITHIN_SECONDS = 30;
 
@@ -29,8 +38,6 @@ export const FIRST_DETECTIONS_WITHIN_SECONDS = 5;
 
 /** Standing in a circle this long chooses it. It drains at the same speed. */
 export const DWELL_SECONDS = 2;
-/** Ending a game takes longer, so nobody does it by walking past. */
-export const FINISH_DWELL_SECONDS = 4;
 /** The red ring goes back to its spot after losing its wearer for this long. */
 export const RING_LOST_SECONDS = 2;
 

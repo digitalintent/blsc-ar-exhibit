@@ -1,6 +1,6 @@
 /**
  * Dwell: choosing something by standing in a circle until its ring fills
- * (SPEC.md SH-4). The tutorial, the lobby and the finish spot all use this.
+ * (SPEC.md SH-4). The tutorial and the lobby use this.
  *
  * If the camera misses someone for a moment, the ring drains back at the
  * speed it filled instead of starting again from nothing.
@@ -24,15 +24,10 @@ export function anyoneIn(people: readonly FloorPoint[], circle: Circle): boolean
 export class Dwell {
   /** How full the ring is, 0 to 1. */
   progress = 0;
-  private readonly seconds: number;
-
-  constructor(seconds = DWELL_SECONDS) {
-    this.seconds = seconds;
-  }
 
   /** Call every frame. Returns true while the ring is full. */
   update(occupied: boolean, dt: number): boolean {
-    const change = (occupied ? dt : -dt) / this.seconds;
+    const change = (occupied ? dt : -dt) / DWELL_SECONDS;
     this.progress = Math.min(Math.max(this.progress + change, 0), 1);
     return this.progress >= 1;
   }

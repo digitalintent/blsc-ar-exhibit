@@ -94,7 +94,7 @@ export class ExplainScene extends Phaser.Scene {
     const unit = Math.min(this.scale.width, this.scale.height);
     this.note
       .setText(state === "stale" ? PICTURE_STOPPED : WAITING_FOR_PICTURE)
-      .setFontSize(Math.round(unit / 45))
+      .setFontSize(Math.round(Math.min(unit / 45, rect.width / 24)))
       .setPosition(rect.x + rect.width / 2, rect.y + rect.height / 2)
       .setVisible(!showPicture);
 
