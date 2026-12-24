@@ -93,9 +93,16 @@ const lock = ["--directory", "vision", "--locked", "--no-dev", "--no-emit-projec
 run("uv", ["export", ...lock, "--output-file", requirements, "--quiet"]);
 const target = ["--python", python, "--break-system-packages", "--link-mode", "copy"];
 run("uv", ["pip", "install", ...target, "--require-hashes", "-r", requirements]);
-// Compile now: the installed folder is read-only, so Python can't do it later.
+// Compile now: staff can't write to Program Files, so Python would otherwise
+// compile everything again at every start. Python's own tests don't all compile.
 const compile = ["-m", "compileall", "-q", "--invalidation-mode", "unchecked-hash"];
-run(python, [...compile, join(APP, "vision", "src")]);
+run(python, [
+  ...compile,
+  "-x",
+  "[\\\\/](tests?|lib2to3)[\\\\/]",
+  pythonDir,
+  join(APP, "vision", "src"),
+]);
 
 writeFileSync(join(APP, "THIRD-PARTY-LICENSES.txt"), nodeLicences());
 console.log(`Built ${APP}, version ${version}`);

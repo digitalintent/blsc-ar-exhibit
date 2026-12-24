@@ -71,6 +71,7 @@ try {
 
   Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
   for ($i = 0; $i -lt 40 -and (Test-Path "$app\runtime"); $i++) { Start-Sleep -Milliseconds 500 }
+  Get-ChildItem $app -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host "left behind: $($_.FullName)" }
   Check "uninstalling removed the program" (-not (Test-Path "$app\runtime"))
   Check "uninstalling kept the settings" (Test-Path $settings)
 } catch {

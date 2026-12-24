@@ -70,6 +70,16 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#AppName}"" dir=in action=allow protocol=TCP program=""{app}\runtime\node.exe"" remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 profile=any"; Flags: runhidden
 Filename: "{app}\start.cmd"; Description: "Start {#AppName} now (connect the projector first)"; Flags: postinstall nowait skipifsilent unchecked runasoriginaluser runminimized
 
+[UninstallDelete]
+; Also remove files made since installing, such as Python's caches.
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\ops"
+Type: filesandordirs; Name: "{app}\server"
+Type: filesandordirs; Name: "{app}\game"
+Type: filesandordirs; Name: "{app}\panel"
+Type: filesandordirs; Name: "{app}\vision"
+Type: filesandordirs; Name: "{app}\contract"
+
 [UninstallRun]
 Filename: "{app}\close.cmd"; Flags: runhidden; RunOnceId: "Close"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AppName}"""; Flags: runhidden; RunOnceId: "Firewall"
