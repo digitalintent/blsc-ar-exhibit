@@ -19,13 +19,14 @@ async function until(what, check, seconds = 120) {
   }
 }
 
-const text = async (path) => (await fetch(SITE + path)).text();
+const get = (path) => fetch(SITE + path, { signal: AbortSignal.timeout(5000) });
+const text = async (path) => (await get(path)).text();
 await until("the starting page shows", async () => (await text("/starting")).includes("Version"));
 await until("the panel page is there", async () => (await text("/panel/")).includes("<title>BIG"));
 // The game only counts once the kiosk browser has really opened and run it.
 await until(
   "the kiosk is running the game",
-  async () => (await (await fetch(`${SITE}/health`)).json()).game,
+  async () => (await (await get("/health")).json()).game,
 );
 
 const received = {};
@@ -34,7 +35,7 @@ socket.addEventListener("message", ({ data }) => {
   const message = JSON.parse(data);
   received[message.type] = message;
 });
-await new Promise((resolve) => socket.addEventListener("open", resolve));
+await until("the panel connects", () => socket.readyState === WebSocket.OPEN, 20);
 const send = (type, fields = {}) => socket.send(JSON.stringify({ v: 0, type, ...fields }));
 
 send("hello", { component: "panel" });

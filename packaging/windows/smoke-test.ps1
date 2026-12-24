@@ -15,13 +15,26 @@ $env:VISION_ARGS = "--source simulated"
 
 function Check([string]$what, [bool]$passed) {
   if (-not $passed) { throw "FAILED: $what" }
-  Write-Host "ok: $what"
+  Write-Host "$(Get-Date -Format HH:mm:ss) ok: $what"
+}
+# Run a program and return its exit code. Nothing here may wait for ever: say
+# what hung, and what was running at the time.
+function RunFor([int]$seconds, [string]$program, [string]$arguments = " ") {
+  $process = Start-Process $program $arguments -NoNewWindow -PassThru
+  $null = $process.Handle # or PowerShell forgets the exit code
+  if (-not $process.WaitForExit($seconds * 1000)) {
+    Get-CimInstance Win32_Process | Sort-Object CreationDate | Select-Object -Last 30 |
+      ForEach-Object { Write-Host "running: $($_.ProcessId) (from $($_.ParentProcessId)) $($_.Name) $($_.CommandLine)" }
+    throw "FAILED: still running after $seconds s: $program $arguments"
+  }
+  $process.ExitCode
 }
 function Install([string]$extra) {
   $log = Join-Path $env:TEMP "install.log"
-  $setup = Start-Process $Installer "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`" $extra" -Wait -PassThru
-  if ($setup.ExitCode -ne 0) { Get-Content $log -Tail 40 }
-  Check "the installer finished" ($setup.ExitCode -eq 0)
+  try { $code = RunFor 180 $Installer "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`" $extra" }
+  catch { Get-Content $log -Tail 40 | Write-Host; throw }
+  if ($code -ne 0) { Get-Content $log -Tail 40 | Write-Host }
+  Check "the installer finished" ($code -eq 0)
 }
 function Running { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$app\*" -or $_.CommandLine -like "*$data\kiosk-profile*" }) }
 function WaitUntilClosed([string]$what) {
@@ -33,8 +46,8 @@ function StartArcade { Start-Process (Join-Path $env:PUBLIC "Desktop\$name.lnk")
 function Use([string]$step) {
   # Quoted by hand: PowerShell drops the quote marks inside an argument.
   $quoted = $password.Replace('"', '\"')
-  $test = Start-Process "$app\runtime\node.exe" "`"$PSScriptRoot\..\smoke-test.mjs`" `"$quoted`" $step" -NoNewWindow -Wait -PassThru
-  Check "the arcade works ($step)" ($test.ExitCode -eq 0)
+  $code = RunFor 240 "$app\runtime\node.exe" "`"$PSScriptRoot\..\smoke-test.mjs`" `"$quoted`" $step"
+  Check "the arcade works ($step)" ($code -eq 0)
 }
 
 try {
@@ -45,8 +58,7 @@ try {
   (Get-Content $settings) -replace "^PANEL_PASSWORD=.*", "PANEL_PASSWORD='$password'" | Set-Content $settings -Encoding ascii
   Check "there is a desktop shortcut" (Test-Path (Join-Path $env:PUBLIC "Desktop\$name.lnk"))
   Check "phones are let through the firewall" ((Get-NetFirewallRule -DisplayName $name).Enabled -eq "True")
-  & "$app\runtime\python\python.exe" -c "import cv2, numpy; print('OpenCV', cv2.__version__)"
-  Check "OpenCV loads" ($LASTEXITCODE -eq 0)
+  Check "OpenCV loads" ((RunFor 60 "$app\runtime\python\python.exe" "-c `"import cv2, numpy`"") -eq 0)
 
   StartArcade
   Use "set"
@@ -65,12 +77,11 @@ try {
 
   StartArcade
   for ($i = 0; $i -lt 60 -and (Running).Count -lt 3; $i++) { Start-Sleep -Milliseconds 500 }
-  $close = Start-Process "$app\close.cmd" -Wait -PassThru -WindowStyle Hidden
-  Check "the Start menu's Close works" ($close.ExitCode -eq 0)
+  Check "the Start menu's Close works" ((RunFor 60 "$app\close.cmd") -eq 0)
   WaitUntilClosed "nothing is left running after the Start menu's Close"
 
-  Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
-  for ($i = 0; $i -lt 40 -and (Test-Path "$app\runtime"); $i++) { Start-Sleep -Milliseconds 500 }
+  $null = RunFor 120 "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES"
+  for ($i = 0; $i -lt 120 -and (Test-Path "$app\runtime"); $i++) { Start-Sleep -Milliseconds 500 }
   Get-ChildItem $app -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host "left behind: $($_.FullName)" }
   Check "uninstalling removed the program" (-not (Test-Path "$app\runtime"))
   Check "uninstalling kept the settings" (Test-Path $settings)
