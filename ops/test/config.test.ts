@@ -132,6 +132,13 @@ describe("browser", () => {
     expect(findBrowser("win32", env, (path) => installed.includes(path))).toBe(installed[1]);
   });
 
+  it("finds them whatever the case of Windows' variable names", () => {
+    // Windows itself writes ProgramFiles; Git Bash writes PROGRAMFILES.
+    const edge = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+    const env = { "ProgramFiles(x86)": "C:\\Program Files (x86)" };
+    expect(findBrowser("win32", env, (path) => path === edge)).toBe(edge);
+  });
+
   it("looks in /Applications on macOS and on the PATH on Linux", () => {
     expect(browserCandidates("darwin", {})[0]).toBe(
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",

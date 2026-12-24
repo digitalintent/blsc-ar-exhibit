@@ -10,7 +10,11 @@ import { posix, win32 } from "node:path";
 /** Where each browser is usually installed, most preferred first. */
 export function browserCandidates(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
   if (platform === "win32") {
-    const programFiles = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA];
+    // Windows ignores case in variable names, but only in process.env itself.
+    // This may be a copy, holding "ProgramFiles" or "PROGRAMFILES".
+    const variable = (name: string) =>
+      Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1];
+    const programFiles = ["PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"].map(variable);
     const installs = [
       "Google\\Chrome\\Application\\chrome.exe",
       "Microsoft\\Edge\\Application\\msedge.exe",
