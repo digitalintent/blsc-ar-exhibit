@@ -1,7 +1,12 @@
 # Builds the Windows installer, then installs and uses it on a clean Windows
-# machine (packaging/windows/smoke-test.ps1). The release workflow calls this.
-# It also runs on pull requests that could break the installer; those builds
-# can be downloaded from the run's page, and aren't released.
+# machine (packaging/windows/smoke-test.ps1). It runs:
+#
+#   - for every release, called by release.yml
+#   - on pull requests that change the installer itself
+#   - by hand: Actions → Installer → Run workflow, on any branch. Worth doing
+#     after a risky change to ops/, server/ or the dependencies.
+#
+# Only releases reach staff. Other builds can be downloaded from the run's page.
 name: Installer
 
 on:
@@ -14,12 +19,7 @@ on:
     paths:
       - ".github/workflows/installer.yml"
       - "packaging/**"
-      - "ops/**"
-      - "server/**"
-      - "vision/pyproject.toml"
-      - "vision/uv.lock"
-      - "pnpm-lock.yaml"
-      - ".nvmrc"
+  workflow_dispatch:
 
 permissions:
   contents: read
