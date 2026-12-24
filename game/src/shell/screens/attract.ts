@@ -10,7 +10,7 @@ import { PICTURES } from "../pictures.ts";
 import type { Screen, ScreenView } from "../screens.ts";
 
 export const attract: Screen = {
-  heading: () => "Big Little AR Arcade",
+  heading: () => "BIG Little AR Arcade",
   says: () => LINES.attract,
   pose: "talking",
   drawFloor(view) {
