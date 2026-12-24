@@ -12,6 +12,7 @@ const corners: Corners = [
 // Each control's message, and that the contract accepts it (issue #15).
 const cases = [
   ["mode picker", send.setMode("dots"), { v: 0, type: "set_mode", mode: "dots" }],
+  ["close exhibit", send.closeExhibit(), { v: 0, type: "close_exhibit" }],
   ["end game", send.endGame(), { v: 0, type: "end_game" }],
   ["go to lobby", send.goToLobby(), { v: 0, type: "go_to_lobby" }],
   ["reset mode", send.resetMode(), { v: 0, type: "reset_mode" }],

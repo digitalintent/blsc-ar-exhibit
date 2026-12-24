@@ -29,6 +29,11 @@ export interface HubOptions {
    * panel can log in, so camera images and settings changes stay locked.
    */
   password?: string;
+  /**
+   * Close the whole exhibit (SPEC.md P-12). Unset when nothing can: the server
+   * was started by hand, not by the supervisor.
+   */
+  closeExhibit?: () => void;
   now?: () => number;
   log?: (text: string) => void;
 }
@@ -57,6 +62,7 @@ export class Hub {
   private readonly clients = new Map<Connection, ClientInfo>();
   private readonly store: ConfigStore;
   private readonly password: string | undefined;
+  private readonly closeExhibit: (() => void) | undefined;
   private readonly now: () => number;
   private readonly log: (text: string) => void;
   /** Whether how-it-works is on. Not stored: off after a restart is the safe answer. */
@@ -65,6 +71,7 @@ export class Hub {
   constructor(store: ConfigStore, options: HubOptions = {}) {
     this.store = store;
     this.password = options.password || undefined;
+    this.closeExhibit = options.closeExhibit;
     this.now = options.now ?? (() => Date.now() / 1000);
     this.log = options.log ?? console.log;
   }
@@ -188,7 +195,25 @@ export class Hub {
       case "set_explain_view":
         this.explainView = message.enabled;
         break;
+      case "close_exhibit":
+        this.close(connection, info);
+        break;
     }
+  }
+
+  /** Ask the supervisor to stop everything. No password needed (docs/DECISIONS.md). */
+  private close(connection: Connection, info: ClientInfo): void {
+    const problem =
+      info.component !== "panel"
+        ? "Only the operator panel can close the exhibit."
+        : !this.closeExhibit
+          ? "The exhibit wasn't started from its shortcut, so the panel can't close it."
+          : undefined;
+    if (problem) {
+      this.reply(connection, "error", { message: problem, rejected_type: "close_exhibit" });
+      return;
+    }
+    this.closeExhibit?.();
   }
 
   /** Bring a newly connected component up to date. */
@@ -274,6 +299,7 @@ const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
   "reset_mode",
   "end_game",
   "go_to_lobby",
+  "close_exhibit",
   "set_detector",
   "relearn_background",
   "set_explain_view",

@@ -57,13 +57,15 @@ import {
   type Overview,
   type Row,
 } from "./status.ts";
-import { nowShowing, shellActions } from "./today.ts";
+import { afterConnectionChange, CLOSED, nowShowing, shellActions, type Closing } from "./today.ts";
 import { viewFromHash } from "./views.ts";
 
 /** How long to wait for vision to answer "find corners". */
 const CORNERS_TIMEOUT_MS = 10_000;
 /** How long to wait for the server to confirm a setting. */
 const SAVE_TIMEOUT_MS = 4000;
+/** How long the exhibit gets to close before we say it didn't. */
+const CLOSE_TIMEOUT_MS = 10_000;
 /** How long "Saved" stays beside a setting. */
 const SAVED_NOTE_MS = 2500;
 
@@ -72,6 +74,8 @@ const SAVED_NOTE_MS = 2500;
 
 let serverConnected = false;
 let view: Overview = NOTHING_CONNECTED;
+let closing: Closing = "no";
+let closingTimer: ReturnType<typeof setTimeout> | undefined;
 let login = LOGGED_OUT;
 /** The settings the server last confirmed. */
 let confirmed: ExhibitSettings | undefined;
@@ -122,6 +126,7 @@ const page = {
   resetMode: $<HTMLButtonElement>("reset-mode"),
   endGame: $<HTMLButtonElement>("end-game"),
   goToLobby: $<HTMLButtonElement>("go-to-lobby"),
+  closeExhibit: $<HTMLButtonElement>("close-exhibit"),
   explainToggle: $<HTMLButtonElement>("explain-toggle"),
   visionReason: $("vision-reason"),
   detectors: $("detectors"),
@@ -169,6 +174,8 @@ function start(): Client {
     onConnectionChange: (connected) => {
       if (!isCurrent()) return;
       serverConnected = connected;
+      clearTimeout(closingTimer);
+      closing = afterConnectionChange(closing, connected);
       if (!connected) forgetExhibit();
       updateLogin({ type: connected ? "connected" : "disconnected" });
       render();
@@ -225,6 +232,7 @@ function receive(message: Message): void {
       if (message.rejected_type === "update_settings") {
         for (const name of [...saving.keys()]) saveFailed(name, `Not saved: ${message.message}`);
       } else {
+        if (message.rejected_type === "close_exhibit") stopClosing();
         toast(`The server said: ${message.message}`, "problem");
       }
       break;
@@ -291,7 +299,7 @@ function renderStatus(): void {
     ),
   );
   // Only redrawn when they change, so screen readers don't repeat them.
-  const found = problems(serverConnected, view);
+  const found = closing === "closed" ? [] : problems(serverConnected, view);
   if (page.problems.dataset.key !== JSON.stringify(found)) {
     page.problems.dataset.key = JSON.stringify(found);
     page.problems.replaceChildren(...found.map((text) => textElement("li", text)));
@@ -300,12 +308,12 @@ function renderStatus(): void {
 }
 
 function renderToday(): void {
-  const now = nowShowing(serverConnected, view, settings);
+  const now = closing === "closed" ? CLOSED : nowShowing(serverConnected, view, settings);
   setText(page.nowHeadline, now.headline); // only when changed: it's read aloud
   page.nowNotes.replaceChildren(...now.notes.map((text) => textElement("li", text)));
 
-  const found = advice(serverConnected, view);
-  page.adviceNone.hidden = found.length > 0;
+  const found = closing === "closed" ? [] : advice(serverConnected, view);
+  page.adviceNone.hidden = found.length > 0 || closing === "closed";
   page.advice.replaceChildren(
     ...found.map(({ problem, action }) => {
       const item = textElement("li", "");
@@ -356,6 +364,8 @@ function renderControls(): void {
   page.goToLobby.disabled = !actions.lobby;
   page.goToLobby.classList.toggle("waiting", requests.has("lobby"));
   page.actionsHint.textContent = actions.hint;
+  page.closeExhibit.disabled = !serverConnected || closing !== "no";
+  page.closeExhibit.classList.toggle("waiting", closing === "asked");
   renderLockChoices();
   // Locking is a setting, and the server only takes settings from a logged-in panel.
   field("locked_mode").disabled = !isLoggedIn(login);
@@ -594,6 +604,22 @@ confirmOnButton(page.endGame, "Click again to end the game", () => {
 confirmOnButton(page.goToLobby, "Click again to go to the lobby", () => {
   ask({ kind: "lobby" }, send.goToLobby());
 });
+
+confirmOnButton(page.closeExhibit, "Click again to close everything", () => {
+  if (!sendMessage(send.closeExhibit())) return;
+  closing = "asked";
+  closingTimer = setTimeout(() => {
+    stopClosing();
+    toast("It didn't close. Use the Start menu on the exhibit's computer.", "problem");
+    render();
+  }, CLOSE_TIMEOUT_MS);
+  render();
+});
+
+function stopClosing(): void {
+  clearTimeout(closingTimer);
+  closing = "no";
+}
 
 confirmOnButton(page.relearn, "Is the floor empty? Click again", () => {
   if (sendMessage(send.relearnBackground())) {

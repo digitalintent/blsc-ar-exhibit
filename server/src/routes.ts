@@ -13,7 +13,7 @@ type Component = "vision" | "game" | "panel" | "server" | "tool";
 /**
  * - `to`: components that receive this message.
  * - `handledByServer`: the server reads it itself (hello, status, auth, settings,
- *   calibration, the how-it-works switch).
+ *   calibration, the how-it-works switch, closing).
  * - `cameraImage`: it may hold a camera picture. Panels receive it only after
  *   logging in, and the game only if it runs on this computer (SPEC.md P-6).
  */
@@ -32,6 +32,9 @@ export const ROUTES: Record<MessageType, Route> = {
   // server answers these itself.
   auth: { to: [], handledByServer: true },
   update_settings: { to: [], handledByServer: true },
+
+  // Staff close the whole exhibit (P-12). The server passes it to the supervisor.
+  close_exhibit: { to: [], handledByServer: true },
 
   // Only the server sends these. Dropped if a client sends them.
   connections: { to: [] },

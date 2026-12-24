@@ -15,6 +15,7 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 | `reset_mode`         | panel → game                   | Restart the current mode                   | P-2       |
 | `end_game`           | panel → game                   | End the current game                       | P-9       |
 | `go_to_lobby`        | panel → game                   | Go to the lobby                            | P-9       |
+| `close_exhibit`      | panel → server                 | Close the whole exhibit                    | P-12      |
 | `set_detector`       | panel → vision                 | Switch detector                            | V-6, P-3  |
 | `relearn_background` | panel → vision                 | Re-learn the empty floor                   | V-5, P-3  |
 | `request_corners`    | panel → vision                 | Find the tape corners                      | V-7, P-4  |

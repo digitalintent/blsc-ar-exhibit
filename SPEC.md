@@ -99,7 +99,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 - Detections have no stable identity between messages. Consumers MUST NOT rely on one.
 
 ### C-4 Control messages (MVP)
-At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, go to the lobby, end the current game (P-9), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, go to the lobby, end the current game (P-9), close the exhibit (P-12), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
 Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the locked mode (SH-10), whether the tutorial runs (SH-3), whether visitors choose by standing in circles (SH-4) and the background detector thresholds (V-4).
@@ -178,6 +178,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected. The exception is the game screen on the exhibit computer (the projector). The server sends camera images to a game page only if it runs on that computer: not to other devices, or to pages from other websites.
 - **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial on or off, and show which state the shell is in.
 - **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, and how-it-works. **Setup** is for whoever installs the exhibit, and is shown after the staff password: camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: which messages need the password is decided by the server (P-6).
+- **P-12 (MVP)** Close the exhibit: Today has a button that closes everything, camera included, after a second click to confirm. It needs no password. Staff can also close it from the exhibit computer if the panel can't be reached (R-7).
 - **P-11 (MVP)** Today turns the health of the server, game, vision and camera into plain advice on what to do.
 - A button is offered only when it would do something: restart during a game's intro or while playing, end while playing. A game counts as showing only then, so choosing the last game played from the lobby starts it again.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
@@ -195,6 +196,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 - **R-1 (MVP)** Staff start the exhibit by hand, with one double-click, and it opens the game fullscreen on the projector output (browser kiosk mode). It does not start with the computer, which BLSC also uses for other things.
 - **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering.
+- **R-7 (MVP)** Only one copy of the exhibit runs at a time: starting it again while it runs does nothing. It can be closed from the workstation without the panel or the server.
 - **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
 - **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.
 - **R-5 (MVP)** Each component writes rotating text logs (no images). Logs are enough to diagnose a crash after the fact.

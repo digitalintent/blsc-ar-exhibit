@@ -71,7 +71,7 @@ describe("children", () => {
   const config = readExhibitConfig([], { DATA_DIR: dataDir, PORT: "8123" }, "/repo");
 
   it("runs the server with this Node", () => {
-    const server = serverChild(config);
+    const server = serverChild(config, () => {});
     expect(server.command).toBe(process.execPath);
     expect(server.args).toEqual([join("/repo", "server", "src", "index.ts")]);
     expect(server.env?.PORT).toBe("8123");

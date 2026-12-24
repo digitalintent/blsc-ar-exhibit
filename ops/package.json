@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
+    "close": "node src/close.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   }
