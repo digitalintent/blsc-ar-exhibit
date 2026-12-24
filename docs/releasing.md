@@ -27,7 +27,9 @@ The release stays a pre-release, and staff still get the previous version. Fix t
 The test machine has no camera or projector. After changing anything about the camera, the browser or the screen, try the installer on a real computer first. Two ways:
 
 - Tick **Set as a pre-release** in the draft. It gets its installer, but staff don't see it and `production` doesn't move. If it's good, release the same thing again with the next number.
-- Every pull request that affects the installer has one to download, at the bottom of its **Installer** run.
+- Run **Actions → Installer → Run workflow** on any branch. The installer is at the bottom of the run's page. This also runs by itself on pull requests that change the installer (`packaging/`).
+
+Other pull requests don't build the installer, so a problem there may only show up when you release. Run it by hand after a risky change to `ops/`, `server/` or the dependencies.
 
 ## If a bad version reaches staff
 
