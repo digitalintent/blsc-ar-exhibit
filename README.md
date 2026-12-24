@@ -6,6 +6,8 @@ A ceiling camera looks down at a taped-out area of floor. Software works out whe
 
 Built by the [Digital Intent Learning Society](https://github.com/digitalintent) and donated to BLSC. The code is public so students, volunteers and other science centres can learn from it and build on it.
 
+**Work at the science centre?** Download the [latest version](https://github.com/digitalintent/blsc-ar-exhibit/releases/latest) and follow the [staff guide](docs/staff-guide.md).
+
 ## How it fits together
 
 ```
@@ -36,7 +38,7 @@ pnpm dev
 
 Open the game at <http://localhost:5173> to see simulated people as dots, and the operator panel at <http://localhost:5174/panel/>. To place people yourself with a mouse or touchscreen instead, run `pnpm dev:mouse` and open <http://localhost:5175>. To try real vision with your laptop webcam, run `pnpm dev:camera` (see [`vision/README.md`](vision/README.md#using-a-webcam)). See [`AGENTS.md`](AGENTS.md) for all commands.
 
-To run the exhibit unattended on its workstation (start on boot, restart after a crash, logs), see [`docs/exhibit-setup.md`](docs/exhibit-setup.md).
+To set up the exhibit on its workstation, see [`docs/exhibit-setup.md`](docs/exhibit-setup.md).
 
 ## Privacy
 
@@ -46,6 +48,8 @@ Video is processed on the exhibit computer and nowhere else. Frames are never sa
 
 - [`SPEC.md`](SPEC.md): what we're building and why (requirements).
 - [`docs/shell-design.md`](docs/shell-design.md): how the shell around the games looks, with screen images.
+- [`docs/staff-guide.md`](docs/staff-guide.md): starting, closing and updating the exhibit, for BLSC staff.
+- [`docs/releasing.md`](docs/releasing.md): how to publish a new version.
 - [`AGENTS.md`](AGENTS.md): how we work, for humans and AI agents. Includes setup and commands.
 
 ## Licence
