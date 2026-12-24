@@ -100,7 +100,7 @@ run(python, [
   ...compile,
   "-x",
   "[\\\\/](tests?|lib2to3)[\\\\/]",
-  pythonDir,
+  join(pythonDir, WINDOWS ? "Lib" : "lib"),
   join(APP, "vision", "src"),
 ]);
 
