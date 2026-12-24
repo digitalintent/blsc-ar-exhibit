@@ -1,0 +1,88 @@
+# Releases what is on main: Actions → Release → Run workflow.
+#
+# It runs every check, builds the installer, and tries it on a clean Windows
+# machine. If all of that passes, the release is published with no further
+# approval. If anything fails, nothing is published. See docs/releasing.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      change:
+        description: "What changed since the last release (the first release is always 1.0.0)"
+        type: choice
+        default: fix
+        options:
+          - fix
+          - feature
+          - major
+
+# One at a time, or two could pick the same version.
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: pick the version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        env:
+          CHANGE: ${{ inputs.change }}
+        run: |
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$last" ]; then
+            next=1.0.0
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            case "$CHANGE" in
+              fix) next=$major.$minor.$((patch + 1)) ;;
+              feature) next=$major.$((minor + 1)).0 ;;
+              major) next=$((major + 1)).0.0 ;;
+            esac
+          fi
+          echo "Last release: ${last:-none}. This one: v$next"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    needs: version
+    uses: ./.github/workflows/installer.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish:
+    name: publish
+    needs: [version, check, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the tag and the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: download
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          sed "s/VERSION/$VERSION/g" packaging/release-notes.md > notes.md
+          gh release create "v$VERSION" download/*.exe \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "BIG Little AR Arcade $VERSION" \
+            --notes-file notes.md --generate-notes --latest

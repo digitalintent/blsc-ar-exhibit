@@ -4,7 +4,8 @@
 # TypeScript and Python, and a production build of the game and panel pages.
 #
 #   Pull requests:     Linux only. Fast, and catches nearly everything.
-#   Merges to main:    Linux, Windows and macOS, because the project must work
+#   Merges to main,
+#   and releases:      Linux, Windows and macOS, because the project must work
 #                      for development on all three (D-4). OS-specific slips
 #                      (paths, line endings, shell quoting) show up here within
 #                      one merge, without slowing down or blocking pull requests.
@@ -14,10 +15,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call: # the release workflow, which also checks all three
 
 # A newer push to the same branch cancels the older, still-running check.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -29,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

@@ -106,7 +106,7 @@ describe("children", () => {
     const browser = browserChild(config, "/usr/bin/chromium");
     expect(browser.args).toContain("--kiosk");
     expect(browser.args).toContain(`--user-data-dir=${join(dataDir, "kiosk-profile")}`);
-    expect(browser.args.at(-1)).toBe("http://127.0.0.1:8123/");
+    expect(browser.args.at(-1)).toBe("http://127.0.0.1:8123/starting");
     expect(browser.beforeStart).toBeTypeOf("function");
     // A crashed page leaves the browser running, so it's watched (SPEC.md R-2).
     expect(browser.watch).toMatchObject({ missingMs: 30_000, startupMs: 120_000 });

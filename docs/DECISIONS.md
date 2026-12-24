@@ -2,6 +2,24 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-24: A Windows installer and one-button releases
+
+**Staff install one file that holds everything,** including Node and Python, so nothing else has to be on the computer. `packaging/src/build.ts` puts together a folder laid out like the repository, and Inno Setup turns it into an ordinary Windows installer. Inno Setup is free, and its script is readable. Electron would have added a second browser and a rewrite of the supervisor, and packing everything into a single `.exe` tends to upset antivirus programs.
+
+**Settings live in `C:\ProgramData\BIG Little AR Arcade`, apart from the program.** An update replaces the whole program folder, and the calibration must survive that.
+
+**Releases start by hand from `main` and publish themselves.** Nobody reviews a release: `main` is meant to be ready at any time. What stands in for a reviewer is a clean Windows machine that installs the build, starts it from the desktop shortcut, closes it, updates over the top and uninstalls it (`packaging/windows/smoke-test.ps1`). It has no camera or projector, so those still need a person.
+
+**The version comes from the last git tag,** not a file, because `main` is protected and a release shouldn't need its own pull request.
+
+**The installer isn't signed,** so Windows warns about an unknown publisher. Accepted for now: a certificate costs money and needs an identity check.
+
+**The kiosk opens a starting page first,** with the panel's address for staff phones. The address can change from day to day, so it's shown at every start. It stays up for 12 s.
+
+**The firewall rule covers private network addresses only,** on any type of Windows network, since Windows often labels a workplace network "public".
+
+**New development dependency: esbuild,** to bundle the TypeScript into single files. Node won't run TypeScript from `node_modules`, and pnpm's links there don't survive copying.
+
 ## 2026-12-24: Closing the exhibit
 
 **The panel's "Close the arcade" needs no password.** It's a daily job, like the other Today controls, and the exhibit restarts with a double-click. The catch, accepted: anyone on the staff network who opens the panel can close it, so the computer must not be on the visitors' Wi-Fi. If that changes, this button is the first to put behind the password (#31).

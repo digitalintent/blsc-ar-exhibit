@@ -1,0 +1,75 @@
+# Builds the Windows installer, then installs and uses it on a clean Windows
+# machine (packaging/windows/smoke-test.ps1). The release workflow calls this.
+# It also runs on pull requests that could break the installer; those builds
+# can be downloaded from the run's page, and aren't released.
+name: Installer
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/installer.yml"
+      - "packaging/**"
+      - "ops/**"
+      - "server/**"
+      - "vision/pyproject.toml"
+      - "vision/uv.lock"
+      - "pnpm-lock.yaml"
+      - ".nvmrc"
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || '0.0.0' }}
+
+jobs:
+  build:
+    name: build installer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: vision/uv.lock
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm package $env:VERSION
+      - name: Build the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc /Q "/DAppVersion=$env:VERSION" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: packaging/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  try:
+    name: install and use it
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: download
+      - run: packaging\windows\smoke-test.ps1 -Installer (Get-Item download\*.exe).FullName

@@ -10,6 +10,7 @@ const server = await startServer(
   config,
   supervised ? { closeExhibit: () => process.send?.("close") } : {},
 );
+console.log(`Version ${config.version}`);
 console.log(`Server listening on http://${config.host}:${server.port}`);
 console.log(`  game:   http://${config.host}:${server.port}/`);
 console.log(`  panel:  http://${config.host}:${server.port}/panel/`);

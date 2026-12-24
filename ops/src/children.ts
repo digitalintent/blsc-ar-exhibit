@@ -20,10 +20,12 @@ const GAME_CHECK_EVERY_MS = 5_000;
 
 /** `onClose` runs when staff press "Close the arcade" on the panel (SPEC.md P-12). */
 export function serverChild(config: ExhibitConfig, onClose: () => void): ChildSpec {
+  // An installed copy has the server as one bundled file (packaging/src/build.ts).
+  const bundled = join(config.repoRoot, "server", "dist", "index.mjs");
   return {
     name: "server",
     command: process.execPath, // the same Node that runs the supervisor
-    args: [join(config.repoRoot, "server", "src", "index.ts")],
+    args: [existsSync(bundled) ? bundled : join(config.repoRoot, "server", "src", "index.ts")],
     env: { ...config.env, SUPERVISED: "1" }, // server/src/index.ts
     cwd: config.repoRoot,
     onMessage: (message) => {
@@ -34,14 +36,17 @@ export function serverChild(config: ExhibitConfig, onClose: () => void): ChildSp
 
 /**
  * Vision runs with the Python in vision/.venv (made by `uv sync --directory
- * vision`), so the pid we log is vision's own. Without it, we fall back to uv.
+ * vision`), so the pid we log is vision's own. An installed copy has its own
+ * Python in runtime/ instead. Without either, we fall back to uv.
  */
 export function visionChild(config: ExhibitConfig, exists = existsSync): ChildSpec {
   const visionDir = join(config.repoRoot, "vision");
-  const python =
+  const runtime = join(config.repoRoot, "runtime", "python");
+  const pythons =
     process.platform === "win32"
-      ? join(visionDir, ".venv", "Scripts", "python.exe")
-      : join(visionDir, ".venv", "bin", "python");
+      ? [join(visionDir, ".venv", "Scripts", "python.exe"), join(runtime, "python.exe")]
+      : [join(visionDir, ".venv", "bin", "python"), join(runtime, "bin", "python3")];
+  const python = pythons.find((path) => exists(path));
   const visionArgs = [
     "-m",
     "vision",
@@ -51,10 +56,11 @@ export function visionChild(config: ExhibitConfig, exists = existsSync): ChildSp
   ];
   return {
     name: "vision",
-    ...(exists(python)
+    ...(python
       ? { command: python, args: visionArgs }
       : { command: "uv", args: ["run", "--directory", visionDir, "python", ...visionArgs] }),
-    env: config.env,
+    // Where the installed Python finds vision. The venv knows already.
+    env: { ...config.env, PYTHONPATH: join(visionDir, "src") },
     cwd: visionDir,
   };
 }
@@ -64,7 +70,12 @@ export function browserChild(config: ExhibitConfig, browser: string): ChildSpec 
   return {
     name: "browser",
     command: browser,
-    args: kioskArgs(browser, gameUrl, join(config.dataDir, "kiosk-profile"), config.browserArgs),
+    args: kioskArgs(
+      browser,
+      `${gameUrl}starting`,
+      join(config.dataDir, "kiosk-profile"),
+      config.browserArgs,
+    ),
     env: config.env,
     // Open the game only once the server answers, or the page would show an error.
     beforeStart: (signal) => waitForServer(gameUrl, signal),
