@@ -202,7 +202,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **R-5 (MVP)** Each component writes rotating text logs (no images). Logs are enough to diagnose a crash after the fact.
 - **R-6 (MVP)** Setup and recovery steps are documented for non-developer staff (`docs/staff-guide.md`).
 - **R-8 (MVP)** Staff install and update the exhibit with one ordinary Windows installer, downloaded from the repository's releases page. Nothing else needs to be on the computer. An update keeps the password, settings and calibration.
-- **R-9 (MVP)** A release is started by hand from `main` and published only if every automated check passes, including installing and using it on a clean Windows machine (`docs/releasing.md`).
+- **R-9 (MVP)** Publishing a release on GitHub starts it. It reaches staff, and the `production` branch, only if every automated check passes, including installing and using it on a clean Windows machine (`docs/releasing.md`).
 
 ### 7.7 Development and testing
 
