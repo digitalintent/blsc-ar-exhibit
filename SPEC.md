@@ -1,6 +1,6 @@
-# Big Little AR Arcade: Requirements Specification
+# BIG Little AR Arcade: Requirements Specification
 
-The visitor-facing name is "Big Little AR Arcade", pending BLSC's approval. The repository and code still say "floor game". Status: draft v0.3, December 2026.
+The official name is "BIG Little AR Arcade", with "BIG" in capitals. BLSC has approved it for the MVP. The repository and code still say "floor game". Status: draft v0.3, December 2026.
 Owner: Digital Intent Learning Society. Partner and host site: Big Little Science Centre (BLSC), Kamloops.
 
 ## 1. Purpose
@@ -193,7 +193,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 ### 7.6 Reliability and operations
 
-- **R-1 (MVP)** All components start automatically when the workstation boots, with the game fullscreen on the projector output (browser kiosk mode).
+- **R-1 (MVP)** Staff start the exhibit by hand, with one double-click, and it opens the game fullscreen on the projector output (browser kiosk mode). It does not start with the computer, which BLSC also uses for other things.
 - **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering.
 - **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
 - **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.
@@ -289,13 +289,13 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
 ## 11. Open questions
 
 1. Ceiling height and play area size and shape (affects camera field of view and resolution).
-2. Workstation model and OS.
+2. Workstation model. (Resolved: it runs Windows.)
 3. Camera model and mount position (truss or projector mount).
 4. BLSC's position on showing the live camera image (PR-4).
 5. ~~Licence for the repository.~~ Resolved: Apache-2.0 (O-3).
-6. Who maintains the exhibit after handover.
+6. ~~Who maintains the exhibit after handover.~~ Resolved: Digital Intent builds and maintains it, and BLSC sends requests to Digital Intent.
 7. Credit and signage terms with BLSC.
-8. BLSC's approval of the exhibit name and the host character. The axolotl in the screen images is a placeholder.
+8. BLSC's approval of the host character (the name is approved for the MVP). The axolotl in the screen images is a placeholder.
 9. Whether the red ring works with real visitors (SH-5). It needs a playtest.
 10. ~~Whether today's best is fair for Constellation, which has no time limit.~~ Resolved: it has one (M-2).
 11. Whether the exhibit can have sound (SH-16).

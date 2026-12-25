@@ -2,6 +2,14 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-24: Name, starting by hand and who maintains it
+
+**The official name is "BIG Little AR Arcade",** with "BIG" in capitals. BLSC has approved it for the MVP. It's used wherever people see a name. The repository, packages and code keep "floor game" and "exhibit", since renaming them would help nobody.
+
+**Staff start the exhibit; it no longer starts with the computer.** This changes R-1. The computer has other uses, some days the exhibit isn't wanted, and staff have to switch on and connect the projector by hand anyway. The start-on-boot files in `ops/` still work for anyone who wants them.
+
+**Digital Intent maintains the exhibit after handover.** BLSC staff install new versions and send requests or problems to Digital Intent.
+
 ## 2026-12-23: Running unattended
 
 **Camera pictures go to a game page only if it's on the server's computer.** Before, anything that said it was the game got them. The connection must come from this computer, and a web page that opens it must also come from this computer (`server/src/local.ts`). This needs no password or setting. It doesn't stop programs or other users on the computer, pages from other ports there, or anything that forwards connections through it (a proxy, a port forward, `vite --host`). Panels still need the password, and #31 is unchanged.

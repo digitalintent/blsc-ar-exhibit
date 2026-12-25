@@ -1,4 +1,4 @@
-# BLSC Floor Game
+# BIG Little AR Arcade
 
 A projected group game for the Big Little Science Centre (BLSC) in Kamloops, and a hands-on lesson in how computers see.
 
