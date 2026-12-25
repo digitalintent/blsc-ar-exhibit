@@ -1,7 +1,8 @@
 // Exhibit run mode: `pnpm exhibit` (or `node ops/src/main.ts`).
 //
 // Starts the server, vision and the kiosk browser, restarts any of them that
-// stops, and writes logs to LOG_DIR. Stop it with Ctrl+C. Options:
+// stops, and writes logs to LOG_DIR. Stop it with Ctrl+C, the panel's "Close the
+// arcade" button or close.ts. Options:
 //
 //   --no-browser   don't open the kiosk browser (for testing, or a headless run)
 //
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import { findBrowser } from "./browser.ts";
 import { browserChild, serverChild, visionChild } from "./children.ts";
 import { readExhibitConfig } from "./config.ts";
+import { takeControl } from "./control.ts";
 import { createLogBook } from "./logbook.ts";
 import { Supervisor, type ChildSpec } from "./supervisor.ts";
 
@@ -20,6 +22,13 @@ if (process.argv.includes("--help")) {
 }
 
 const config = readExhibitConfig();
+let closeRequested = false;
+let close = () => void (closeRequested = true); // until there is something to close
+if (!(await takeControl(config.dataDir, () => close()))) {
+  console.log("The exhibit is already running.");
+  process.exit(0);
+}
+
 const logs = createLogBook(config.logDir, { echo: true });
 const note = (text: string) => logs.write("supervisor", text);
 
@@ -36,7 +45,10 @@ if (!existsSync(join(config.repoRoot, "game", "dist", "index.html"))) {
   note("The game isn't built: run `pnpm build`, or the projector will show an error page");
 }
 
-const children: ChildSpec[] = [serverChild(config), visionChild(config)];
+const children: ChildSpec[] = [
+  serverChild(config, () => void shutDown("Closed from the panel", 0)),
+  visionChild(config),
+];
 if (config.openBrowser) {
   const browser = findBrowser(process.platform, config.env);
   if (browser) children.push(browserChild(config, browser));
@@ -51,11 +63,17 @@ if (config.openBrowser) {
 const supervisor = new Supervisor(children, { logs });
 supervisor.start();
 
+let shuttingDown = false;
 async function shutDown(reason: string, exitCode: number): Promise<void> {
+  if (shuttingDown) return; // a second request mustn't cut the first one short
+  shuttingDown = true;
   note(`${reason}, shutting down`);
   await supervisor.stop();
   process.exit(exitCode);
 }
+
+close = () => void shutDown("Asked to close", 0);
+if (closeRequested) close();
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   process.once(signal, () => void shutDown(`Got ${signal}`, 0));

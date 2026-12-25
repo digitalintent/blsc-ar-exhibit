@@ -3,11 +3,20 @@ import { readConfig } from "./config.ts";
 import { startServer } from "./server.ts";
 
 const config = readConfig();
-const server = await startServer(config);
+// The supervisor (ops/) starts the server with a channel for messages. Without
+// one, nothing can close the whole exhibit.
+const supervised = process.env.SUPERVISED === "1" && process.send !== undefined;
+const server = await startServer(
+  config,
+  supervised ? { closeExhibit: () => process.send?.("close") } : {},
+);
 console.log(`Server listening on http://${config.host}:${server.port}`);
 console.log(`  game:   http://${config.host}:${server.port}/`);
 console.log(`  panel:  http://${config.host}:${server.port}/panel/`);
 console.log(`  socket: ws://${config.host}:${server.port}/ws`);
+
+// If the supervisor is gone, stop too: a server left behind would hold the port.
+if (supervised) process.on("disconnect", () => void server.close().then(() => process.exit(0)));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

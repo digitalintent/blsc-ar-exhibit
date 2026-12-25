@@ -25,6 +25,8 @@ export interface ChildSpec {
   cwd?: string;
   /** Runs before every start, e.g. waiting for the server before opening the browser. */
   beforeStart?: (signal: AbortSignal) => Promise<void>;
+  /** Open a message channel to the child, and call this with whatever it sends. */
+  onMessage?: (message: unknown) => void;
   /** Restart it if this stops being there while the process carries on. */
   watch?: WatchSpec;
 }
@@ -60,7 +62,7 @@ export const defaultSpawn: SpawnFunction = (spec) =>
   nodeSpawn(spec.command, spec.args, {
     cwd: spec.cwd,
     env: spec.env,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe", ...(spec.onMessage ? (["ipc"] as const) : [])],
     windowsHide: true,
   });
 
@@ -128,6 +130,7 @@ export class Supervisor {
     child.starts += 1;
     this.childEvent(child, `Started (pid ${childProcess.pid ?? "unknown"}): ${spec.command}`);
     this.captureOutput(child, childProcess);
+    if (spec.onMessage) childProcess.on("message", spec.onMessage);
     child.watch?.started(Date.now());
 
     let finish: () => void = () => {};

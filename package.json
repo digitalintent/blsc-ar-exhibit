@@ -15,6 +15,7 @@
     "build": "pnpm --filter @blsc/game --filter @blsc/panel --filter @blsc/mouse build",
     "start": "concurrently -k -n server,vision -c blue,yellow \"pnpm --filter @blsc/server start\" \"pnpm vision\"",
     "exhibit": "node ops/src/main.ts",
+    "exhibit:close": "node ops/src/close.ts",
     "vision": "uv run --directory vision python -m vision",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm py:check",
     "lint": "eslint . && prettier --check .",

@@ -65,6 +65,23 @@ function nameOf(game: Status | undefined, id: string): string {
   return id === MARKER_CHECK_MODE ? `${name} (the marker check)` : name;
 }
 
+/** After staff close the exhibit, losing the connection is what they asked for. */
+export const CLOSED: NowShowing = {
+  headline: "The arcade is closed.",
+  notes: ["To start it again, double-click its shortcut on the exhibit's computer."],
+};
+
+/**
+ * Where "Close the arcade" has got to. "asked" becomes "closed" when the
+ * connection drops, and either is over once we're connected afresh.
+ */
+export type Closing = "no" | "asked" | "closed";
+
+export function afterConnectionChange(closing: Closing, connected: boolean): Closing {
+  if (connected) return "no";
+  return closing === "no" ? "no" : "closed";
+}
+
 /** Which of restart, end and lobby the game would act on now. */
 export interface ShellActions {
   restart: boolean;

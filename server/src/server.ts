@@ -9,7 +9,7 @@ import { join } from "node:path";
 import sirv from "sirv";
 import { WebSocketServer } from "ws";
 import type { ServerConfig } from "./config.ts";
-import { Hub } from "./hub.ts";
+import { Hub, type HubOptions } from "./hub.ts";
 import { isOnThisComputer } from "./local.ts";
 import { ConfigStore } from "./store.ts";
 
@@ -22,9 +22,12 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export function startServer(config: ServerConfig): Promise<RunningServer> {
+export function startServer(
+  config: ServerConfig,
+  options: Pick<HubOptions, "closeExhibit"> = {},
+): Promise<RunningServer> {
   const store = new ConfigStore(join(config.dataDir, "config.json"));
-  const hub = new Hub(store, { password: config.panelPassword });
+  const hub = new Hub(store, { ...options, password: config.panelPassword });
   if (!config.panelPassword) {
     console.log("No PANEL_PASSWORD set: the operator panel can't log in to see camera images.");
   }

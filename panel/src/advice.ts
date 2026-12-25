@@ -10,7 +10,8 @@ export interface Advice {
   action: string;
 }
 
-const RESTART = "If it isn't back in a minute, restart the exhibit computer.";
+const RESTART =
+  "If it isn't back in a minute, close the arcade and start it again from its shortcut.";
 const INSTALLER = "If it stays, tell whoever installed the exhibit.";
 
 export function advice(serverConnected: boolean, view: Overview): Advice[] {
@@ -18,7 +19,8 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
     return [
       {
         problem: "This page can't reach the exhibit.",
-        action: `Check this device is on the staff network. ${RESTART}`,
+        action:
+          "Check the arcade has been started on its computer, and that this device is on the staff network.",
       },
     ];
   }
@@ -33,7 +35,7 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
   } else if (game && !game.ok) {
     found.push({
       problem: "The game reports a problem (see the message at the top).",
-      action: `Look at the wall. If it's frozen or wrong for a minute, restart the exhibit computer. ${INSTALLER}`,
+      action: `Look at the wall. If it's frozen or wrong for a minute, close the arcade and start it again. ${INSTALLER}`,
     });
   }
 
@@ -52,7 +54,7 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
   } else if (vision && !vision.ok) {
     found.push({
       problem: "Vision has trouble finding people (see the message at the top).",
-      action: `Restart the exhibit computer. ${INSTALLER}`,
+      action: `Close the arcade and start it again. ${INSTALLER}`,
     });
   } else if (vision?.detection_rate === 0) {
     found.push({

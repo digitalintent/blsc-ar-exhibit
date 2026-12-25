@@ -29,6 +29,11 @@ export function goToLobby(): MessageOf<"go_to_lobby"> {
   return createMessage("go_to_lobby", {});
 }
 
+/** Close the whole exhibit (P-12). */
+export function closeExhibit(): MessageOf<"close_exhibit"> {
+  return createMessage("close_exhibit", {});
+}
+
 /** Show or hide the how-it-works view (P-2, G-9). */
 export function setExplainView(enabled: boolean): MessageOf<"set_explain_view"> {
   return createMessage("set_explain_view", { enabled });

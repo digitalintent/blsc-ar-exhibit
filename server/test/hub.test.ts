@@ -73,6 +73,37 @@ function loggedInPanel(): FakeConnection {
   return panel;
 }
 
+describe("closing the exhibit (SPEC.md P-12)", () => {
+  const CLOSE = JSON.stringify({ v: 0, type: "close_exhibit" });
+  let closed: number;
+  beforeEach(() => {
+    closed = 0;
+    hub = new Hub(store, { log: (text) => logs.push(text), closeExhibit: () => closed++ });
+  });
+
+  it("asks the supervisor, without a password, and logs it", () => {
+    const panel = connectAs("panel");
+    hub.receive(panel, CLOSE);
+    expect(closed).toBe(1);
+    expect(panel.types()).toEqual([]);
+    expect(logs).toContain("panel sent close_exhibit {}");
+  });
+
+  it("refuses anything that isn't a panel", () => {
+    const game = connectAs("game");
+    hub.receive(game, CLOSE);
+    expect(closed).toBe(0);
+    expect(game.received).toMatchObject([{ type: "error", rejected_type: "close_exhibit" }]);
+  });
+
+  it("says so when there is no supervisor to ask", () => {
+    hub = new Hub(store, { log: (text) => logs.push(text) });
+    const panel = connectAs("panel");
+    hub.receive(panel, CLOSE);
+    expect(panel.received).toMatchObject([{ type: "error", rejected_type: "close_exhibit" }]);
+  });
+});
+
 describe("relaying", () => {
   it("sends detections to the game only", () => {
     const vision = connectAs("vision");

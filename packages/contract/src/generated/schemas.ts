@@ -57,6 +57,25 @@ export const schemas = {
       }
     }
   },
+  "close_exhibit": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/close_exhibit.schema.json",
+    "title": "close_exhibit",
+    "description": "Close the whole exhibit: the game, vision and the server (P-12). Only a panel may send it. Panel → server.",
+    "type": "object",
+    "required": [
+      "v",
+      "type"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "close_exhibit"
+      }
+    }
+  },
   "common": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/common.schema.json",

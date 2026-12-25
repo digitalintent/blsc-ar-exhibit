@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMessage, type Status } from "@blsc/contract";
 import type { Overview } from "../src/status.ts";
-import { nowShowing, shellActions } from "../src/today.ts";
+import { afterConnectionChange, nowShowing, shellActions } from "../src/today.ts";
 
 const modes = [
   { id: "dots", name: "Dots", category: "cooperative" as const },
@@ -76,5 +76,20 @@ describe("restart, end and lobby", () => {
 
   it("offers nothing without the game", () => {
     expect(shellActions(false, showing("playing"), null)).toMatchObject({ restart: false });
+  });
+});
+
+describe("closing the arcade", () => {
+  it("is closed when the connection drops after asking", () => {
+    expect(afterConnectionChange("asked", false)).toBe("closed");
+    expect(afterConnectionChange("closed", false)).toBe("closed");
+  });
+
+  it("is an ordinary lost connection if nobody asked", () => {
+    expect(afterConnectionChange("no", false)).toBe("no");
+  });
+
+  it("is over when the exhibit is back", () => {
+    expect(afterConnectionChange("closed", true)).toBe("no");
   });
 });

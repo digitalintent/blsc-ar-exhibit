@@ -2,6 +2,16 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-24: Closing the exhibit
+
+**The panel's "Close the arcade" needs no password.** It's a daily job, like the other Today controls, and the exhibit restarts with a double-click. The catch, accepted: anyone on the staff network who opens the panel can close it, so the computer must not be on the visitors' Wi-Fi. If that changes, this button is the first to put behind the password (#31).
+
+**The panel asks the server, and the server asks the supervisor** over the channel Node gives a parent and child process. The server can't close things itself: the supervisor would start them again.
+
+**The supervisor also has its own channel on the computer** (`ops/src/control.ts`): a named pipe on Windows, a socket file elsewhere. `close.ts` uses it, so the exhibit can be closed when the server has hung. Holding it also means a second double-click on the shortcut can't start a second copy. A lock file would be left behind by a crash or power cut; a pipe isn't.
+
+**The server exits if the supervisor disappears.** Otherwise it would hold the port and the next start would fail.
+
 ## 2026-12-24: Name, starting by hand and who maintains it
 
 **The official name is "BIG Little AR Arcade",** with "BIG" in capitals. BLSC has approved it for the MVP. It's used wherever people see a name. The repository, packages and code keep "floor game" and "exhibit", since renaming them would help nobody.

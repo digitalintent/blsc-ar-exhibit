@@ -18,13 +18,17 @@ export const GAME_MISSING_MS = 30_000;
 export const GAME_STARTUP_MS = 120_000;
 const GAME_CHECK_EVERY_MS = 5_000;
 
-export function serverChild(config: ExhibitConfig): ChildSpec {
+/** `onClose` runs when staff press "Close the arcade" on the panel (SPEC.md P-12). */
+export function serverChild(config: ExhibitConfig, onClose: () => void): ChildSpec {
   return {
     name: "server",
     command: process.execPath, // the same Node that runs the supervisor
     args: [join(config.repoRoot, "server", "src", "index.ts")],
-    env: config.env,
+    env: { ...config.env, SUPERVISED: "1" }, // server/src/index.ts
     cwd: config.repoRoot,
+    onMessage: (message) => {
+      if (message === "close") onClose();
+    },
   };
 }
 

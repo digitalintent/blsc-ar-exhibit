@@ -31,6 +31,7 @@ export type FrameSize = [number, number];
 export interface ContractMessages {
   auth: Auth;
   auth_result: AuthResult;
+  close_exhibit: CloseExhibit;
   connections: Connections;
   corners_result: CornersResult;
   detections: Detections;
@@ -78,6 +79,16 @@ export interface AuthResult {
    * Why login failed, when ok is false.
    */
   message?: string;
+}
+/**
+ * Close the whole exhibit: the game, vision and the server (P-12). Only a panel may send it. Panel → server.
+ */
+export interface CloseExhibit {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "close_exhibit";
 }
 /**
  * Which components are connected to the server, and each one's latest status message. Sent whenever this changes and at least every 2 seconds (S-4). Server → panel.

@@ -38,7 +38,7 @@ An environment variable with the same name overrides the file, which is handy fo
 pnpm exhibit
 ```
 
-This starts the server, vision and the kiosk browser showing the game fullscreen. If any of them stops, it is started again after 1 s, then 2 s, 4 s and so on up to 30 s if it keeps failing. Stop everything with Ctrl+C. In kiosk mode there's no close button: press Alt+F4 (Cmd+Q on a Mac), and the exhibit opens it again a second later, so stop the exhibit first.
+This starts the server, vision and the kiosk browser showing the game fullscreen. If any of them stops, it is started again after 1 s, then 2 s, 4 s and so on up to 30 s if it keeps failing. Stop everything with "Close the arcade" on the panel, `pnpm exhibit:close` in another window, or Ctrl+C. Starting it a second time while it runs does nothing. In kiosk mode there's no close button: press Alt+F4 (Cmd+Q on a Mac), and the exhibit opens it again a second later, so stop the exhibit first.
 
 `pnpm exhibit --no-browser` runs without the browser.
 
@@ -87,7 +87,7 @@ The machine should log in by itself, then start the exhibit. Choose your OS.
 
    Also turn off the screen saver, and set Windows Update's active hours to cover opening hours.
 
-To stop the exhibit, close its window ("BLSC exhibit" in the taskbar), then close the browser with Alt+F4. If you end the exhibit from Task Manager instead, also end its `node`, `python` and browser processes, or restart the computer.
+To stop the exhibit, use "Close the arcade" on the panel, or `pnpm exhibit:close`. If you end the exhibit from Task Manager instead, also end its `node`, `python` and browser processes, or restart the computer.
 
 Tested: the task's settings were checked with `New-ScheduledTask` on Windows 11, but the task hasn't been registered and run through a real reboot yet.
 
