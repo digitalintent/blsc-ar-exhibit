@@ -120,6 +120,8 @@ describe("connect", () => {
     await second.ready;
     await until(() => client!.connected, 5000);
     expect(changes).toEqual([true, false, true]);
+    // Connected on our side doesn't mean the server has read our hello yet.
+    await until(() => second.received.length > 0);
     expect(second.received[0]).toMatchObject({ type: "hello", component: "game" });
   });
 

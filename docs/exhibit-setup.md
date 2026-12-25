@@ -1,8 +1,23 @@
 # Exhibit setup
 
-How to make the workstation run the exhibit on its own: start on boot, restart anything that crashes, and keep logs (`SPEC.md` R-1, R-2, R-5). The full staff guide comes later (#17).
+**On BLSC's Windows computer, use the installer.** Staff steps are in the [staff guide](staff-guide.md). The section below is for whoever sets the exhibit up the first time. The rest of this page is for running it from the code.
 
-**The workstation's OS isn't known yet (#20).** Below are the steps for Windows, Linux and macOS. Only the Windows files have been tried, and only partly (see each section).
+## First-time setup with the installer
+
+1. Install it from the [latest release](https://github.com/digitalintent/blsc-ar-exhibit/releases/latest), and choose a staff password.
+2. Plug in the exhibit's camera, then open **Find cameras** in the Start menu. If the camera isn't number 0, open **Arcade settings** in the Start menu and change the number in `VISION_ARGS`.
+3. Start the arcade and open the panel. Log in, open **Setup**, set the floor size, then find and accept the corners.
+4. **Moving from a copy of the code?** Close both, then copy `data/config.json` into `C:\ProgramData\BIG Little AR Arcade`. It holds the calibration and panel settings.
+5. Set the computer never to sleep while it's plugged in.
+6. If the game opens on the wrong screen, see `KIOSK_BROWSER_ARGS` in section 2.
+
+Settings, calibration and logs are in `C:\ProgramData\BIG Little AR Arcade`. Uninstalling leaves that folder.
+
+## Running it from the code
+
+How to make the workstation run the exhibit on its own: start on boot, restart anything that crashes, and keep logs (`SPEC.md` R-1, R-2, R-5).
+
+Below are the steps for Windows, Linux and macOS. Only the Windows files have been tried, and only partly (see each section).
 
 ## 1. Install and build
 
@@ -62,7 +77,9 @@ Logs are in `data/logs/` (or `LOG_DIR`), one file per part:
 
 Every line starts with the time in UTC, not local time. When a file reaches 5 MB it becomes `server.log.1`, and so on; the 5 newest files are kept, so at most 25 MB per part. Logs are text only, never images (PR-2). To watch a log live: `Get-Content data\logs\server.log -Wait` (PowerShell) or `tail -f data/logs/server.log`.
 
-## 5. Start on boot
+## 5. Start on boot (optional)
+
+BLSC staff start the exhibit by hand (`SPEC.md` R-1), and the installer does not set this up.
 
 The machine should log in by itself, then start the exhibit. Choose your OS.
 

@@ -35,6 +35,7 @@ A floor game for a science centre that is also a lesson in how computers see. Co
 | `server/` | Node.js message hub. |
 | `game/` | Phaser game page. |
 | `panel/` | Operator panel page. |
+| `packaging/` | Builds the Windows installer, and the test that installs and uses it. |
 | `tools/` | Developer-only tools (stand-in input sources, recorder). Never part of normal operation. |
 
 ## Setup
@@ -78,6 +79,7 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist` (and the mouse tool into `tools/mouse/dist`, so CI checks it builds). |
 | `pnpm exhibit` | **Exhibit run mode, for the exhibit workstation.** Runs the server, vision (camera by default) and the game in a fullscreen kiosk browser, restarts any of them that stops, and writes rotating logs to `data/logs/`. Settings go in `data/exhibit.env`. Add `--no-browser` to run without the browser; try it without a camera with `VISION_ARGS="--source simulated" pnpm exhibit --no-browser`. Run `pnpm build` first. The supervisor is in `ops/`; setup and start on boot are in [`docs/exhibit-setup.md`](docs/exhibit-setup.md). |
 | `pnpm exhibit:close` | Closes the exhibit started with `pnpm exhibit`, for when the panel can't be reached. |
+| `pnpm package` | Builds the self-contained folder the Windows installer is made from (`packaging/`). Run `pnpm build` first. Releasing is in [`docs/releasing.md`](docs/releasing.md). |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
 | `pnpm vision --help` | Vision options: server URL, source, camera, detector, number of simulated people, rate. |
 | `pnpm vision --list-cameras` | Tries cameras 0 to 5 and says which work and at what size. Use one with `pnpm vision --source camera --camera N` (add `--width` and `--height` to ask for another size; the default is 1280 × 720). |
