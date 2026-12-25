@@ -1,0 +1,102 @@
+# Publishing a release on the Releases page starts this (docs/releasing.md).
+# A draft doesn't: GitHub tells workflows nothing about drafts.
+#
+#   1. Mark the release as a pre-release, so the staff download link
+#      (releases/latest) keeps giving the previous version for now.
+#   2. Check the tag, run every check, build the installer and try it.
+#   3. Attach the installer, move `production` up to the release's commit, and
+#      mark the release as the latest.
+#
+# If anything fails, `production` and the staff download stay as they were.
+#
+# A release that the team itself ticked as a pre-release gets its installer,
+# but doesn't reach `production` or the staff link. Use it to try one out.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+# One at a time, in order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  prepare:
+    name: hold it back and check the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to edit the release
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Hold it back from staff
+        run: gh release edit "$TAG" --prerelease
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: tag
+        run: bash packaging/check-release-tag.sh "$TAG" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    needs: prepare
+    uses: ./.github/workflows/installer.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  release:
+    name: release it
+    needs: [prepare, check, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to edit the release and move production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: download
+
+      - name: Attach the installer and how to install it
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh release upload "$TAG" download/*.exe --clobber
+          gh release view "$TAG" --json body --jq .body > written.md
+          # Only once, if this job is run again.
+          if ! grep -q "BIG-Little-AR-Arcade-Setup" written.md; then
+            { sed "s/VERSION/$VERSION/g" packaging/release-notes.md; echo; cat written.md; } > notes.md
+            gh release edit "$TAG" --notes-file notes.md
+          fi
+
+      - name: Move production up to this release
+        # As the team published it, before we held it back.
+        if: ${{ !github.event.release.prerelease }}
+        run: |
+          branch="repos/$GH_REPO/git/refs/heads/production"
+          if gh api "repos/$GH_REPO/git/ref/heads/production" > /dev/null 2>&1; then
+            gh api -X PATCH "$branch" -f sha="$GITHUB_SHA" -F force=false > /dev/null
+          else
+            gh api -X POST "repos/$GH_REPO/git/refs" \
+              -f ref=refs/heads/production -f sha="$GITHUB_SHA" > /dev/null
+          fi
+          echo "production is now at $GITHUB_SHA ($TAG)."
+
+      - name: Give it to staff
+        if: ${{ !github.event.release.prerelease }}
+        run: gh release edit "$TAG" --prerelease=false --latest

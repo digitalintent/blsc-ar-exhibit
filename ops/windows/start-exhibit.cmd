@@ -6,7 +6,7 @@ title BIG Little AR Arcade
 cd /d "%~dp0..\.."
 :loop
 node ops\src\main.ts
-if not errorlevel 1 if errorlevel 0 exit /b 0
+if %errorlevel% equ 0 exit /b 0
 echo The exhibit stopped. Starting it again in 10 seconds...
 timeout /t 10 /nobreak >nul
 goto loop

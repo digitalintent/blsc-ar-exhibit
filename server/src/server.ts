@@ -1,7 +1,8 @@
 /**
  * Starts the HTTP server (pages, SPEC.md S-1) and the WebSocket endpoint at
  * /ws (messages, SPEC.md C-1) on one port. GET /health says whether the game
- * page is connected, for the supervisor (SPEC.md R-2).
+ * page is connected, for the supervisor (SPEC.md R-2). GET /starting is the page
+ * the kiosk opens first.
  */
 import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -11,6 +12,7 @@ import { WebSocketServer } from "ws";
 import type { ServerConfig } from "./config.ts";
 import { Hub, type HubOptions } from "./hub.ts";
 import { isOnThisComputer } from "./local.ts";
+import { panelAddresses, startingPage } from "./starting.ts";
 import { ConfigStore } from "./store.ts";
 
 /** How often panels get a fresh connection list (SPEC.md S-4). */
@@ -38,6 +40,10 @@ export function startServer(
     if (request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       response.end(JSON.stringify({ game: hub.hasLocalGame() }));
+    } else if (request.url === "/starting") {
+      const addresses = panelAddresses(config.host, config.port);
+      response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
+      response.end(startingPage(addresses, config.version));
     } else if (request.url?.startsWith("/panel")) {
       request.url = request.url.slice("/panel".length) || "/";
       servePanel(request, response);

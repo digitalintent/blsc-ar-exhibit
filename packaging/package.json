@@ -1,0 +1,16 @@
+{
+  "name": "@blsc/packaging",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds the folder and Windows installer that BLSC staff install.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

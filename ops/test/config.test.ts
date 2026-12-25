@@ -106,7 +106,7 @@ describe("children", () => {
     const browser = browserChild(config, "/usr/bin/chromium");
     expect(browser.args).toContain("--kiosk");
     expect(browser.args).toContain(`--user-data-dir=${join(dataDir, "kiosk-profile")}`);
-    expect(browser.args.at(-1)).toBe("http://127.0.0.1:8123/");
+    expect(browser.args.at(-1)).toBe("http://127.0.0.1:8123/starting");
     expect(browser.beforeStart).toBeTypeOf("function");
     // A crashed page leaves the browser running, so it's watched (SPEC.md R-2).
     expect(browser.watch).toMatchObject({ missingMs: 30_000, startupMs: 120_000 });
@@ -130,6 +130,13 @@ describe("browser", () => {
     expect(findBrowser("win32", env, (path) => installed.includes(path))).toBe(installed[0]);
     installed.push("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
     expect(findBrowser("win32", env, (path) => installed.includes(path))).toBe(installed[1]);
+  });
+
+  it("finds them whatever the case of Windows' variable names", () => {
+    // Windows itself writes ProgramFiles; Git Bash writes PROGRAMFILES.
+    const edge = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+    const env = { "ProgramFiles(x86)": "C:\\Program Files (x86)" };
+    expect(findBrowser("win32", env, (path) => path === edge)).toBe(edge);
   });
 
   it("looks in /Applications on macOS and on the PATH on Linux", () => {

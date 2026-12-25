@@ -2,6 +2,28 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-24: A Windows installer, and releases
+
+**Staff install one file that holds everything,** including Node and Python, so nothing else has to be on the computer. `packaging/src/build.ts` puts together a folder laid out like the repository, and Inno Setup turns it into an ordinary Windows installer. Inno Setup is free, and its script is readable. Electron would have added a second browser and a rewrite of the supervisor, and packing everything into a single `.exe` tends to upset antivirus programs.
+
+**Settings live in `C:\ProgramData\BIG Little AR Arcade`, apart from the program.** An update replaces the whole program folder, and the calibration must survive that.
+
+**Publishing a GitHub release starts everything,** the same way as Digital Intent's website. The draft is where the team writes the notes and picks the version. Nobody reviews the build: `main` is meant to be ready at any time. What stands in for a reviewer is a clean Windows machine that installs the build, starts it from the desktop shortcut, closes it, updates over the top and uninstalls it (`packaging/windows/smoke-test.ps1`). It has no camera or projector, so those still need a person.
+
+**A release is held back as a pre-release until its installer is ready.** Building and trying it takes several minutes, and staff bookmark the latest release. Without this they could find one with nothing to download, or one that failed.
+
+**`production` is what staff have.** It moves last, and only forward, to the exact commit that was built and tried. A failed release never touches it.
+
+**The version is the release's tag,** and nothing else. Keeping it in `package.json` too would need a pull request for every release, and the two could disagree. The build puts it in the installer and on the starting page.
+
+**The installer isn't signed,** so Windows warns about an unknown publisher. Accepted for now: a certificate costs money and needs an identity check.
+
+**The kiosk opens a starting page first,** with the panel's address for staff phones. The address can change from day to day, so it's shown at every start. It stays up for 12 s.
+
+**The firewall rule covers private network addresses only,** on any type of Windows network, since Windows often labels a workplace network "public".
+
+**New development dependency: esbuild,** to bundle the TypeScript into single files. Node won't run TypeScript from `node_modules`, and pnpm's links there don't survive copying.
+
 ## 2026-12-24: Closing the exhibit
 
 **The panel's "Close the arcade" needs no password.** It's a daily job, like the other Today controls, and the exhibit restarts with a double-click. The catch, accepted: anyone on the staff network who opens the panel can close it, so the computer must not be on the visitors' Wi-Fi. If that changes, this button is the first to put behind the password (#31).

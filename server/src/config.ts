@@ -12,6 +12,7 @@
  *              see camera images and change settings. If unset, nobody can log
  *              in: the panel still works, but those parts stay locked.
  */
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +23,8 @@ export interface ServerConfig {
   host: string;
   dataDir: string;
   panelPassword?: string;
+  /** From the VERSION file of an installed copy, or "dev". */
+  version: string;
   /** Built game page (game/dist), served at "/". */
   gameDir: string;
   /** Built operator panel (panel/dist), served at "/panel/". */
@@ -29,11 +32,13 @@ export interface ServerConfig {
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  const versionFile = join(REPO_ROOT, "VERSION");
   return {
     port: Number(env.PORT ?? 8080),
     host: env.HOST ?? "127.0.0.1",
     dataDir: resolve(env.DATA_DIR ?? join(REPO_ROOT, "data")),
     ...(env.PANEL_PASSWORD ? { panelPassword: env.PANEL_PASSWORD } : {}),
+    version: existsSync(versionFile) ? readFileSync(versionFile, "utf8").trim() : "dev",
     gameDir: join(REPO_ROOT, "game", "dist"),
     panelDir: join(REPO_ROOT, "panel", "dist"),
   };
