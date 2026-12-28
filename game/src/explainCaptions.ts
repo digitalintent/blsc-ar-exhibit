@@ -1,5 +1,5 @@
 /**
- * The words on the how-it-works view (SPEC.md G-9). Edit freely: wording
+ * The words on the camera view (SPEC.md G-9). Edit freely: wording
  * will change after feedback from the science centre (SPEC.md section 3).
  *
  * One caption per detector, keyed by the detector's name as vision reports

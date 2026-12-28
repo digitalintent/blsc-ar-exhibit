@@ -170,6 +170,9 @@ export class ShellScene extends Phaser.Scene {
     g.fillRect(0, 0, left, height);
     g.fillRect(width - right, 0, right, height);
 
+    // The panels are sliding away for a guide, or back. Nothing fits in them.
+    if (stage.whole > 0) return;
+
     // While the panel is changing shape, show only the host.
     const screen = SCREENS[this.shown];
     if (stage.strips === 0) {

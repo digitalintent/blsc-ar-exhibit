@@ -7,7 +7,7 @@
  *
  * When everyone leaves, a game counts down to its wrap-up, and anything else
  * goes back to attract. A lost camera leads to camera_lost. With a locked
- * mode, the lobby is skipped.
+ * mode, the lobby is skipped. A guide, such as how it works, skips the wrap-up.
  *
  * This class only decides. Drawing the states, filling the circles people
  * stand in and running the game's scene happen elsewhere. They tell this
@@ -49,6 +49,8 @@ export interface ShellMode {
   fewestPeople: number;
   /** Whether visitors can pick it. Staff can start any mode. */
   inLobby: boolean;
+  /** An explanation, with no result to show afterwards. */
+  guide?: boolean;
 }
 
 /** Called after every change. From and to can be the same, such as a restarted intro. */
@@ -188,7 +190,9 @@ export class Shell {
 
   /** The game finished, or staff ended it. */
   endGame(): void {
-    if (this.current === "playing") this.enter("wrap_up");
+    if (this.current !== "playing") return;
+    if (this.find(this.currentMode ?? "")?.guide) this.moveOn();
+    else this.enter("wrap_up");
   }
 
   // --- Things staff do --------------------------------------------------------
@@ -249,7 +253,7 @@ export class Shell {
       if (this.leavingIn === 0) this.endGame();
     } else if (this.current === "wrap_up") {
       // The result is always shown to its end, even if everyone has left.
-      if (this.elapsed >= WRAP_UP_SECONDS) this.leaveWrapUp();
+      if (this.elapsed >= WRAP_UP_SECONDS) this.moveOn();
     } else if (this.emptyFor >= MENU_EMPTY_SECONDS) {
       this.enter("attract");
     } else {
@@ -257,7 +261,8 @@ export class Shell {
     }
   }
 
-  private leaveWrapUp(): void {
+  /** After a game, or an explanation. */
+  private moveOn(): void {
     if (this.emptyFor >= MENU_EMPTY_SECONDS) this.enter("attract");
     else this.goToGames();
   }

@@ -800,7 +800,7 @@ export const schemas = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_explain_view.schema.json",
     "title": "set_explain_view",
-    "description": "Show or hide the how-it-works view (G-9, P-2). Vision starts or stops sending explain_frame messages to match. Panel → game and vision.",
+    "description": "Show or hide the camera view over the games (G-9, P-2). Panel → server and game. The server also sends it to vision, which starts or stops explain_frame messages to match: enabled there means that staff have the view on or a mode needs the pictures (status explain_frames_wanted).",
     "type": "object",
     "required": [
       "v",
@@ -961,7 +961,11 @@ export const schemas = {
         }
       },
       "explain_view": {
-        "description": "Game only. Whether the how-it-works view is showing.",
+        "description": "Game only. Whether the camera view staff can switch on (set_explain_view) is showing.",
+        "type": "boolean"
+      },
+      "explain_frames_wanted": {
+        "description": "Game only. True while a mode, such as how it works, needs explain_frame messages to draw. The server then switches them on in vision, whether or not staff have the camera view on (SPEC.md C-4a).",
         "type": "boolean"
       },
       "shell_state": {

@@ -71,6 +71,13 @@ export interface ModeInfo {
   fewestPeople?: number;
   /** Whether visitors can pick it in the lobby. Default true. Staff can always start it. */
   inLobby?: boolean;
+  /**
+   * True for an explanation instead of a game, such as how it works. It comes
+   * after the games in the lobby, fills the whole screen with no strips, gets
+   * the camera pictures (`this.explain`), and goes back to the lobby with no
+   * wrap-up or score.
+   */
+  guide?: boolean;
 }
 
 /** What a mode tells the shell each frame while it's being played (SPEC.md SH-7, M-1). */

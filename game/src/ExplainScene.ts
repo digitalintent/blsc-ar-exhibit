@@ -1,5 +1,5 @@
 /**
- * Draws the how-it-works view (SPEC.md G-9) on top of everything, including
+ * Draws the camera view (SPEC.md G-9) on top of everything, including
  * attract: a picture-in-picture panel in the bottom right corner showing
  * what the computer sees, the people it found as yellow circles, the tape
  * outline, and a caption. What to show is decided by `ExplainView` in
@@ -65,7 +65,8 @@ export class ExplainScene extends Phaser.Scene {
   override update(): void {
     const now = Date.now() / 1000;
     const view = this.controller.explain;
-    const state = view.state(now);
+    // A guide fills the whole screen and shows what the computer sees itself.
+    const state = this.controller.guiding ? "off" : view.state(now);
 
     if (state === "off") {
       this.cameras.main.setVisible(false);
@@ -149,7 +150,7 @@ export class ExplainScene extends Phaser.Scene {
       this.drawnVersion = version;
     } catch (error) {
       // A broken picture is skipped. Say so once, without the picture itself.
-      if (!this.warnedDecode) console.warn("Could not decode a how-it-works picture:", error);
+      if (!this.warnedDecode) console.warn("Could not decode a camera view picture:", error);
       this.warnedDecode = true;
     } finally {
       bitmap?.close();

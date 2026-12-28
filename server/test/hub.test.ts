@@ -443,7 +443,59 @@ describe("logging for diagnosing problems later (SPEC.md R-5)", () => {
   });
 });
 
-describe("how-it-works (SPEC.md C-4a)", () => {
+describe("pictures for a mode (SPEC.md C-4a)", () => {
+  const status = (wanted: boolean) =>
+    JSON.stringify({
+      v: 0,
+      type: "status",
+      t: 1,
+      component: "game",
+      ok: true,
+      explain_frames_wanted: wanted,
+    });
+  const view = (enabled: boolean) => JSON.stringify({ v: 0, type: "set_explain_view", enabled });
+  const told = (connection: FakeConnection) =>
+    connection.received.flatMap((m) => (m.type === "set_explain_view" ? [m.enabled] : []));
+
+  it("switches them on in vision while the game wants them, without the camera view", () => {
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    for (const wanted of [false, true, true, false]) hub.receive(game, status(wanted));
+    expect(told(vision)).toEqual([true, false]);
+    expect(told(game)).toEqual([]);
+  });
+
+  it("keeps them on until neither staff nor the game needs them", () => {
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    const panel = connectAs("panel");
+    hub.receive(panel, view(true));
+    hub.receive(game, status(true));
+    hub.receive(panel, view(false));
+    expect(told(vision)).toEqual([true]);
+    hub.receive(game, status(false));
+    expect(told(vision)).toEqual([true, false]);
+  });
+
+  it("tells vision when it reconnects, and stops when the game page goes away", () => {
+    const game = connectAs("game");
+    hub.receive(game, status(true));
+    const vision = new FakeConnection();
+    hub.addClient(vision);
+    hub.receive(vision, JSON.stringify({ v: 0, type: "hello", component: "vision" }));
+    expect(told(vision)).toEqual([true]);
+    hub.removeClient(game);
+    expect(told(vision)).toEqual([true, false]);
+  });
+
+  it("ignores a game page on another device, which may not see pictures", () => {
+    const vision = connectAs("vision");
+    hub.receive(connectAs("game", { onThisComputer: false }), status(true));
+    expect(told(vision)).toEqual([]);
+  });
+});
+
+describe("the camera view (SPEC.md C-4a)", () => {
   const set = (enabled: boolean) => JSON.stringify({ v: 0, type: "set_explain_view", enabled });
 
   /** What a component is told about how-it-works when it connects. */

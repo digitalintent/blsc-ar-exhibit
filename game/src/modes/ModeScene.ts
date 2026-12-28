@@ -13,7 +13,8 @@
  * `update()`: this class uses it to fill in the values above.
  */
 import * as Phaser from "phaser";
-import type { FloorPoint, FloorSize } from "../calibration.ts";
+import type { FloorPoint, FloorSize, Matrix3 } from "../calibration.ts";
+import type { ExplainView } from "../explain.ts";
 import type { Floor } from "../floor.ts";
 import type { Stage } from "../shell/layout.ts";
 import { floorToScreen, type FloorOnScreen, type ScreenPoint } from "../screen.ts";
@@ -24,6 +25,8 @@ export interface ModeSceneData {
   floor: Floor;
   /** Where the shell has put the floor on the screen. */
   stage: Stage;
+  /** What the computer sees. It has pictures only while a guide is showing (`ModeInfo.guide`). */
+  explain: ExplainView;
   /** Called every frame with what the shell should show. */
   onReport: (report: ModeReport) => void;
 }
@@ -42,6 +45,9 @@ export abstract class ModeScene extends Phaser.Scene {
   /** Seconds since this mode started or was last reset. */
   protected modeTime = 0;
 
+  /** For guides: what the computer sees. */
+  protected explain!: ExplainView;
+
   private floor!: Floor;
   private stage!: Stage;
   private onReport!: ModeSceneData["onReport"];
@@ -51,6 +57,7 @@ export abstract class ModeScene extends Phaser.Scene {
   init(data: ModeSceneData): void {
     this.floor = data.floor;
     this.stage = data.stage;
+    this.explain = data.explain;
     this.onReport = data.onReport;
     this.modeTime = 0;
     this.refresh();
@@ -80,6 +87,11 @@ export abstract class ModeScene extends Phaser.Scene {
   /** A length on the floor (metres) in screen pixels. */
   protected metresToPixels(metres: number): number {
     return metres * this.fit.scale;
+  }
+
+  /** Floor (metres) → camera image (fractions), for laying camera pictures over the floor. */
+  protected floorToImage(): Matrix3 | null {
+    return this.floor.toImage;
   }
 
   /** The floor rectangle on screen, in pixels. */

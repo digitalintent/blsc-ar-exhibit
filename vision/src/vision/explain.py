@@ -1,4 +1,4 @@
-"""Explain images: what the how-it-works view shows (SPEC.md C-4a, G-9, PR-4).
+"""Explain images: what the camera view shows (SPEC.md C-4a, G-9, PR-4).
 
 An explain image is put together from three parts:
 

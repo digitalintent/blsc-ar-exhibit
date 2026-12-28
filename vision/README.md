@@ -16,10 +16,10 @@ Reads camera frames (or a recorded clip), runs the active detector, and sends `d
 | `src/vision/detectors/` | Detectors (V-3). `base.py` is the interface, `__init__.py` the list of registered detectors, one file per detector. |
 | `src/vision/detectors/background.py` | Background subtraction (V-4), the default: learns the empty floor and reports what changed. |
 | `src/vision/detectors/dark_blobs.py` | The simplest detector: dark patches on a bright floor. Easily fooled, kept as a contrast for the lesson. |
-| `src/vision/explain.py` | Builds the how-it-works image (C-4a) and applies the live image setting (PR-4). |
+| `src/vision/explain.py` | Builds the explain image (C-4a) and applies the live image setting (PR-4). |
 | `src/vision/simulated.py` | Simulated people for development. Makes detections directly, with no frames. |
 | `src/vision/synthetic.py` | Draws synthetic floor frames for tests (D-2). |
-| `src/vision/app.py` | The main loop: source, then the active detector, then a `detections` message (and an `explain_frame` while the how-it-works view is on). |
+| `src/vision/app.py` | The main loop: source, then the active detector, then a `detections` message (and an `explain_frame` while the camera view is on). |
 
 To add a detector, write a `Detector` subclass in a new file in `src/vision/detectors/` and add it to `DETECTOR_CLASSES` in `detectors/__init__.py`. Its `explain()` returns a mask (non-zero where it saw something); vision turns that into the picture.
 
@@ -55,7 +55,7 @@ You can try real vision with a laptop's built-in webcam or any USB webcam. No ce
 
 4. **Re-learn the empty floor** whenever the scene wasn't empty while it learned, or the camera moved: open the panel at <http://localhost:5174/panel/>, log in with `test`, clear the scene and press **Re-learn the empty floor**. Then move your hand or objects into view: the game at <http://localhost:5173> shows a dot for each.
 
-5. **See what vision sees.** In the panel, turn **how-it-works** on, and set **Camera image in how-it-works** (the `live_image` setting) to `raw`. The panel then shows the camera picture, with what the detector marked tinted cyan and a ring on each detection. This is for development: the default, `mask`, shows only the marked shapes, with no picture of people. The setting is saved, so set it back to `mask` when you're done.
+5. **See what vision sees.** In the panel, turn the **camera view** on, and set **Picture shown** (the `live_image` setting) to `raw`. The panel then shows the camera picture, with what the detector marked tinted cyan and a ring on each detection. This is for development: the default, `mask`, shows only the marked shapes, with no picture of people. The setting is saved, so set it back to `mask` when you're done.
 
 6. **Find corners.** Put tape at the four corners of a rectangle in view (blue painter's tape matches the default `tape_color`, `#0050ff`; otherwise set `tape_color` to your tape's colour) and press **Find corners** in the panel.
 
@@ -112,7 +112,7 @@ It copes with the whole room getting brighter or darker, and slowly follows grad
 
 ## Explain frames
 
-While the how-it-works view is on, vision sends an `explain_frame` `explain_rate` times a second (default 5): a 320-pixel-wide JPEG, 320 × 240 for a 4:3 camera. The `live_image` setting decides what's in it:
+While the camera view is on, vision sends an `explain_frame` `explain_rate` times a second (default 5): a 320-pixel-wide JPEG, 320 × 240 for a 4:3 camera. The `live_image` setting decides what's in it:
 
 | `live_image` | Shows |
 |---|---|

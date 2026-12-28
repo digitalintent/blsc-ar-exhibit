@@ -2,6 +2,26 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-28: How it works, a tour visitors choose
+
+**How it works is a mode, chosen with the red ring like a game.** Reed's call: visitors should be able to ask for it themselves, and it should be something to do, not a film to watch. It lives in `game/src/modes/how-it-works/`. Its `guide` flag tells the shell it isn't a game: whole screen, no wrap-up, and last in the lobby.
+
+**The picture staff can switch on is now called the camera view,** in the panel and the docs. Two different things called "how it works" would confuse staff. The message is still `set_explain_view`.
+
+**The heading is across the top, not in a side strip.** In play, nobody noticed words in the strips. The words, picture and progress marks are always in the same places, and each slide shows one thing. A drawing of the whole room at once was too much to take in.
+
+**Every slide lasts 12 s, with no button.** Slides that wait for people to do something could get stuck or be rushed by one child. The time is one constant, `SLIDE_SECONDS`.
+
+**The corner and empty floor slides are replays.** The real ones happen when staff set up, on an empty floor. Lighting up a corner when someone stands on it is live.
+
+**The slide with the count asks whether the number is right.** People who touch become one shape and count as one, because the computer looks for change and not for people. Letting visitors find that out is the lesson, so it isn't hidden.
+
+**The game asks for pictures in its `status`, and the server switches them on in vision.** The tour needs them without changing what staff chose in the panel. Because the request is part of the heartbeat, it can't be left on by mistake: it ends with the tour, or when the game page goes away. Game pages on other devices can't ask, since they may not see pictures.
+
+**The tour fills in the green rings that vision draws on the silhouettes.** The rings are part of the picture vision sends, and the tour has to show the shape before it shows the dot. The game goes by what's on either side of a ring's line, so vision stayed as it is.
+
+**Lobby circles shrink from 0.38 m to at least 0.26 m when they don't all fit.** The 2.2 × 1.8 m floor only had room for two, so the third choice was missing.
+
 ## 2026-12-24: A Windows installer, and releases
 
 **Staff install one file that holds everything,** including Node and Python, so nothing else has to be on the computer. `packaging/src/build.ts` puts together a folder laid out like the repository, and Inno Setup turns it into an ordinary Windows installer. Inno Setup is free, and its script is readable. Electron would have added a second browser and a rewrite of the supervisor, and packing everything into a single `.exe` tends to upset antivirus programs.

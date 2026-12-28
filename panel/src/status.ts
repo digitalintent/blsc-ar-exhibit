@@ -157,8 +157,8 @@ export function statusRows(view: Overview): Row[] {
   );
   rows.push(
     game?.explain_view === undefined
-      ? unknown("How it works")
-      : { label: "How it works", value: game.explain_view ? "On" : "Off", state: "ok" },
+      ? unknown("Camera view")
+      : { label: "Camera view", value: game.explain_view ? "On" : "Off", state: "ok" },
   );
 
   for (const name of view.others) rows.push({ label: name, value: "Connected", state: "ok" });

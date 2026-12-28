@@ -20,6 +20,14 @@ afterEach(() => {
 const MODES: ModeInfo[] = [
   { id: "dots", name: "Dots", category: "cooperative", description: "Dots.", inLobby: false },
   { id: "test", name: "Test", category: "game", description: "A test mode." },
+  {
+    id: "tour",
+    name: "Tour",
+    category: "game",
+    description: "A guide.",
+    guide: true,
+    inLobby: false,
+  },
 ];
 const SCREEN = { width: 1280, height: 720 };
 const MIDDLE = { x: 2, y: 1.5 };
@@ -85,7 +93,7 @@ describe("GameController", () => {
     const { controller } = playing();
     const status = controller.status(0);
     expect(status).toMatchObject({ mode: "test", explain_view: false, shell_state: "playing" });
-    expect(status.modes!.map((mode) => mode.id)).toEqual(["dots", "test"]);
+    expect(status.modes!.map((mode) => mode.id)).toEqual(["dots", "test", "tour"]);
     const message = createMessage("status", { t: 0, component: "game", ...status });
     expect(validateMessage(message)).toMatchObject({ ok: true });
   });
@@ -354,5 +362,44 @@ describe("GameController drawing watchdog", () => {
     for (let t = 0; t <= 60; t += 0.5) controller.pageHidden(t);
     expect(controller.stoppedDrawing(60.5, RELOAD_AFTER_SECONDS)).toBe(false);
     expect(controller.status(60.5).ok).toBe(true);
+  });
+});
+
+describe("a guide, such as how it works (SH-17)", () => {
+  function guiding() {
+    const exhibit = setup();
+    exhibit.run(0.1, []);
+    exhibit.controller.handle(createMessage("set_mode", { mode: "tour" }), 0);
+    exhibit.run(INTRO_SECONDS + 1, [MIDDLE]);
+    expect(exhibit.controller.guiding).toBe(true);
+    return exhibit;
+  }
+
+  it("has the whole screen and asks for pictures only while it shows", () => {
+    const { controller, run } = guiding();
+    expect(controller.stage.layout).toMatchObject({ left: 0, right: 0 });
+    expect(controller.status(0)).toMatchObject({
+      explain_frames_wanted: true,
+      explain_view: false,
+    });
+    controller.handle(createMessage("go_to_lobby", {}), 0);
+    run(1, [MIDDLE]);
+    expect(controller.stage.layout.left).toBeGreaterThan(300);
+    expect(controller.status(0)).toMatchObject({ explain_frames_wanted: false });
+    expect(controller.explain.picture).toBeNull();
+  });
+
+  it("goes back to the lobby when it finishes, with no wrap-up", () => {
+    const { controller, run } = guiding();
+    controller.report = { finished: true };
+    run(0.1, [MIDDLE]);
+    expect(controller.shell.state).toBe("lobby");
+    expect(controller.entry).toBeNull();
+  });
+
+  it("goes to attract when everyone leaves", () => {
+    const { controller, run } = guiding();
+    run(GAME_EMPTY_SECONDS + LEAVING_SECONDS + 1, []);
+    expect(controller.shell.state).toBe("attract");
   });
 });

@@ -31,7 +31,7 @@ export function nowShowing(
   const notes: string[] = [];
   const locked = settings?.locked_mode;
   if (locked) notes.push(`Locked to ${nameOf(game, locked)}: there's no lobby.`);
-  if (game?.explain_view) notes.push("How-it-works is showing on the wall.");
+  if (game?.explain_view) notes.push("The camera view is showing on the wall.");
   return { headline: headline(game, settings), notes };
 }
 

@@ -64,7 +64,7 @@ describe("statusRows", () => {
       "Detection rate",
       "Mode",
       "Now showing",
-      "How it works",
+      "Camera view",
     ]);
     expect(rows.slice(2).every((r) => r.value === "Unknown")).toBe(true);
   });
@@ -104,7 +104,7 @@ describe("statusRows", () => {
     expect(row(rows, "Detector")?.value).toBe("background");
     expect(row(rows, "Detection rate")?.value).toBe("30 per second");
     expect(row(rows, "Mode")?.value).toBe("Dots");
-    expect(row(rows, "How it works")?.value).toBe("On");
+    expect(row(rows, "Camera view")?.value).toBe("On");
     expect(row(rows, "Now showing")?.value).toBe("Lobby");
   });
 

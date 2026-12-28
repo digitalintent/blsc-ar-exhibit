@@ -41,6 +41,12 @@ describe("checkModes", () => {
     expect(checkModes([{ folder: "test", info: valid }])).toEqual([valid]);
   });
 
+  it("puts guides after the games", () => {
+    const guide = { ...valid, id: "a", name: "A guide", guide: true };
+    const modes = checkModes([guide, valid].map((info) => ({ folder: info.id, info })));
+    expect(modes.map((m) => m.id)).toEqual(["test", "a"]);
+  });
+
   it("sorts modes by name", () => {
     const b = { ...valid, id: "b", name: "Banana" };
     const a = { ...valid, id: "a", name: "Apple" };

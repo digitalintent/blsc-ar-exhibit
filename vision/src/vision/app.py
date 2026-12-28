@@ -8,8 +8,9 @@ The source is a `FrameSource`: a camera (`camera.py`) or a video file. The
 simulated floor is the exception: it has no frames and makes up detections
 directly, so `pnpm dev` can show moving dots without a camera or a clip.
 
-While the how-it-works view is on, vision also sends a small explain image
-a few times a second (see `explain.py`), with the live image setting applied.
+While something shows it (the camera view or the How it works tour), vision
+also sends a small explain image a few times a second (see `explain.py`), with
+the live image setting applied.
 When staff ask for the tape corners, vision looks for them in the next frame
 (see `corners.py`).
 
@@ -73,7 +74,7 @@ class VisionApp:
         self.detector_problem: str | None = None
         self._sent_times: list[float] = []
         # The latest frame and what was found in it, kept in memory only while
-        # the how-it-works view is on, for the next explain image (PR-2).
+        # explain images are on, for the next explain image (PR-2).
         self._latest_frame: np.ndarray | None = None
         self._latest_detections: list[dict] = []
         self._latest_frame_size: list[int] = SIMULATED_FRAME
@@ -121,7 +122,7 @@ class VisionApp:
     def next_explain_frame(self, now: float) -> dict | None:
         """Build an explain_frame message if one is due (SPEC.md C-4a).
 
-        Only while the how-it-works view is on, at most `explain_rate` times a
+        Only while explain images are on, at most `explain_rate` times a
         second. The live image setting (PR-4) is applied before encoding.
 
         The simulated source has no camera, so its explain image is just the
@@ -139,7 +140,7 @@ class VisionApp:
             self._next_explain_at = now + interval
         try:
             built = self._explain_message(now)
-        # Catch everything: the how-it-works view must never stop detection.
+        # Catch everything: explain images must never stop detection.
         except Exception as error:
             problem = f"Could not build an explain image: {error}"
             if problem != self._explain_problem:

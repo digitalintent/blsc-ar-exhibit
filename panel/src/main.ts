@@ -94,7 +94,7 @@ let pendingCorners: Corners | undefined;
 let tapeMarks: TapeMark[] = [];
 /** Set while vision is looking for corners. */
 let cornersTimer: ReturnType<typeof setTimeout> | undefined;
-/** The latest how-it-works picture, as a data URL. Only kept while logged in. */
+/** The latest camera view picture, as a data URL. Only kept while logged in. */
 let explainUrl: string | undefined;
 let explainFrameSize = DEFAULT_FRAME;
 
@@ -200,7 +200,7 @@ function receive(message: Message): void {
     case "connections":
       view = overview(message);
       for (const [kind, request] of requests) if (isDone(request, view)) endRequest(kind);
-      // Don't leave the last picture up once how-it-works is off.
+      // Don't leave the last picture up once the camera view is off.
       if (view.game.status?.explain_view === false) explainUrl = undefined;
       break;
     case "auth_result":
@@ -222,7 +222,7 @@ function receive(message: Message): void {
       break;
     case "explain_frame":
       // The server only sends these after login. Check anyway (P-6). One may
-      // also arrive just after how-it-works was turned off.
+      // also arrive just after it was turned off.
       if (!isLoggedIn(login) || view.game.status?.explain_view === false) return;
       explainUrl = explainImageUrl(message);
       explainFrameSize = message.frame;
@@ -392,8 +392,8 @@ function renderControls(): void {
     button.classList.toggle("current", explainOn && !explain);
     button.textContent =
       explain?.kind === "explain"
-        ? `Turning how-it-works ${explain.on ? "on" : "off"}…`
-        : `Turn how-it-works ${explainOn ? "off" : "on"}`;
+        ? `Turning camera view ${explain.on ? "on" : "off"}…`
+        : `Turn camera view ${explainOn ? "off" : "on"}`;
   }
 
   page.visionReason.textContent = controls.vision.reason;
@@ -502,7 +502,7 @@ function renderPicture(): void {
       ? "Log in to see the camera picture"
       : view.game.status?.explain_view
         ? "Waiting for a picture…"
-        : "Turn how-it-works on to see the picture";
+        : "Turn the camera view on to see the picture";
   drawPicture(explainUrl, explainUrl ? explainFrameSize : DEFAULT_FRAME, empty);
 }
 

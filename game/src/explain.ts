@@ -1,5 +1,5 @@
 /**
- * The how-it-works view (SPEC.md G-9): what it shows, without Phaser, so it
+ * The camera view (SPEC.md G-9): what it shows, without Phaser, so it
  * can be tested. `ExplainScene.ts` draws it.
  *
  * Staff switch it on and off from the panel (`set_explain_view`). While it's
@@ -15,7 +15,7 @@
  * It is never logged, stored or sent anywhere. Turning the view off forgets
  * it at once.
  */
-import type { Corners, Detections, ExplainFrame, FrameSize } from "@blsc/contract";
+import type { Corners, Detections, ExhibitSettings, ExplainFrame, FrameSize } from "@blsc/contract";
 import { DEFAULT_SETTINGS } from "@blsc/contract";
 import { captionFor } from "./explainCaptions.ts";
 import { STALE_AFTER_SECONDS } from "./floor.ts";
@@ -64,8 +64,13 @@ export interface ImagePoint {
 export class ExplainView {
   /** True while staff have the view switched on. */
   enabled = false;
-  /** The latest picture, or null. Only kept while the view is on. */
+  /** True while a mode that draws with the pictures is being played, such as how it works. */
+  wanted = false;
+  /** The latest picture, or null. Only kept while the view is on or a mode wants it. */
   picture: ExplainPicture | null = null;
+
+  /** How staff let the camera picture appear (PR-4). Vision has already applied it. */
+  liveImage: ExhibitSettings["live_image"] = DEFAULT_SETTINGS.live_image;
 
   private pictureCount = 0;
   private explainRate: number = DEFAULT_SETTINGS.explain_rate;
@@ -80,14 +85,21 @@ export class ExplainView {
     this.picture = null;
   }
 
+  /** A mode starts or stops needing the pictures. Reported in status, so vision sends them. */
+  setWanted(wanted: boolean): void {
+    if (wanted === this.wanted) return;
+    this.wanted = wanted;
+    if (!this.enabled) this.picture = null;
+  }
+
   /** How many pictures a second vision sends (from settings). */
   setExplainRate(rate: number): void {
     if (Number.isFinite(rate) && rate > 0) this.explainRate = rate;
   }
 
-  /** Take in an `explain_frame`. Ignored while the view is off. */
+  /** Take in an `explain_frame`. Ignored while nothing shows it. */
   takePicture(message: ExplainFrame, now: number): void {
-    if (!this.enabled) return;
+    if (!this.enabled && !this.wanted) return;
     this.pictureCount += 1;
     this.picture = {
       version: this.pictureCount,

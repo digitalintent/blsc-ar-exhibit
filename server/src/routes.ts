@@ -13,7 +13,7 @@ type Component = "vision" | "game" | "panel" | "server" | "tool";
 /**
  * - `to`: components that receive this message.
  * - `handledByServer`: the server reads it itself (hello, status, auth, settings,
- *   calibration, the how-it-works switch, closing).
+ *   calibration, the camera view switch, closing).
  * - `cameraImage`: it may hold a camera picture. Panels receive it only after
  *   logging in, and the game only if it runs on this computer (SPEC.md P-6).
  */
@@ -64,7 +64,8 @@ export const ROUTES: Record<MessageType, Route> = {
   corners_result: { to: ["panel", "game"] },
   set_calibration: { to: ["game"], handledByServer: true },
 
-  // How-it-works view: the game shows it, vision starts or stops explain frames.
-  // The server remembers it, to tell whichever of them connects later.
-  set_explain_view: { to: ["game", "vision"], handledByServer: true },
+  // Camera view: the game shows it. The server remembers it, for a game that
+  // connects later, and tells vision itself, because a mode can also need the
+  // pictures (hub.ts, `updatePictures`).
+  set_explain_view: { to: ["game"], handledByServer: true },
 };

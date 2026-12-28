@@ -4,7 +4,7 @@
  *
  *   1. the mode, while a game is being played,
  *   2. the shell: everything around the games (shell/ShellScene.ts),
- *   3. the how-it-works view, when staff switch it on (ExplainScene.ts).
+ *   3. the camera view, when staff switch it on (ExplainScene.ts).
  */
 import * as Phaser from "phaser";
 import { browserServerUrl, connect } from "@blsc/client";
@@ -39,6 +39,7 @@ const sceneControl: SceneControl = {
     const data: ModeSceneData = {
       floor,
       stage: controller.stage,
+      explain: controller.explain,
       onReport: (report) => (controller.report = report),
     };
     game.scene.start(id, data); // restarts it if it's already running
