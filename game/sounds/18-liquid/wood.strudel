@@ -1,0 +1,11 @@
+// Turned liquid (wood): Three round drops falling into a pool
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// A drop is a short note that slides up as it lands.
+const drop = (p) =>
+  p.s("sine").penv(-14).pdecay(.09)
+    .attack(.004).decay(.14).sustain(.1).release(.15)
+    .room(.35).roomsize(3)
+
+drop(note("d5 ~ a5 f#5 ~ b4@2 ~@25"))

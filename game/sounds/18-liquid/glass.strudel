@@ -1,0 +1,13 @@
+// Turned liquid (glass): A smooth pour: a wavy note sliding down, then up
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The pour: one wobbling note that slides between pitches.
+stack(
+  note("a4@5 ~@11").s("triangle")
+    .penv(9).pdecay(.5).vib(7).vibmod(.3)
+    .attack(.05).release(.5).lpf(1500).gain(.6),
+  // Small bubbles on top.
+  note("~ [d6 ~ a5 e6] [~ b5 f#6 ~] [a6 ~ ~ d6] ~@12").s("sine")
+    .penv(-10).pdecay(.06).decay(.07).sustain(0).release(.05).gain(.35)
+).room(.4).roomsize(3)

@@ -1,0 +1,12 @@
+// Turned to gas (glass): A puff of air that spreads out and thins
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+stack(
+  // The puff: soft noise, getting higher as it spreads.
+  s("pink@5 ~@11").attack(.25).release(.7)
+    .bpf(saw.range(700, 7000).segment(64)).bpq(1.5).gain(.7),
+  // A whistle of pitch inside it.
+  note("[a5,e6]@4 ~@12").s("sine")
+    .penv(-5).pdecay(.9).attack(.35).release(.8).gain(.2)
+).room(.5).roomsize(4)

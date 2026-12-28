@@ -1,0 +1,14 @@
+// New stars appear (glass): A cloud of tiny bells that swells and fades
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+glass(note("[a5 e6 d6 b5 f#6 a6 e6 b6 d6 f#6 a6 e6]@6 ~@10"))
+  .gain("[.1 .2 .35 .45 .4 .3 .2 .1]@6 ~@10")
+  .pan(sine.fast(3).range(.2, .8))

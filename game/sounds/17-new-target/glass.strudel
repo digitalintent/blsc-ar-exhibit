@@ -1,0 +1,12 @@
+// New target (glass): A tapped glass, then two notes that lean forward
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+glass(note("a5 a5 ~ d5@2 [e5,b5]@4 ~@23")).gain(.7)

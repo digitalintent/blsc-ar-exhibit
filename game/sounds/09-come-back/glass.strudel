@@ -1,0 +1,14 @@
+// Come back (glass): The same call, hooted softly, with an answer from far away
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+// The game could repeat this every few seconds.
+air(note("d5 b4@2 ~@13")).attack(.06)
+  .delay(.45).delaytime(1).delayfeedback(.3)

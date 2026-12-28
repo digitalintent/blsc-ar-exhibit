@@ -1,0 +1,19 @@
+// Constellation complete (wood): A deep bar, then a climb that keeps going up into the echo
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/9) // 9 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+stack(
+  // The landing.
+  wood(note("[d3,a3,d4]@6 ~@30")).release(3),
+  // The climb, as the view zooms out.
+  wood(note("~ [a4 d5 e5 f#5 a5 b5 d6 e6]@8 [f#6,a6]@2 ~@25")).release(1.2).gain(.65),
+  // The real sky.
+  wood(note("~@14 [d5,f#5,a5]@4 ~@18")).release(2).gain(.6)
+).room(.6).roomsize(7).delay(.3).delaytime(.375).delayfeedback(.4)

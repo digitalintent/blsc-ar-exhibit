@@ -1,0 +1,13 @@
+// Well done (wood): A short, happy tune that comes home to a full chord
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+wood(note("d4 a4 d5 f#5 ~ e5 f#5 ~ [d4,a4,d5,f#5,a5]@4 ~@12"))
+  .release(.9).gain(.75)

@@ -1,0 +1,12 @@
+// Not yet (glass): A low hum that leans down and lets go
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+air(note("a4@3 f#4@4 ~@25")).attack(.05).lpf(1000)

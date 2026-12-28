@@ -502,3 +502,11 @@ The spec didn't say what to do in these cases. These are first choices, easy to 
 **The server replies with `error` when it rejects a message.** Previously, invalid messages were only logged on the server. Now the sender is told why, so problems show up in the browser console and the vision logs while developing.
 
 **The error message schema is titled `error_message`,** so the generated TypeScript type is `ErrorMessage` and doesn't shadow JavaScript's built-in `Error`.
+
+## 2026-12-28: Sound drafts (#61)
+
+**Two versions of every sound, in two families: wood (mallets) and glass (bells and pads).** Comparing whole families tells us more about the style we want than comparing unrelated ideas. All the notes come from one five-note scale (D major pentatonic), which has no clashing pairs, so sounds that overlap still fit and the two families can be mixed.
+
+**The drafts live in `game/sounds/`, not in the game's assets.** The game doesn't load them, so the ones nobody picks can be deleted without touching it. Chosen sounds move to `game/src/assets/` when the game learns to play them.
+
+**The script that makes the MP3s has its own `package.json`, outside the pnpm workspace.** It needs Strudel, which is AGPL, and a browser. Keeping it apart means neither becomes a dependency of the game, and `pnpm install` and CI don't fetch them. The MP3s are committed, so only someone changing a sound needs the script.

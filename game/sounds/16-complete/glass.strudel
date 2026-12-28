@@ -1,0 +1,26 @@
+// Constellation complete (glass): A huge, slow chord that opens upward, with bells across the sky
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/9) // 9 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+stack(
+  // The sky opens: low notes first, high notes last.
+  air(note("[d3,a3]@20 ~@16")).attack(.1).release(2.5),
+  air(note("~@2 [d4,f#4]@18 ~@16")).attack(1).release(2.5),
+  air(note("~@5 [a4,e5]@15 ~@16")).attack(1.2).release(2.5).lpf(3000).gain(.7),
+  // The stars.
+  glass(note("[d5,a5] ~@3 e6 ~ f#6 ~ b5 ~ a6 ~ d6 ~ e6 ~@21")).release(2.5).gain(.5)
+).postgain(.6).room(.7).roomsize(7)

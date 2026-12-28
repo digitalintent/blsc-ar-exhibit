@@ -1,0 +1,17 @@
+// Holding the state (glass): A steady pad, pulsing faster as it brightens
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+// 1.5 s: the same family as "Circle filling" and "Every star covered".
+stack(
+  air(note("[a4 a4 a4 a4]@3 [a4 a4 a4 a4 a4 a4]@3 ~@10")),
+  air(note("[d5 d5 d5 d5]@3 [e5 e5 e5 f#5 f#5 f#5]@3 ~@10"))
+).clip(.4).attack(.02).release(.09)
+  .lpf(saw.range(700, 6000).segment(32))

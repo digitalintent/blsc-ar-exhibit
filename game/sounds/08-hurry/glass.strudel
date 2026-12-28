@@ -1,0 +1,14 @@
+// Hurry (glass): One soft ping a second, each a step higher
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+// One ping a second for 5 s.
+glass(note("[d5 ~@3] [e5 ~@3] [f#5 ~@3] [a5 ~@3] [b5 ~@3] ~"))
+  .release(.5).gain(.7)

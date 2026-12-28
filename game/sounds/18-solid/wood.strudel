@@ -1,0 +1,17 @@
+// Turned solid (wood): Loose pieces click together, then lock
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+stack(
+  // The pieces: short, dry clicks that speed up.
+  wood(note("[a5 ~ ~ b5 ~ d6 e6 f#6]@4 ~@28")).release(.03).decay(.03).sustain(0).gain(.6),
+  // The lock.
+  wood(note("~@4 [d4,a4,d5]@3 ~@25")).fm(3).release(.25)
+).room(.05)

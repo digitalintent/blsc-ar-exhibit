@@ -1,0 +1,19 @@
+// Intro: States of matter (wood): A bouncy mallet tune with bubbles popping under it
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+// A bubble is a short note that slides up an octave.
+const bubble = (p) =>
+  p.s("sine").penv(-12).pdecay(.07).decay(.08).sustain(0).release(.05)
+
+stack(
+  wood(note("d4 ~ a4 d4 ~ b4 a4 ~ d5 ~@15")),
+  bubble(note("~ b5 ~ ~ e6 ~ d6 [a5 f#6] ~ b5 e6 f#6 ~@12")).gain(.35)
+)
