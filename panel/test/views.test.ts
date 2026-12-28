@@ -14,9 +14,9 @@ describe("views", () => {
     expect(viewFromHash("#setup")).toBe("setup");
   });
 
-  it("keeps the lock on Today and the other settings in Setup", () => {
+  it("keeps the lock and the sound on Today and the other settings in Setup", () => {
     for (const name of FIELDS) {
-      const view = name === "locked_mode" ? today : setup;
+      const view = ["locked_mode", "sound", "volume"].includes(name) ? today : setup;
       expect(view, name).toContain(`id="${name}"`);
     }
   });

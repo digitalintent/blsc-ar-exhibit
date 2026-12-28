@@ -7,7 +7,7 @@ const modes = [
   { id: "dots", name: "Dots", category: "cooperative" as const },
   { id: "constellation", name: "Constellation", category: "puzzle" as const },
 ];
-const visitorsChoose = { locked_mode: null, floor_choices: true };
+const visitorsChoose = { locked_mode: null, floor_choices: true, sound: true, volume: 100 };
 
 /** A connected game in this shell state, with Constellation as the last game. */
 function showing(shell_state: Status["shell_state"], mode = "constellation"): Overview {
@@ -33,15 +33,23 @@ describe("what is showing now", () => {
   });
 
   it("says when the lobby chooses by itself", () => {
-    const settings = { locked_mode: null, floor_choices: false };
+    const settings = { ...visitorsChoose, floor_choices: false };
     expect(nowShowing(true, showing("lobby"), settings).headline).toContain("by itself");
   });
 
   it("mentions a lock, and that Dots is the marker check", () => {
-    const settings = { locked_mode: "constellation", floor_choices: true };
+    const settings = { ...visitorsChoose, locked_mode: "constellation" };
     const now = nowShowing(true, showing("playing", "dots"), settings);
     expect(now.headline).toBe("Dots (the marker check) is being played.");
     expect(now.notes).toEqual(["Locked to Constellation: there's no lobby."]);
+  });
+
+  it("says when the sound is off, so nobody hunts for a fault", () => {
+    const notes = (change: object) =>
+      nowShowing(true, showing("lobby"), { ...visitorsChoose, ...change }).notes;
+    expect(notes({})).toEqual([]);
+    expect(notes({ sound: false })).toEqual(["The sound is off."]);
+    expect(notes({ volume: 0 })).toEqual(["The sound is off."]);
   });
 
   it("doesn't guess without the server or the game", () => {

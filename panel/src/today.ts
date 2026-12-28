@@ -18,6 +18,8 @@ export interface NowShowing {
 export interface ShellSettings {
   locked_mode: string | null;
   floor_choices: boolean;
+  sound: boolean;
+  volume: number;
 }
 
 export function nowShowing(
@@ -32,6 +34,7 @@ export function nowShowing(
   const locked = settings?.locked_mode;
   if (locked) notes.push(`Locked to ${nameOf(game, locked)}: there's no lobby.`);
   if (game?.explain_view) notes.push("The camera view is showing on the wall.");
+  if (settings && (!settings.sound || settings.volume === 0)) notes.push("The sound is off.");
   return { headline: headline(game, settings), notes };
 }
 

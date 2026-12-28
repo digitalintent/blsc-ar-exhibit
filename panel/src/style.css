@@ -263,6 +263,14 @@ select {
   padding: 0.25rem 0.5rem;
   background: #0b0d10;
 }
+input[type="range"] {
+  padding: 0;
+  accent-color: var(--accent);
+}
+input:disabled,
+select:disabled {
+  opacity: 0.45;
+}
 .hint {
   color: var(--muted);
   font-size: 0.875rem;

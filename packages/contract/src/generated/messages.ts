@@ -482,6 +482,14 @@ export interface ExhibitSettings {
    * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
    */
   floor_choices: boolean;
+  /**
+   * Whether the exhibit makes sounds. Off is muted, and keeps the volume for later (SPEC.md SH-19a).
+   */
+  sound: boolean;
+  /**
+   * How loud the sounds are, as a percentage of the computer's own volume (SPEC.md SH-19a).
+   */
+  volume: number;
 }
 /**
  * Size of the taped play area in metres. The game uses it for the floor's aspect ratio (SPEC.md G-1) and for distances.
@@ -552,4 +560,12 @@ export interface ExhibitSettingsChange {
    * Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).
    */
   floor_choices?: boolean;
+  /**
+   * Whether the exhibit makes sounds. Off is muted, and keeps the volume for later (SPEC.md SH-19a).
+   */
+  sound?: boolean;
+  /**
+   * How loud the sounds are, as a percentage of the computer's own volume (SPEC.md SH-19a).
+   */
+  volume?: number;
 }

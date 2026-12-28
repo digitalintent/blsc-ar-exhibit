@@ -6,6 +6,7 @@
  * manager. Phaser waits for a click or a key press before it believes sound is
  * allowed, and nobody ever clicks on the exhibit.
  */
+import type { ExhibitSettings } from "@blsc/contract";
 import type { SoundName } from "./picks.ts";
 
 export interface PlayOptions {
@@ -23,8 +24,14 @@ export interface SoundPlayer {
   stop(name: SoundName): void;
 }
 
-/** How loud everything is, 0 to 1. */
-const VOLUME = 1;
+/**
+ * What to multiply the sound by for these settings, 0 to 1. Ears hear steps in
+ * loudness, not in this number, so it's squared: half way sounds about half as loud.
+ */
+export function gainFor({ sound, volume }: Pick<ExhibitSettings, "sound" | "volume">): number {
+  return sound ? (volume / 100) ** 2 : 0;
+}
+
 /** Stopping dead makes a click, so sounds fade out over this many seconds. */
 const FADE_SECONDS = 0.08;
 
@@ -42,7 +49,6 @@ export class WebAudioPlayer implements SoundPlayer {
 
   /** @param files Each sound's address. They load in the background. */
   constructor(files: Readonly<Record<SoundName, string>>) {
-    this.volume.gain.value = VOLUME;
     this.volume.connect(this.audio.destination);
     for (const [name, url] of Object.entries(files)) void this.load(name as SoundName, url);
     // An ordinary browser stays silent until someone clicks or presses a key.
@@ -77,6 +83,12 @@ export class WebAudioPlayer implements SoundPlayer {
       gain.gain.linearRampToValueAtTime(0, now + FADE_SECONDS);
       source.stop(now + FADE_SECONDS);
     }
+  }
+
+  /** Staff changed the volume or muted it. Sounds already playing change too. */
+  applySettings(settings: ExhibitSettings): void {
+    const now = this.audio.currentTime;
+    this.volume.gain.setTargetAtTime(gainFor(settings), now, FADE_SECONDS / 3);
   }
 
   /** The game works without a sound that won't load. */

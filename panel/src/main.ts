@@ -44,6 +44,7 @@ import {
   lockChoices,
   MARKER_CHECK_MODE,
   ON_OFF_CHOICES,
+  SOUND_CHOICES,
   toForm,
   TRACK_POINT_CHOICES,
   type FieldName,
@@ -117,6 +118,8 @@ const page = {
   adviceNone: $("advice-none"),
   actionsHint: $("actions-hint"),
   lockLogin: $("lock-login"),
+  soundLogin: $("sound-login"),
+  volumeNow: $("volume-now"),
   explainSetup: $<HTMLButtonElement>("explain-setup"),
   startCheck: $<HTMLButtonElement>("start-check"),
   stopCheck: $<HTMLButtonElement>("stop-check"),
@@ -158,6 +161,7 @@ fillSelect("floor_rotation", FLOOR_ROTATION_CHOICES);
 fillSelect("track_point", TRACK_POINT_CHOICES);
 fillSelect("tutorial", ON_OFF_CHOICES);
 fillSelect("floor_choices", ON_OFF_CHOICES);
+fillSelect("sound", SOUND_CHOICES);
 
 // ---------------------------------------------------------------------------
 // The connection.
@@ -367,9 +371,12 @@ function renderControls(): void {
   page.closeExhibit.disabled = !serverConnected || closing !== "no";
   page.closeExhibit.classList.toggle("waiting", closing === "asked");
   renderLockChoices();
-  // Locking is a setting, and the server only takes settings from a logged-in panel.
-  field("locked_mode").disabled = !isLoggedIn(login);
+  // These are settings, and the server only takes settings from a logged-in panel.
+  for (const name of ["locked_mode", "sound", "volume"] as const) {
+    field(name).disabled = !isLoggedIn(login);
+  }
   page.lockLogin.hidden = isLoggedIn(login);
+  page.soundLogin.hidden = isLoggedIn(login);
 
   const check = modes.find((choice) => choice.id === MARKER_CHECK_MODE);
   const checking = check?.current === true;
@@ -532,6 +539,12 @@ function fillSettings(): void {
   if (!settings) return;
   const form = toForm(settings);
   for (const name of FIELDS) if (name !== editing) field(name).value = form[name];
+  showVolume();
+}
+
+/** The slider has no number of its own. */
+function showVolume(): void {
+  setText(page.volumeNow, `${field("volume").value}%`);
 }
 
 function saveField(name: FieldName): void {
@@ -587,8 +600,10 @@ for (const name of FIELDS) {
     note(name, "");
   });
   // "change" comes when staff pick, press Enter or leave the field.
+  // A slider's comes when it's let go.
   field(name).addEventListener("change", () => saveField(name));
 }
+field("volume").addEventListener("input", showVolume);
 
 // ---------------------------------------------------------------------------
 // Buttons.

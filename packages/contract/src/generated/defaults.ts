@@ -20,5 +20,7 @@ export const DEFAULT_SETTINGS: ExhibitSettings = {
   },
   "locked_mode": null,
   "tutorial": true,
-  "floor_choices": true
+  "floor_choices": true,
+  "sound": true,
+  "volume": 100
 };

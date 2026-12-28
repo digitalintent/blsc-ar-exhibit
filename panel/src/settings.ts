@@ -20,6 +20,8 @@ export interface SettingsForm {
   /** A mode id, or empty when visitors choose. */
   locked_mode: string;
   floor_choices: string;
+  sound: string;
+  volume: string;
   threshold: string;
   min_area: string;
 }
@@ -37,6 +39,8 @@ export const FIELDS: readonly FieldName[] = [
   "tutorial",
   "locked_mode",
   "floor_choices",
+  "sound",
+  "volume",
   "threshold",
   "min_area",
 ];
@@ -77,6 +81,11 @@ export const ON_OFF_CHOICES = [
   { value: "off", label: "Off" },
 ] as const;
 
+export const SOUND_CHOICES = [
+  { value: "on", label: "On" },
+  { value: "off", label: "Muted" },
+] as const;
+
 /**
  * The mode that checks markers line up with people. Visitors never see it, so
  * it isn't offered as a game. The game's status doesn't say which modes are
@@ -110,6 +119,8 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
     tutorial: settings.tutorial ? "on" : "off",
     locked_mode: settings.locked_mode ?? "",
     floor_choices: settings.floor_choices ? "on" : "off",
+    sound: settings.sound ? "on" : "off",
+    volume: String(settings.volume),
     threshold: String(settings.background.threshold),
     min_area: String(settings.background.min_area),
   };
@@ -136,6 +147,8 @@ export function readForm(form: SettingsForm): FormResult {
   const threshold = number(form, "threshold", errors, { min: 1, max: 255, whole: true });
   const minArea = number(form, "min_area", errors, { min: 0, max: 0.5 });
 
+  const volume = number(form, "volume", errors, { min: 0, max: 100, whole: true });
+
   const color = form.tape_color.trim();
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) errors.tape_color = "Use a colour like #0050ff.";
 
@@ -152,6 +165,8 @@ export function readForm(form: SettingsForm): FormResult {
       tutorial: form.tutorial === "on",
       locked_mode: form.locked_mode || null,
       floor_choices: form.floor_choices === "on",
+      sound: form.sound === "on",
+      volume: volume!,
       background: { threshold: threshold!, min_area: minArea! },
     },
   };
