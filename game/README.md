@@ -26,6 +26,9 @@ The floor game (`SPEC.md` 7.3): a fullscreen Phaser page shown on the projector.
 | `src/shell/ShellScene.ts`, `Painter.ts`                    | Draws the shell.                                                                                                  |
 | `src/shell/screens.ts`, `screens/`, `strips.ts`            | What each state shows, and the strips beside a game.                                                              |
 | `src/shell/host/`                                          | **The host's pictures and everything it says.** Edit freely.                                                      |
+| `src/sounds/picks.ts`                                      | **Which sounds the game plays** (SH-19). Edit freely.                                                             |
+| `src/sounds/player.ts`, `follow.ts`                        | Playing sounds, and sounds that go along with something filling up.                                               |
+| `src/shell/sounds.ts`, `src/modes/<id>/sounds.ts`          | When to play each sound. No Phaser.                                                                               |
 | `src/footprints.ts`                                        | Where the attract screen's footprints are at any moment.                                                          |
 | `src/theme.ts`                                             | The shared look: BLSC colours, the bundled font, and notes on designing for a bright room.                        |
 | `src/explain.ts`                                           | The camera view's state (G-9): the toggle, the latest picture, stale pictures, layout.                            |

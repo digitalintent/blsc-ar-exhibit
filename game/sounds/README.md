@@ -1,6 +1,6 @@
 # Sound drafts
 
-Draft sound effects for the exhibit ([issue 61](https://github.com/digitalintent/blsc-ar-exhibit/issues/61)), made in [Strudel](https://strudel.cc). The game doesn't play any of them yet. These are for listening, picking and changing first.
+Draft sound effects for the exhibit ([issue 61](https://github.com/digitalintent/blsc-ar-exhibit/issues/61)), made in [Strudel](https://strudel.cc). The game plays the ones picked in [`../src/sounds/picks.ts`](../src/sounds/picks.ts). The rest are drafts.
 
 There are 25 sounds for 22 moments, and each has two versions:
 
@@ -28,6 +28,10 @@ Open the address it prints. You can play each sound, play several in the order t
 | `<sound>/wood.mp3`     | The sound itself, made from the pattern. Don't edit it: change the pattern |
 | `index.html`           | The listening page                                                         |
 | `render/`              | The script that turns patterns into MP3s                                   |
+
+## Swap a sound in the game
+
+Change `wood` to `glass`, or the other way round, in `../src/sounds/picks.ts`. "Star lit" is different: the game plays one bell per star, so it needs a recording with the notes 4 seconds apart, like `14-star-lit/glass-notes.strudel`. If you change the bells in `glass.strudel`, change them there too.
 
 ## Change a sound
 

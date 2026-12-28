@@ -32,6 +32,7 @@ import * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
 import type { FloorPoint, ModeReport } from "../api.ts";
 import { ConstellationLogic, GAME_SECONDS, LARGEST_STAR_RADIUS, type SkyGame } from "./mode.ts";
+import { SkySounds } from "./sounds.ts";
 import { chartCentre, chartOf, chartToFloor, toChart, wholeView } from "./sky.ts";
 import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, textStyle, WEIGHT } from "../../theme.ts";
@@ -106,6 +107,7 @@ interface FieldStar {
 
 export abstract class SkyScene<Game extends SkyGame> extends ModeScene {
   protected logic!: Game;
+  private soundEffects!: SkySounds;
   private graphics!: Phaser.GameObjects.Graphics;
   private nameText!: Phaser.GameObjects.Text;
   private meaningText!: Phaser.GameObjects.Text;
@@ -119,6 +121,7 @@ export abstract class SkyScene<Game extends SkyGame> extends ModeScene {
 
   create(): void {
     this.logic = this.makeLogic();
+    this.soundEffects = new SkySounds(this.sounds);
     this.graphics = this.add.graphics();
     this.nameText = this.add.text(0, 0, "", textStyle(NAME_COLOUR, WEIGHT.heavy)).setOrigin(0.5, 1);
     this.meaningText = this.add.text(0, 0, "", textStyle(MEANING_COLOUR, WEIGHT.bold));
@@ -131,6 +134,7 @@ export abstract class SkyScene<Game extends SkyGame> extends ModeScene {
 
   updateMode(dt: number): void {
     this.logic.update(this.people, dt, this.floorSize);
+    this.soundEffects.update(this.logic, dt);
 
     const celebrating = this.logic.phase === "celebrating";
     const p = celebrating ? this.logic.celebrationProgress : 0;
@@ -383,6 +387,7 @@ export default class ConstellationScene extends SkyScene<ConstellationLogic> {
     return {
       goal: { small: "Light", big: "every star", picture: drawGoalPicture },
       time: { left: secondsLeft, total: GAME_SECONDS },
+      celebrating: phase === "celebrating",
       score: { label: "Skies", value: completed },
       hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
       result,

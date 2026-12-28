@@ -15,6 +15,7 @@ const moments = JSON.parse(readFileSync(path.join(SOUNDS, "moments.json"), "utf8
   id: string;
 }[];
 const versions = moments.flatMap(({ id }) => [`${id}/wood`, `${id}/glass`]);
+versions.push("14-star-lit/glass-notes"); // the same bells one at a time, for the game
 
 it("lists every sound folder in moments.json", () => {
   const folders = readdirSync(SOUNDS).filter((name) => /^\d\d-/.test(name));

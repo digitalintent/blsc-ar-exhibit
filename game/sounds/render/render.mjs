@@ -14,7 +14,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 const SOUNDS = path.resolve(import.meta.dirname, "..");
-const FAMILIES = ["wood", "glass"];
+/** `glass-notes` is only there for "Star lit", which the game plays a note at a time. */
+const FAMILIES = ["wood", "glass", "glass-notes"];
 const SAMPLE_RATE = 44100;
 /** Recorded after the cycle ends, so long echoes aren't cut off. */
 const TAIL_SECONDS = 4;

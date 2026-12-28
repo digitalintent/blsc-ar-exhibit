@@ -507,6 +507,18 @@ The spec didn't say what to do in these cases. These are first choices, easy to 
 
 **Two versions of every sound, in two families: wood (mallets) and glass (bells and pads).** Comparing whole families tells us more about the style we want than comparing unrelated ideas. All the notes come from one five-note scale (D major pentatonic), which has no clashing pairs, so sounds that overlap still fit and the two families can be mixed.
 
-**The drafts live in `game/sounds/`, not in the game's assets.** The game doesn't load them, so the ones nobody picks can be deleted without touching it. Chosen sounds move to `game/src/assets/` when the game learns to play them.
+**The drafts live in `game/sounds/`, not in the game's assets.** The game doesn't load them, so the ones nobody picks can be deleted without touching it. (Since changed: the game loads the picked ones from there. See the next entry.)
 
 **The script that makes the MP3s has its own `package.json`, outside the pnpm workspace.** It needs Strudel, which is AGPL, and a browser. Keeping it apart means neither becomes a dependency of the game, and `pnpm install` and CI don't fetch them. The MP3s are committed, so only someone changing a sound needs the script.
+
+## 2026-12-28: Sounds in the game (#61)
+
+**Reed picked 22 of the 25 sounds, mixing wood and glass. The other three moments are silent on purpose:** the red ring going back to its spot, standing on a game that needs more people, and waiting for a friend. The picks are in `game/src/sounds/picks.ts`.
+
+**The game loads the picked sounds straight from `game/sounds/`.** Each stays beside the pattern that made it, and swapping wood for glass is one word. Only the picked files end up in the built game.
+
+**Sounds use the browser's Web Audio directly, not Phaser's sound manager.** Phaser waits for a click or a key press before it believes sound is allowed, and nobody clicks on the exhibit.
+
+**Some sounds follow what's on the wall.** The circle filling, the holds and the timer's last seconds can stop halfway, so their sounds stop too, and carry on from the same place.
+
+**Each star has its own bell.** "Star lit" was drafted as five bells in one recording. The game uses the same bells recorded apart (`glass-notes`), one per star, so a full constellation builds a chord.

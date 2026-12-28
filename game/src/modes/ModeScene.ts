@@ -17,6 +17,7 @@ import type { FloorPoint, FloorSize, Matrix3 } from "../calibration.ts";
 import type { ExplainView } from "../explain.ts";
 import type { Floor } from "../floor.ts";
 import type { Stage } from "../shell/layout.ts";
+import type { SoundPlayer } from "../sounds/player.ts";
 import { floorToScreen, type FloorOnScreen, type ScreenPoint } from "../screen.ts";
 import type { ModeReport } from "./api.ts";
 
@@ -27,6 +28,8 @@ export interface ModeSceneData {
   stage: Stage;
   /** What the computer sees. It has pictures only while a guide is showing (`ModeInfo.guide`). */
   explain: ExplainView;
+  /** Plays the mode's sounds. */
+  sounds: SoundPlayer;
   /** Called every frame with what the shell should show. */
   onReport: (report: ModeReport) => void;
 }
@@ -44,6 +47,8 @@ export abstract class ModeScene extends Phaser.Scene {
   protected floorSize: FloorSize = { width: 1, height: 1 };
   /** Seconds since this mode started or was last reset. */
   protected modeTime = 0;
+  /** For playing sounds. Decide when in a class without Phaser, so it can be tested. */
+  protected sounds!: SoundPlayer;
 
   /** For guides: what the computer sees. */
   protected explain!: ExplainView;
@@ -58,6 +63,7 @@ export abstract class ModeScene extends Phaser.Scene {
     this.floor = data.floor;
     this.stage = data.stage;
     this.explain = data.explain;
+    this.sounds = data.sounds;
     this.onReport = data.onReport;
     this.modeTime = 0;
     this.refresh();

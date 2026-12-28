@@ -268,6 +268,8 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
   - It works for one person. Staff's camera view (G-9) is hidden during it and comes back after.
 - **SH-17a (Later)** How a machine learning detector differs, in the tour, once V-9 exists.
 - **SH-18 (Later)** Player-adjustable options such as difficulty or number of rounds.
+- **SH-19 (MVP)** Sound effects. Short sounds mark what visitors do and how a game is going. They only add to what's on the wall: everything must make sense with the sound off. There is no background music. The empty attract state, a lost camera, footsteps and staff actions are silent. A sound that follows something filling up, such as a circle, stops if that stops. A sound that won't load or play never stops the game.
+- **SH-19a (Later)** Volume and mute in the operator panel.
 
 ### 7.10 Changes the modes need
 
@@ -308,7 +310,7 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
 8. BLSC's approval of the host character (the name is approved for the MVP). The axolotl in the screen images is a placeholder.
 9. Whether the red ring works with real visitors (SH-5). It needs a playtest.
 10. ~~Whether today's best is fair for Constellation, which has no time limit.~~ Resolved: it has one (M-2).
-11. Whether the exhibit can have sound (SH-16).
+11. Whether the exhibit can have sound (SH-16, SH-19).
 12. Delay between moving and seeing it on the wall. The dwell and timer lengths depend on it.
 13. ~~Whether staff or an instructor may change a team name on today's best.~~ Resolved: no, names are random (SH-9).
 
