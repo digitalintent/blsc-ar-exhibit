@@ -181,9 +181,13 @@ export interface Status {
     description?: string;
   }[];
   /**
-   * Game only. Whether the how-it-works view is showing.
+   * Game only. Whether the camera view staff can switch on (set_explain_view) is showing.
    */
   explain_view?: boolean;
+  /**
+   * Game only. True while a mode, such as how it works, needs explain_frame messages to draw. The server then switches them on in vision, whether or not staff have the camera view on (SPEC.md C-4a).
+   */
+  explain_frames_wanted?: boolean;
   /**
    * Game only. What the shell around the games is doing (SPEC.md SH-1).
    */
@@ -405,7 +409,7 @@ export interface SetDetector {
   detector: string;
 }
 /**
- * Show or hide the how-it-works view (G-9, P-2). Vision starts or stops sending explain_frame messages to match. Panel → game and vision.
+ * Show or hide the camera view over the games (G-9, P-2). Panel → server and game. The server also sends it to vision, which starts or stops explain_frame messages to match: enabled there means that staff have the view on or a mode needs the pictures (status explain_frames_wanted).
  */
 export interface SetExplainView {
   /**

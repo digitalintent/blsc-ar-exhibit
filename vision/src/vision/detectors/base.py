@@ -46,7 +46,7 @@ class Detector(ABC):
 
     @abstractmethod
     def explain(self, frame: np.ndarray, detections: list[dict]) -> np.ndarray:
-        """Show how this detector sees the frame, for the how-it-works view.
+        """Show how this detector sees the frame, for the camera view.
 
         Returns a mask: a one-channel image with the frame's shape (it may be
         smaller), 0 where the detector saw nothing and anything else where it

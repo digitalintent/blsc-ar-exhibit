@@ -27,6 +27,7 @@ import { DEFAULT_SETTINGS, type Corners, type Detections } from "@blsc/contract"
 import {
   computeCalibration,
   FULL_IMAGE_CORNERS,
+  floorToImage,
   imageToFloor,
   turnCorners,
   type Calibration,
@@ -34,6 +35,7 @@ import {
   type FloorPoint,
   type FloorRotation,
   type FloorSize,
+  type Matrix3,
 } from "./calibration.ts";
 
 /** After this long without a detections message, treat the floor as unknown. */
@@ -105,6 +107,11 @@ export class Floor {
   /** The tape corners in use, as fractions of the camera image. */
   get corners(): Corners {
     return this.tapeCorners;
+  }
+
+  /** Floor (metres) → camera image (fractions), for laying camera pictures over the floor. */
+  get toImage(): Matrix3 | null {
+    return floorToImage(this.calibration);
   }
 
   /**

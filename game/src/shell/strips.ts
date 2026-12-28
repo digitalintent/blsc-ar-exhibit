@@ -20,13 +20,13 @@ export function drawStrips(
   /** Seconds since the game started showing, for moving pictures. */
   seconds: number,
 ): void {
-  // How-it-works fills the bottom of this strip, so everything above it is smaller.
+  // The camera view fills the bottom of this strip, so everything above it is smaller.
   const unit = stripUnit(layout.right, screen) * (controller.explain.enabled ? 0.8 : 1);
   const strip = layout.right;
   const x = screen.width - strip / 2;
 
   // The file has empty space round the microscope. The full picture is this tall.
-  // The how-it-works picture takes its place.
+  // The camera view picture takes its place.
   const logo = Math.min(unit * 0.21, strip * 0.95);
   const { key } = PICTURES.microscope;
   if (!controller.explain.enabled) {

@@ -134,6 +134,11 @@ export function imageToFloor(calibration: Calibration, point: Point): FloorPoint
   return result ? { x: result[0], y: result[1] } : null;
 }
 
+/** The transform the other way: floor (metres) → image (normalized 0–1). */
+export function floorToImage(calibration: Calibration): Matrix3 | null {
+  return invert(calibration.imageToFloor);
+}
+
 /** Apply a 3 × 3 transform to (x, y). Null if the point lands at infinity. */
 export function applyMatrix(m: Matrix3, x: number, y: number): [number, number] | null {
   const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = m;

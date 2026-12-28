@@ -56,6 +56,8 @@ Use `BRAND` in `game/src/theme.ts`: yellow `#F7DB02`, navy `#213E80`, deep navy 
 | `wrap_up`     | [6](images/shell/6-wrap-up.png)     | Result and praise by team name                        | Today's best three, the score as pictures, a bar until the lobby |
 | `camera_lost` | [7](images/shell/7-camera-lost.png) | "I can't see the floor. Back soon!"                   | A closed eye, host asleep                                        |
 
+How it works (SH-17) is the exception during `playing`: the strips slide away and it has the whole screen. The heading and host are across the top on yellow, the picture is in the middle, and two lines of words and the progress marks are on white below. Its words are in `game/src/modes/how-it-works/slides.ts`.
+
 In the lobby, the bubble follows what's happening: how to get the ring when nobody has it, then where to stand once someone does. If a group isn't among today's best three, show their own row under the third.
 
 ## Logos and credit
@@ -84,23 +86,24 @@ Files are in `game/public/assets/logos/`.
 
 First guesses. Keep them together as named constants and tune them on site.
 
-| What                                                  | Value                 |
-| ----------------------------------------------------- | --------------------- |
-| Dwell to choose                                       | 2 s                   |
-| Empty floor before a menu goes to attract             | 5 s                   |
-| Empty floor before a game pauses                      | 3 s                   |
-| Countdown before a game everyone has left ends        | 10 s                  |
-| Time to step on after staff start something           | 30 s                  |
-| Dwell drain when someone is missed                    | Same speed as filling |
-| Tutorial timeout                                      | 30 s                  |
-| Lobby timeout                                         | 60 s                  |
-| Intro                                                 | 5 s                   |
-| Wrap-up                                               | 10 s                  |
-| Ring returns to its spot after losing P1              | 2 s                   |
-| Farthest the ring looks for P1 from its last position | 0.5 m                 |
-| Game circle radius                                    | 0.38 m                |
-| Tutorial circle radius                                | 0.35 m                |
-| States of matter                                      | 5 rounds, 15 s each   |
+| What                                                  | Value                            |
+| ----------------------------------------------------- | -------------------------------- |
+| Dwell to choose                                       | 2 s                              |
+| Empty floor before a menu goes to attract             | 5 s                              |
+| Empty floor before a game pauses                      | 3 s                              |
+| Countdown before a game everyone has left ends        | 10 s                             |
+| Time to step on after staff start something           | 30 s                             |
+| Dwell drain when someone is missed                    | Same speed as filling            |
+| Tutorial timeout                                      | 30 s                             |
+| Lobby timeout                                         | 60 s                             |
+| Intro                                                 | 5 s                              |
+| Wrap-up                                               | 10 s                             |
+| Ring returns to its spot after losing P1              | 2 s                              |
+| Farthest the ring looks for P1 from its last position | 0.5 m                            |
+| Game circle radius                                    | 0.38 m, or down to 0.26 m to fit |
+| Each How it works slide                               | 12 s                             |
+| Tutorial circle radius                                | 0.35 m                           |
+| States of matter                                      | 5 rounds, 15 s each              |
 
 ## What a mode gives the shell
 

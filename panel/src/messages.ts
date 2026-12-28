@@ -34,7 +34,7 @@ export function closeExhibit(): MessageOf<"close_exhibit"> {
   return createMessage("close_exhibit", {});
 }
 
-/** Show or hide the how-it-works view (P-2, G-9). */
+/** Show or hide the camera view (P-2, G-9). */
 export function setExplainView(enabled: boolean): MessageOf<"set_explain_view"> {
   return createMessage("set_explain_view", { enabled });
 }

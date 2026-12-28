@@ -8,7 +8,7 @@ import type { ModeInfo } from "../../modes/api.ts";
 import { BRAND, WEIGHT } from "../../theme.ts";
 import type { Circle } from "../dwell.ts";
 import { LINES } from "../host/host.ts";
-import { lobbyPlaces } from "../lobby.ts";
+import { GAME_RADIUS_METRES, lobbyPlaces } from "../lobby.ts";
 import { drawBar, type Screen, type ScreenView } from "../screens.ts";
 import { drawDashedCircle, drawFillingRing, drawPerson } from "./shapes.ts";
 
@@ -82,11 +82,13 @@ function drawGame(view: ScreenView, game: ModeInfo, circle: Circle): void {
   }
 
   const labelY = y + pixels(circle.radius + 0.12);
-  paint.text(game.name, x, labelY, { size: unit * 0.043, colour: BRAND.navy });
+  // Smaller names under smaller circles, so they don't run into each other.
+  const small = Math.min(circle.radius / GAME_RADIUS_METRES, 1) ** 0.5;
+  paint.text(game.name, x, labelY, { size: unit * 0.043 * small, colour: BRAND.navy });
   const fewest = game.fewestPeople ?? 1;
   if (fewest > 1) {
     paint.text(`${fewest} or more people`, x, labelY + unit * 0.045, {
-      size: unit * 0.037,
+      size: unit * 0.037 * small,
       colour: BRAND.navy,
       weight: WEIGHT.bold,
     });

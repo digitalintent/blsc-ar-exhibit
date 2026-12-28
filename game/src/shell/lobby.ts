@@ -7,9 +7,13 @@ import { Dwell, isIn, type Circle } from "./dwell.ts";
 import { RedRing } from "./ring.ts";
 
 export const GAME_RADIUS_METRES = 0.38;
+/** On a small floor they shrink to fit more in a row, but no smaller than this. */
+export const SMALLEST_GAME_RADIUS_METRES = 0.26;
 export const SPOT_RADIUS_METRES = 0.2;
 /** Smallest gap between game circles, so people can stand between them. */
 const GAP_METRES = 0.3;
+/** The same, once they've shrunk. */
+const SMALLEST_GAP_METRES = 0.21;
 /** Room under each circle for its name. */
 const LABEL_METRES = 0.35;
 /** Room along the bottom of the floor for the ring's spot and its name. */
@@ -21,13 +25,25 @@ export interface LobbyPlaces {
   spot: Circle;
 }
 
-/** Lay out as many game circles as fit, in rows, with the ring's spot below. */
+/**
+ * Lay out the game circles in rows, with the ring's spot below. If they don't
+ * all fit, they shrink a little. If they still don't, as many as fit are shown.
+ */
 export function lobbyPlaces(gameCount: number, floor: FloorSize): LobbyPlaces {
   const gamesHeight = floor.height - SPOT_ROW_METRES;
-  const width = 2 * GAME_RADIUS_METRES;
-  const perRow = Math.max(1, Math.floor(floor.width / (width + GAP_METRES)));
-  const mostRows = Math.max(1, Math.floor(gamesHeight / (width + LABEL_METRES)));
-  const shown = Math.min(gameCount, perRow * mostRows);
+  const mostRows = (radius: number) =>
+    Math.max(1, Math.floor(gamesHeight / (2 * radius + LABEL_METRES)));
+  const mostPerRow = (radius: number, gap: number) =>
+    Math.max(1, Math.floor(floor.width / (2 * radius + gap)));
+
+  let radius = GAME_RADIUS_METRES;
+  let perRow = mostPerRow(radius, GAP_METRES);
+  if (gameCount > perRow * mostRows(radius)) {
+    perRow = mostPerRow(SMALLEST_GAME_RADIUS_METRES, SMALLEST_GAP_METRES);
+    const widest = (floor.width / perRow - SMALLEST_GAP_METRES) / 2;
+    radius = Math.min(Math.max(widest, SMALLEST_GAME_RADIUS_METRES), GAME_RADIUS_METRES);
+  }
+  const shown = Math.min(gameCount, perRow * mostRows(radius));
   const rows = Math.ceil(shown / perRow);
 
   const games = Array.from({ length: shown }, (_, i): Circle => {
@@ -37,7 +53,7 @@ export function lobbyPlaces(gameCount: number, floor: FloorSize): LobbyPlaces {
       x: (floor.width * ((i % perRow) + 0.5)) / inThisRow,
       // A little above the middle of its row, to leave room for the name.
       y: (gamesHeight * (row + 0.5)) / rows - 0.05,
-      radius: GAME_RADIUS_METRES,
+      radius,
     };
   });
   const spot = { x: floor.width / 2, y: floor.height - 0.4, radius: SPOT_RADIUS_METRES };

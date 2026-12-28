@@ -16,7 +16,7 @@ Digital Intent builds the exhibit and donates it in kind. The code is public.
 
 ## 2. Scope
 
-In scope: the floor game (camera, vision processing, server, game, shell, operator panel, how-it-works view).
+In scope: the floor game (camera, vision processing, server, game, shell, operator panel, camera view).
 
 Out of scope: the chemistry station and other camera layouts. The architecture must not prevent them (see section 9).
 
@@ -26,7 +26,7 @@ Requirements are tagged **MVP** (needed for the first working prototype in front
 
 **Fixed.** Architecture, component boundaries, languages, the message contract mechanism, privacy rules on data handling, and reliability behaviour. Changes need a spec update.
 
-**Flexible.** Everything visitors see or read: mode visuals, the contents and look of the how-it-works view, whether the live camera image appears on screen, operator panel layout, and signage wording. These will change after BLSC feedback. Build working versions with minimal effort and keep them easy to change. Do not over-invest in presentation before feedback.
+**Flexible.** Everything visitors see or read: mode visuals, the contents and look of the camera view, whether the live camera image appears on screen, operator panel layout, and signage wording. These will change after BLSC feedback. Build working versions with minimal effort and keep them easy to change. Do not over-invest in presentation before feedback.
 
 ## 4. Physical environment
 
@@ -99,7 +99,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 - Detections have no stable identity between messages. Consumers MUST NOT rely on one.
 
 ### C-4 Control messages (MVP)
-At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle how-it-works view, component status / heartbeat, go to the lobby, end the current game (P-9), close the exhibit (P-12), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle camera view, component status / heartbeat, go to the lobby, end the current game (P-9), close the exhibit (P-12), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
 Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the locked mode (SH-10), whether the tutorial runs (SH-3), whether visitors choose by standing in circles (SH-4) and the background detector thresholds (V-4).
@@ -109,7 +109,7 @@ Settings that staff can change from the operator panel are one set of values def
 - Components use the defaults until the server sends settings.
 
 ### C-4a Explain frames, vision → game (MVP)
-The how-it-works view (G-9) needs the image from a detector's `explain()` method. Vision sends it as an `explain_frame` message:
+The camera view (G-9) needs the image from a detector's `explain()` method, and so does the How it works tour (SH-17). Vision sends it as an `explain_frame` message:
 
 ```json
 {
@@ -123,11 +123,11 @@ The how-it-works view (G-9) needs the image from a detector's `explain()` method
 }
 ```
 
-- Vision sends explain frames only while the how-it-works view is switched on.
+- Vision sends explain frames only while something shows them: the camera view is on, or the game reports in `status` that it needs them (`explain_frames_wanted`), as it does during How it works. The server combines the two and tells vision with `set_explain_view`. Only a game page on the exhibit computer can ask, and when it goes away the request ends.
 - They are downscaled and sent at a low, configurable rate (default 5 per second) to keep load down on modest hardware.
 - The live-image setting (PR-4: raw, blurred, mask only, or not shown) is applied by vision **before** the image is encoded, so a raw frame never leaves the vision process unless that setting allows it.
 - The server relays explain frames only to the game page on the exhibit computer and to operator panel clients that have passed the password check (P-6). It never writes them to disk (PR-2).
-- The server remembers whether the how-it-works view is on and tells the game and vision when they connect, so either can restart while it's on. After a server restart it is off.
+- The server remembers whether the camera view is on and tells the game when it connects. It tells vision whether pictures are needed. So either can restart while it's on. After a server restart it is off.
 
 ### C-5 Rate (MVP)
 Vision sends detections at the camera's processing rate. The game MUST tolerate rates from 5 to 60 messages per second, and gaps.
@@ -165,23 +165,23 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **G-6 (MVP)** Handle zero to many players (target at least 10 at once) without errors.
 - **G-7 (MVP)** If vision disconnects, keep running and recover on reconnect without staff action. The shell shows the camera-lost state (SH-11).
 - **G-8 (MVP)** Render smoothly on modest hardware. Target 60 fps for rendering, independent of detection rate (interpolate or smooth positions).
-- **G-9 (MVP)** How-it-works view that staff can toggle. It shows what the active detector sees, using that detector's `explain` output and the detections drawn on the game. Content and look are flexible (section 3).
+- **G-9 (MVP)** Camera view that staff can toggle, shown beside the games. It is separate from the How it works tour that visitors can choose (SH-17). It shows what the active detector sees, using that detector's `explain` output and the detections drawn on the game. Content and look are flexible (section 3).
 - **G-10 (Later)** Detector comparison: run the same mode with different detectors so visitors can see where they disagree.
 
 ### 7.4 Operator panel
 
 - **P-1 (MVP)** Works on a phone browser on the staff network.
-- **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the how-it-works view.
+- **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the camera view.
 - **P-3 (MVP)** Switch the active detector and trigger a background re-learn.
 - **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails or is a best guess, show the tape that was seen on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
 - **P-6 (MVP)** Any screen that shows the live camera image is password protected. The exception is the game screen on the exhibit computer (the projector). The server sends camera images to a game page only if it runs on that computer: not to other devices, or to pages from other websites.
 - **P-9 (MVP)** Shell controls: lock the exhibit to one mode or unlock it (SH-10), end the current game, go to the lobby, turn the tutorial on or off, and show which state the shell is in.
-- **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, and how-it-works. **Setup** is for whoever installs the exhibit, and is shown after the staff password: camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: which messages need the password is decided by the server (P-6).
+- **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, and the camera view. **Setup** is for whoever installs the exhibit, and is shown after the staff password: camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: which messages need the password is decided by the server (P-6).
 - **P-12 (MVP)** Close the exhibit: Today has a button that closes everything, camera included, after a second click to confirm. It needs no password. Staff can also close it from the exhibit computer if the panel can't be reached (R-7).
 - **P-11 (MVP)** Today turns the health of the server, game, vision and camera into plain advice on what to do.
 - A button is offered only when it would do something: restart during a game's intro or while playing, end while playing. A game counts as showing only then, so choosing the last game played from the lobby starts it again.
-- **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the how-it-works view.
+- **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the camera view.
 - **P-8 (Later)** Manual calibration fallback: staff tap the four corners on a camera snapshot.
 
 ### 7.5 Privacy
@@ -189,7 +189,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **PR-1 (MVP)** All video is processed on the workstation. No frame or video is sent off the machine.
 - **PR-2 (MVP)** No frame is written to disk in normal operation. Frames exist in memory only for as long as processing needs them.
 - **PR-3 (MVP)** Video recording for tuning is a separate, explicit developer tool. It is never active in normal operation and is only used on staff-only footage with consent. No children in recordings.
-- **PR-4 (MVP)** How the live camera image appears in the how-it-works view (raw, blurred, mask only, or not shown) is a configuration setting. The default is decided with BLSC and matched by the signage.
+- **PR-4 (MVP)** How the live camera image appears in the camera view (raw, blurred, mask only, or not shown) is a configuration setting. The default is decided with BLSC and matched by the signage.
 - **PR-5 (MVP)** Signage explains in plain language that video goes into the computer, is processed there to run the game, and is not stored or sent anywhere.
 
 ### 7.6 Reliability and operations
@@ -232,6 +232,7 @@ The shell is the layer of the game page that visitors meet before, between and a
 | `intro` | Its time is up | `playing` |
 | `playing` | The mode reports it has finished, everyone has left (SH-8), or staff end it | `wrap_up` |
 | `wrap_up` | Its time is up | `lobby`, or `intro` for the locked mode. `attract` if the floor is empty |
+| `playing`, How it works (SH-17) | It finishes, or everyone has left | The same, with no `wrap_up` |
 | `tutorial`, `lobby`, `intro` | The floor has been empty for 5 s | `attract` |
 | any | Detections have stopped (G-7) | `camera_lost` |
 | any | Staff choose a mode | `intro` for that mode |
@@ -241,9 +242,9 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
 - **SH-3 (MVP)** Tutorial. It runs for each new group, meaning whenever people arrive after `attract`. It teaches two things: your marker follows you, and standing in a circle until it fills selects it. Anyone can complete it or skip it for the group. It never blocks: it moves on by itself after a timeout. It uses what `dots` does today, and `dots` stays in the repository as the template mode, hidden from the lobby. Staff can turn the tutorial off.
 - **SH-4 (MVP)** Dwell. Every choice on the floor is made by standing in a circle until its ring fills. If the person is missed for a moment, the ring drains back instead of resetting. One component handles this for the tutorial and lobby. Circles must not overlap, and there must be room to stand without touching one. Only people inside the tape count, so someone watching from the edge can't choose. Staff can turn all choosing off (`floor_choices`) if it misbehaves. Then the circles and the ring are gone, the tutorial moves on by itself, and the lobby shows the next game and starts it.
 - **SH-5 (MVP)** P1. In the lobby a red ring waits at a marked spot. The first person to stand on the spot wears it, and only the wearer can choose a game. The ring follows the nearest person to its last position, using positions only. If nobody is near that position for 2 s, it returns to its spot. The ring exists only in the lobby. Each visit to the lobby starts with the ring on its spot.
-- **SH-6 (MVP)** Lobby. It shows every mode that has not opted out, with a picture, a name and the fewest people it needs. A mode that needs more people than are on the floor cannot be chosen. The lobby must not assume a fixed number of modes. If they do not all fit on the floor, it shows as many as fit.
+- **SH-6 (MVP)** Lobby. It shows every mode that has not opted out, with a picture, a name and the fewest people it needs. A mode that needs more people than are on the floor cannot be chosen. The lobby must not assume a fixed number of modes. If they do not all fit on the floor, the circles get a little smaller, and then it shows as many as fit. How it works comes after the games.
 - **SH-6a (Later)** Lobby paging, so visitors can move through more modes than fit at once.
-- **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name. While the how-it-works view (G-9) is on, the right strip is wide enough for its picture, so it never covers the game.
+- **SH-7 (MVP)** Side strips. During `intro` and `playing` the shell keeps a strip on each side of the floor area, at least 12.5% of the screen width each, and the floor is fitted between them. Instructions, timer, score, round and the host go in the strips, so the floor area stays clear for the game. Modes give the shell this information as data and the shell draws it. A mode may still draw words on the floor area when they belong to the game, such as a constellation's name. While the camera view (G-9) is on, the right strip is wide enough for its picture, so it never covers the game.
 - **SH-8 (MVP)** Leaving ends the game. Visitors end a game by walking off the floor. After 3 s with nobody there, the game pauses and a 10 s countdown shows over it. If anyone steps back on, the game carries on where it was. Otherwise it ends, and its wrap-up is shown to the end.
 - **SH-9 (MVP)** Wrap-up and today's best. The host announces the result and the shell shows the best scores of the day for that mode.
   - The shell gives each group a random team name from a list of science and technology words, new for each game. Nobody enters or edits names, visitors or staff.
@@ -259,7 +260,13 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
 - **SH-15 (MVP)** Host character. A character speaks in short speech bubbles in every state. Its artwork and every line it says live in one place, so BLSC can change the animal, its name or the wording without touching other code.
 - **SH-15a (MVP)** Logos and credit. The attract state shows the full BLSC logo and "Built by" with the Digital Intent Learning Society logo. The BLSC microscope mark shows in a side strip during `intro` and `playing`. Logos are drawn as supplied: not recoloured, stretched or animated.
 - **SH-16 (Later)** Sound or a recorded voice for the host's lines.
-- **SH-17 (Later)** How it works as a shell experience: an animated walk-through of the steps from camera picture to marker, including how a machine learning detector differs once V-9 exists. Until then G-9 stays as it is.
+- **SH-17 (MVP)** How it works. A guided tour that visitors choose in the lobby like a game, and staff can start like one. It follows a picture from the camera to the computer to the projector, one idea on screen at a time.
+  - It must make sense to a 10 to 13 year old, or a parent, with no staff there. Every slide gives something to look for or try. Slides move on by themselves, each after the same time, and a row of marks shows how far along the tour is.
+  - It fills the whole screen, without side strips: heading on top, picture in the middle, two lines of words below. It has no score. When it finishes, visitors go straight back to the lobby. Leaving ends it (SH-8).
+  - It says only what the active approach really does. Finding the corners and learning the empty floor are replays, because the real ones happen at setup.
+  - It shows live silhouettes under the default live image setting, and follows that setting (PR-4). If there are no pictures, it draws a simple figure where each person is.
+  - It works for one person. Staff's camera view (G-9) is hidden during it and comes back after.
+- **SH-17a (Later)** How a machine learning detector differs, in the tour, once V-9 exists.
 - **SH-18 (Later)** Player-adjustable options such as difficulty or number of rounds.
 
 ### 7.10 Changes the modes need
@@ -316,4 +323,5 @@ After staff start a mode or open the lobby on an empty floor, people get 30 s to
 - **P1**: the player wearing the red ring in the lobby. A role, not an identity.
 - **Host**: the character who speaks for the exhibit.
 - **Attract mode**: what the wall shows when nobody is playing.
-- **How-it-works view**: a display that shows what the computer detects.
+- **Camera view**: a small picture beside a game that shows what the computer detects. Staff switch it on and off.
+- **How it works**: a guided tour of the exhibit that visitors choose in the lobby.

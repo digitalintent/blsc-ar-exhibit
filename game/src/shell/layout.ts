@@ -7,8 +7,11 @@
  *   strips   a strip on each side, and the floor fitted between them. Used
  *            during the intro and the game (SPEC.md SH-7).
  *
- * While how-it-works is on, the right strip is wide enough for its picture, so
+ * While the camera view is on, the right strip is wide enough for its picture, so
  * the picture never covers the game.
+ *
+ * A guide, such as how it works, has the whole screen: the strips slide away
+ * and the floor is fitted into all of it.
  *
  * `Stage` eases between the two, so people see their marker move with the
  * floor instead of jump. The shell and the modes both read the floor's place
@@ -69,7 +72,7 @@ export function panelLayout(floor: FloorSize, screen: ScreenSize): Layout {
   };
 }
 
-/** @param picture The width the how-it-works picture needs on the right, or 0. */
+/** @param picture The width the camera view picture needs on the right, or 0. */
 export function stripsLayout(floor: FloorSize, screen: ScreenSize, picture = 0): Layout {
   const left = screen.width * SMALLEST_STRIP_SHARE;
   const right = Math.max(left, picture);
@@ -82,6 +85,11 @@ export function stripsLayout(floor: FloorSize, screen: ScreenSize, picture = 0):
   // The strips take all the width the floor doesn't need.
   const floorRight = fit.left + floor.width * fit.scale;
   return { left: fit.left, right: screen.width - floorRight, floor: fit };
+}
+
+/** No yellow at all. */
+export function wholeScreenLayout(floor: FloorSize, screen: ScreenSize): Layout {
+  return { left: 0, right: 0, floor: fitInto(floor, { x: 0, y: 0, ...screen }) };
 }
 
 interface Rect {
@@ -105,16 +113,26 @@ export class Stage {
   layout: Layout = { left: 0, right: 0, floor: { scale: 0, left: 0, top: 0 } };
   /** 0 is the panel arrangement, 1 is strips, and in between is on the way. */
   strips = 0;
+  /** How far the strips have slid away for a guide, 0 to 1. */
+  whole = 0;
+  private wholeProgress = 0;
   private progress = 0;
-  /** How far the strips have made room for the how-it-works picture, 0 to 1. */
+  /** How far the strips have made room for the camera view picture, 0 to 1. */
   private room = 0;
   private picture = 0;
 
   /**
    * Call every frame, before anything is drawn. `picture` is the width the
-   * how-it-works picture needs on the right, or 0 while it's off.
+   * camera view needs on the right, or 0 while it's off. `wholeScreen` is for
+   * a guide.
    */
-  update(wantStrips: boolean, floor: FloorSize, screen: ScreenSize, dt: number, picture = 0): void {
+  update(
+    wantStrips: boolean,
+    floor: FloorSize,
+    screen: ScreenSize,
+    dt: number,
+    { picture = 0, wholeScreen = false } = {},
+  ): void {
     this.progress = towards(this.progress, wantStrips, dt);
     this.strips = ease(this.progress);
     this.room = towards(this.room, picture > 0, dt);
@@ -122,7 +140,10 @@ export class Stage {
     const from = panelLayout(floor, screen);
     const plain = stripsLayout(floor, screen);
     const to = mixLayouts(plain, stripsLayout(floor, screen, this.picture), ease(this.room));
-    this.layout = mixLayouts(from, to, this.strips);
+    const beside = mixLayouts(from, to, this.strips);
+    this.wholeProgress = towards(this.wholeProgress, wholeScreen, dt);
+    this.whole = ease(this.wholeProgress);
+    this.layout = mixLayouts(beside, wholeScreenLayout(floor, screen), this.whole);
   }
 }
 

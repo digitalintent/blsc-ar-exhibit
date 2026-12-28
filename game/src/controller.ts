@@ -59,7 +59,7 @@ export class GameController {
   /** What the group that just played got on today's best, if they scored. */
   entry: Entry | null = null;
   readonly modes: readonly ModeInfo[];
-  /** The how-it-works view (G-9). */
+  /** The camera view (G-9). */
   readonly explain = new ExplainView();
   /** Why the latest calibration or floor size was refused, by which one it was. */
   private readonly problems = new Map<string, string>();
@@ -82,7 +82,12 @@ export class GameController {
     this.modes = modes;
     this.scenes = scenes;
     this.shell = new Shell(
-      modes.map(({ id, fewestPeople = 1, inLobby = true }) => ({ id, fewestPeople, inLobby })),
+      modes.map(({ id, fewestPeople = 1, inLobby = true, guide = false }) => ({
+        id,
+        fewestPeople,
+        inLobby,
+        guide,
+      })),
       (from, to) => this.shellChanged(from, to),
     );
   }
@@ -90,6 +95,12 @@ export class GameController {
   /** The modes visitors can pick, in order. */
   get lobbyModes(): readonly ModeInfo[] {
     return this.modes.filter((mode) => mode.inLobby !== false);
+  }
+
+  /** True while a guide, such as how it works, has the whole screen. */
+  get guiding(): boolean {
+    const { state, mode } = this.shell;
+    return state === "playing" && this.modes.some(({ id, guide }) => id === mode && guide);
   }
 
   /** Act on one message from the server. `now` is in seconds. */
@@ -111,6 +122,7 @@ export class GameController {
         this.shell.setTutorial(message.settings.tutorial);
         this.shell.setFloorChoices(message.settings.floor_choices);
         this.shell.setLockedMode(message.settings.locked_mode);
+        this.explain.liveImage = message.settings.live_image;
         this.explain.setExplainRate(message.settings.explain_rate);
         break;
       case "set_calibration":
@@ -147,10 +159,14 @@ export class GameController {
     if (this.shell.state === "playing") this.setPaused(this.shell.leavingIn !== null);
 
     const { state } = this.shell;
+    this.explain.setWanted(this.guiding);
     const strips = state === "intro" || state === "playing";
-    // The how-it-works picture goes in the right strip, so make room for it.
+    // The camera view picture goes in the right strip, so make room for it.
     const picture = this.explain.enabled ? pictureRect(screen, this.explain.frameSize()) : null;
-    this.stage.update(strips, this.floor.size, screen, dt, picture ? screen.width - picture.x : 0);
+    this.stage.update(strips, this.floor.size, screen, dt, {
+      picture: picture ? screen.width - picture.x : 0,
+      wholeScreen: this.guiding,
+    });
   }
 
   /** Whoever is standing in a circle: the tutorial's or the lobby's. */
@@ -236,6 +252,7 @@ export class GameController {
         description,
       })),
       explain_view: this.explain.enabled,
+      explain_frames_wanted: this.explain.wanted,
       shell_state: this.shell.state,
     };
     if (this.shell.mode) status.mode = this.shell.mode;

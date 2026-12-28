@@ -13,7 +13,7 @@ export interface Control {
 }
 
 export interface Controls {
-  /** Mode picker, reset and how-it-works: the game handles these. */
+  /** Mode picker, reset and camera view: the game handles these. */
   game: Control;
   /** Detector picker, re-learn background and find corners: vision handles these. */
   vision: Control;

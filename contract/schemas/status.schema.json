@@ -79,7 +79,11 @@
       }
     },
     "explain_view": {
-      "description": "Game only. Whether the how-it-works view is showing.",
+      "description": "Game only. Whether the camera view staff can switch on (set_explain_view) is showing.",
+      "type": "boolean"
+    },
+    "explain_frames_wanted": {
+      "description": "Game only. True while a mode, such as how it works, needs explain_frame messages to draw. The server then switches them on in vision, whether or not staff have the camera view on (SPEC.md C-4a).",
       "type": "boolean"
     },
     "shell_state": {

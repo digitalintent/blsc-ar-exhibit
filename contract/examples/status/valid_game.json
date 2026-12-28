@@ -6,6 +6,7 @@
   "ok": true,
   "mode": "constellation",
   "explain_view": false,
+  "explain_frames_wanted": true,
   "modes": [
     {
       "id": "constellation",

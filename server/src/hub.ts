@@ -65,8 +65,10 @@ export class Hub {
   private readonly closeExhibit: (() => void) | undefined;
   private readonly now: () => number;
   private readonly log: (text: string) => void;
-  /** Whether how-it-works is on. Not stored: off after a restart is the safe answer. */
+  /** Whether staff have the camera view on. Not stored: off after a restart is the safe answer. */
   private explainView = false;
+  /** Whether vision was last told to send pictures. */
+  private picturesOn = false;
 
   constructor(store: ConfigStore, options: HubOptions = {}) {
     this.store = store;
@@ -94,6 +96,7 @@ export class Hub {
   removeClient(connection: Connection): void {
     const info = this.clients.get(connection);
     this.clients.delete(connection);
+    this.updatePictures();
     if (info?.component) {
       this.log(`${label(info)} disconnected`);
       this.broadcastConnections();
@@ -168,6 +171,7 @@ export class Hub {
         this.logStatusChange(info, info.status, message);
         const changed = !sameStatus(info.status, message);
         info.status = message;
+        this.updatePictures();
         // Tell panels about a change at once, so staff see what a click did.
         // Unchanged heartbeats wait for the regular update (server.ts).
         if (changed) this.broadcastConnections();
@@ -194,11 +198,32 @@ export class Hub {
         break;
       case "set_explain_view":
         this.explainView = message.enabled;
+        this.updatePictures();
         break;
       case "close_exhibit":
         this.close(connection, info);
         break;
     }
+  }
+
+  /**
+   * Vision makes explain frames only while something shows them: the camera
+   * view, or a mode that needs them, such as how it works (SPEC.md C-4a). Only
+   * a game page that may see camera pictures can ask for them. Because this
+   * comes from its status, it ends by itself if the page goes away.
+   */
+  private updatePictures(): void {
+    const on =
+      this.explainView ||
+      [...this.clients.values()].some(
+        (info) =>
+          info.component === "game" &&
+          info.onThisComputer &&
+          info.status?.explain_frames_wanted === true,
+      );
+    if (on === this.picturesOn) return;
+    this.picturesOn = on;
+    this.sendTo(["vision"], createMessage("set_explain_view", { enabled: on }));
   }
 
   /** Ask the supervisor to stop everything. No password needed (docs/DECISIONS.md). */
@@ -223,8 +248,11 @@ export class Hub {
     if (info.component === "game" && calibration) {
       this.reply(connection, "set_calibration", { corners: calibration });
     }
-    if (info.component === "game" || info.component === "vision") {
+    if (info.component === "game") {
       this.reply(connection, "set_explain_view", { enabled: this.explainView });
+    }
+    if (info.component === "vision") {
+      this.reply(connection, "set_explain_view", { enabled: this.picturesOn });
     }
     if (info.component === "game" && !info.onThisComputer) {
       this.log(`${label(info)} is from another computer or website, so it gets no camera pictures`);

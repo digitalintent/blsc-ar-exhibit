@@ -17,7 +17,7 @@ export interface FoundMode {
   info: unknown;
 }
 
-/** All modes in `game/src/modes/<id>/mode.ts`, checked, sorted by name. */
+/** All modes in `game/src/modes/<id>/mode.ts`, checked, sorted by name with guides last. */
 export function discoverModes(): ModeInfo[] {
   const modules = import.meta.glob<{ info?: unknown }>("./*/mode.ts", { eager: true });
   const found = Object.entries(modules).map(([path, module]) => ({
@@ -46,7 +46,9 @@ export function checkModes(found: FoundMode[]): ModeInfo[] {
     }
     modes.push(mode);
   }
-  return modes.sort((a, b) => a.name.localeCompare(b.name));
+  // Guides, such as how it works, come after the games.
+  const order = (mode: ModeInfo) => (mode.guide ? 1 : 0);
+  return modes.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
 }
 
 /** The folder a glob path is in: "./dots/mode.ts" → "dots". */
