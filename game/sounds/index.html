@@ -525,7 +525,9 @@
                 "div",
                 {},
                 make("h3", { textContent: `${number}. ${title}` }),
-                make("p", { textContent: `${when}. ${feeling}${feeling.endsWith('"') ? "" : "."}` }),
+                make("p", {
+                  textContent: `${when}. ${feeling}${feeling.endsWith('"') ? "" : "."}`,
+                }),
               ),
               choices,
             ),
