@@ -2,6 +2,20 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-28: Star hop, a second constellation game
+
+**Star hop is its own mode, beside Constellation.** Feedback was that a child should be able to walk a whole constellation, one star at a time, instead of getting one star per person. Constellation stays as it was, because covering every star together is a different game. The two share the sky, the layout and the drawing (`SkyScene`).
+
+**Stars can be lit in any order, and stay lit.** A fixed order would need numbers or arrows that a 4-year-old has to follow, and would leave a second child with nothing to do.
+
+**It shows as much of the constellation as fits, up to 12 stars.** Stars can be 45 cm apart, closer than Constellation's 60 cm, because nobody has to stand on neighbouring stars at once. On 2.2 × 1.8 m that gives 4 to 12 stars, and a bit under half the time it's the whole constellation. The zoom out shows the rest. Twelve keeps a big floor from becoming a chore for one child.
+
+**A star lights after 0.5 s.** It's a starting value to tune on site.
+
+**The score is stars lit, not constellations finished.** Constellations here have different numbers of stars, so counting them wouldn't be fair, and a group that leaves early still gets something.
+
+**The lobby can put two circles beside the red ring's spot.** With four choices, How it works no longer fitted on the 2.2 × 1.8 m floor. Shrinking the circles again would have left too little room to stand between them.
+
 ## 2026-12-28: How it works, a tour visitors choose
 
 **How it works is a mode, chosen with the red ring like a game.** Reed's call: visitors should be able to ask for it themselves, and it should be something to do, not a film to watch. It lives in `game/src/modes/how-it-works/`. Its `guide` flag tells the shell it isn't a game: whole screen, no wrap-up, and last in the lobby.

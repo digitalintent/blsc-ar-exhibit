@@ -108,11 +108,12 @@ describe("Lobby (SH-6)", () => {
     expect(lobby.progress("states-of-matter")).toBe(0);
   });
 
-  it("shows three choices on the small floor, and as many as fit of many", () => {
+  it("shows up to five choices on the small floor, and as many as fit of many", () => {
     expect(games).toHaveLength(2);
     expect(games[0]!.radius).toBe(GAME_RADIUS_METRES);
     expect(lobbyPlaces(3, SMALL).games).toHaveLength(3);
-    expect(lobbyPlaces(20, SMALL).games).toHaveLength(3);
+    expect(lobbyPlaces(4, SMALL).games).toHaveLength(4);
+    expect(lobbyPlaces(20, SMALL).games).toHaveLength(5);
     expect(lobbyPlaces(20, { width: 5, height: 4 }).games.length).toBeGreaterThan(4);
     expect(lobbyPlaces(0, SMALL).games).toEqual([]);
   });

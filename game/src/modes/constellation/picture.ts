@@ -81,7 +81,12 @@ export function drawGoalPicture(
 }
 
 /** A four-pointed star, reaching this far from its middle. */
-function drawStar(g: Phaser.GameObjects.Graphics, x: number, y: number, reach: number): void {
+export function drawStar(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  reach: number,
+): void {
   const waist = reach * 0.22;
   g.fillTriangle(x - waist, y - waist, x + waist, y - waist, x, y - reach);
   g.fillTriangle(x - waist, y + waist, x + waist, y + waist, x, y + reach);
