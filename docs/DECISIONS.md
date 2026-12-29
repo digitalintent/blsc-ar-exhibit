@@ -16,6 +16,10 @@ Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Ne
 
 **The exhibit won't start beside another copy on its port.** The kiosk showed the other copy's game, and neither way of closing could reach it. We check by connecting: Windows allows 0.0.0.0 and 127.0.0.1 to be taken separately, so trying to listen isn't proof.
 
+**A leftover kiosk browser is closed before a new one opens, and at closing.** On the exhibit laptop, an Edge window from an earlier run was still open. Each new Edge handed over to it and exited, so the supervisor restarted it every 30 s, for ever. We find it by the `kiosk-profile` folder in its command line, so nobody's everyday browser is touched. That means listing processes with PowerShell on Windows, about a second at each browser start and at closing. A saved pid would be quicker, but the window left open may not be the one we started.
+
+**No starting page: the kiosk opens the game directly.** Reed's call, reversing the one below that showed the panel's address on the wall for 12 s. Visitors could see it, and could try the panel. The address and version are in `server.log` at each start, and the staff guide tells staff how to reach the panel.
+
 **The camera preview and the camera view are separate switches.** Reed's call: staff setting up need the picture without putting it in front of visitors. The preview belongs to one panel's connection, so it can't be left on by mistake, and another panel doesn't get pictures it didn't ask for.
 
 **The preview always shows the real camera picture.** Reed's call: with the default, `mask`, staff couldn't see the tape they were lining up. The cost is that a staff device can show recognisable people while the wall shows only shapes. It's limited to logged-in panels that ask, on the staff network, and is never stored. It has its own message, `preview_frame`, so the wall can't get it by mistake.

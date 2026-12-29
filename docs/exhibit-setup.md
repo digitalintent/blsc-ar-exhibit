@@ -42,6 +42,8 @@ This starts the server, vision and the kiosk browser showing the game fullscreen
 
 `pnpm exhibit --no-browser` runs without the browser.
 
+A game window left open by an earlier run is closed first, so a new one can open. Start the exhibit normally, not with "Run as administrator".
+
 Two faults don't stop a program, so they're handled separately:
 
 - **The game page crashes** (the browser shows an error instead of the game). After about 30 s without the game, the browser is closed and opened again. This needs the browser that `pnpm exhibit` opens, so it doesn't happen with `--no-browser`. While testing on the workstation, don't leave a second game window open there: it hides a crash.

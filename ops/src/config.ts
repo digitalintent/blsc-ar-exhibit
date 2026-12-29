@@ -28,6 +28,8 @@ export interface ExhibitConfig {
   env: NodeJS.ProcessEnv;
   /** Extra options for vision, e.g. ["--source", "camera", "--camera", "1"]. */
   visionArgs: string[];
+  /** The kiosk browser's own profile, apart from anyone's everyday browsing. */
+  kioskProfile: string;
   /** Open the kiosk browser (off with --no-browser or KIOSK_BROWSER=none). */
   openBrowser: boolean;
   /** Extra browser flags, e.g. ["--window-position=1920,0"] for a second screen. */
@@ -58,6 +60,7 @@ export function readExhibitConfig(
     localUrl: `http://${localHost(env.HOST)}:${port}`,
     env: { ...env, DATA_DIR: dataDir, PORT: String(port), PYTHONUNBUFFERED: "1" },
     visionArgs: words(env.VISION_ARGS ?? DEFAULT_VISION_ARGS),
+    kioskProfile: join(dataDir, "kiosk-profile"),
     openBrowser: !argv.includes("--no-browser") && env.KIOSK_BROWSER?.toLowerCase() !== "none",
     browserArgs: words(env.KIOSK_BROWSER_ARGS ?? ""),
   };

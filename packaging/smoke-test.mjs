@@ -21,7 +21,6 @@ async function until(what, check, seconds = 120) {
 
 const get = (path) => fetch(SITE + path, { signal: AbortSignal.timeout(5000) });
 const text = async (path) => (await get(path)).text();
-await until("the starting page shows", async () => (await text("/starting")).includes("Version"));
 await until("the panel page is there", async () => (await text("/panel/")).includes("<title>BIG"));
 // The game only counts once the kiosk browser has really opened and run it.
 await until(

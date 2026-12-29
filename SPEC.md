@@ -197,7 +197,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 ### 7.6 Reliability and operations
 
 - **R-1 (MVP)** Staff start the exhibit by hand, with one double-click, and it opens the game fullscreen on the projector output (browser kiosk mode). It does not start with the computer, which BLSC also uses for other things.
-- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering. If another copy already uses the port, the exhibit doesn't start and says why.
+- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering. If another copy already uses the port, the exhibit doesn't start and says why. A kiosk browser left open by an earlier run is closed before a new one opens, and when the exhibit closes.
 - **R-7 (MVP)** Only one copy of the exhibit runs at a time: starting it again while it runs does nothing. It can be closed from the workstation without the panel or the server.
 - **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
 - **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.
