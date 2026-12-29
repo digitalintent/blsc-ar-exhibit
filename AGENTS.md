@@ -73,14 +73,14 @@ Run a single workspace with `pnpm --filter @blsc/server test` (or `game`, `panel
 | Command | What it does |
 |---|---|
 | `pnpm dev` | **Development.** Starts the server, the game and panel dev servers (live reload), and vision with simulated people. Open the game at <http://localhost:5173> and the panel at <http://localhost:5174/panel/>. |
-| `pnpm dev:camera` | **Development with a webcam.** Like `pnpm dev`, but vision reads camera 0 (a laptop webcam or USB camera) and runs the background detector. Set `PANEL_PASSWORD` to log in to the panel and see what vision sees. Steps, and macOS and Windows camera permissions, are in [`vision/README.md`](vision/README.md#using-a-webcam). |
+| `pnpm dev:camera` | **Development with a webcam.** Like `pnpm dev`, but vision reads a camera (number 0, often the laptop's webcam, until you choose one) and runs the background detector. Set `PANEL_PASSWORD` to use the panel, where you can choose another camera and see what vision sees. Steps, and macOS and Windows camera permissions, are in [`vision/README.md`](vision/README.md#using-a-webcam). |
 | `pnpm dev:mouse` | **Development without vision.** Like `pnpm dev`, but people come from the mouse and touch page at <http://localhost:5175> instead of simulated vision: click to place, drag to move, right-click to remove, and each finger on a touchscreen is a person (see `tools/mouse/README.md`). |
 | `pnpm build` | Builds the game and panel pages into `game/dist` and `panel/dist` (and the mouse tool into `tools/mouse/dist`, so CI checks it builds). |
 | `pnpm exhibit` | **Exhibit run mode, for the exhibit workstation.** Runs the server, vision (camera by default) and the game in a fullscreen kiosk browser, restarts any of them that stops, and writes rotating logs to `data/logs/`. Settings go in `data/exhibit.env`. Add `--no-browser` to run without the browser; try it without a camera with `VISION_ARGS="--source simulated" pnpm exhibit --no-browser`. Run `pnpm build` first. The supervisor is in `ops/`; setup and start on boot are in [`docs/exhibit-setup.md`](docs/exhibit-setup.md). |
 | `pnpm exhibit:close` | Closes the exhibit started with `pnpm exhibit`, for when the panel can't be reached. |
 | `pnpm start` | **Exhibit.** Runs the server (which serves the built pages at <http://localhost:8080> and `/panel/`) and vision. Run `pnpm build` first. |
 | `pnpm vision --help` | Vision options: server URL, source, camera, detector, number of simulated people, rate. |
-| `pnpm vision --list-cameras` | Tries cameras 0 to 5 and says which work and at what size. Use one with `pnpm vision --source camera --camera N` (add `--width` and `--height` to ask for another size; the default is 1280 × 720). |
+| `pnpm vision --list-cameras` | Tries cameras 0 to 5 and says what each is called, which work and at what size. Choose one on the panel, under Setup. Until someone has, vision uses the one in `pnpm vision --source camera --camera N` (add `--width` and `--height` to ask for another size; the default is 1280 × 720). |
 | `pnpm vision --source file --file PATH` | Vision on a recorded clip instead of simulated people (`SPEC.md` V-8). The clip loops; add `--no-loop` to stop at the end. The default `background` detector learns the empty floor from the first second, so start clips with nobody in view (or press "re-learn background"). Keep clips of real people outside the repo (PR-3). |
 
 Server settings come from environment variables:
@@ -88,9 +88,9 @@ Server settings come from environment variables:
 - `PORT` (default 8080).
 - `HOST` (default `127.0.0.1`). Use `0.0.0.0` on the exhibit so staff phones can reach the panel.
 - `DATA_DIR` (default `./data`).
-- `PANEL_PASSWORD`: the staff password for the operator panel. It's needed to see camera images and change settings (`SPEC.md` P-6). If it isn't set, nobody can log in. To try logging in while developing, run `PANEL_PASSWORD=test pnpm dev` (in PowerShell: `$env:PANEL_PASSWORD="test"; pnpm dev`).
+- `PANEL_PASSWORD`: the staff password for the operator panel. The whole panel is behind it (`SPEC.md` P-6), so if it isn't set, nobody can use the panel. To use the panel while developing, run `PANEL_PASSWORD=test pnpm dev` (in PowerShell: `$env:PANEL_PASSWORD="test"; pnpm dev`).
 
-Exhibit settings that staff change from the panel (live image, tape colour, floor size and so on) are stored by the server in `DATA_DIR/config.json`. Defaults are in `contract/defaults/settings.json`.
+Exhibit settings that staff change from the panel (the camera, live image, tape colour, floor size and so on) are stored by the server in `DATA_DIR/config.json`. Defaults are in `contract/defaults/settings.json`.
 
 ## Adding a game mode
 

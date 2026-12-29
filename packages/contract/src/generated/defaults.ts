@@ -5,6 +5,7 @@ import type { ExhibitSettings } from "./messages.ts";
 
 /** Settings used until the server sends `settings`, and stored by the server on first run. */
 export const DEFAULT_SETTINGS: ExhibitSettings = {
+  "camera": null,
   "live_image": "mask",
   "floor": {
     "width": 4,

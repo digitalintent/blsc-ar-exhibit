@@ -87,18 +87,116 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 [Code]
 var
   PasswordPage: TInputQueryWizardPage;
+  CameraPage: TWizardPage;
+  CameraBox: TNewComboBox;
+  CameraNote: TNewStaticText;
+  Updating: Boolean;
 
 function SettingsFile: String;
 begin
   Result := ExpandConstant('{commonappdata}\{#AppName}\exhibit.env');
 end;
 
+{ One camera a line, written by vision: its number, a tab and its name. }
+function CameraListFile: String;
+begin
+  Result := ExpandConstant('{tmp}\cameras.txt');
+end;
+
+{ Fill the dropdown. The first choice is always to leave the camera as it is. }
+procedure ListCameras;
+var
+  Lines: TArrayOfString;
+  Code: Integer;
+  I: Integer;
+begin
+  CameraBox.Items.Clear;
+  if Updating then
+    CameraBox.Items.Add('Keep the camera it uses now')
+  else
+    CameraBox.Items.Add('Decide later, in the control panel');
+  DeleteFile(CameraListFile);
+  { Python finds vision in the folder it runs in. }
+  if Exec(ExpandConstant('{app}\runtime\python\python.exe'),
+      '-m vision --save-camera-list "' + CameraListFile + '"',
+      ExpandConstant('{app}\vision\src'), SW_HIDE, ewWaitUntilTerminated, Code)
+    and (Code = 0) and LoadStringsFromFile(CameraListFile, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      if Pos(#9, Lines[I]) > 0 then
+        CameraBox.Items.Add(Copy(Lines[I], Pos(#9, Lines[I]) + 1, Length(Lines[I])));
+  Log(Format('Cameras to choose from: %d', [CameraBox.Items.Count - 1]));
+
+  if CameraBox.Items.Count = 1 then
+    CameraNote.Caption := 'No cameras found. Plug the camera in and look again, or choose it later in the control panel, under Setup.'
+  else
+    CameraNote.Caption := 'You can change this later in the control panel, under Setup.';
+  { On a new installation, make people choose: the first camera is often a webcam. }
+  if Updating or (CameraBox.Items.Count = 1) then
+    CameraBox.ItemIndex := 0
+  else
+    CameraBox.ItemIndex := -1;
+end;
+
+procedure LookAgain(Sender: TObject);
+begin
+  ListCameras;
+end;
+
+{ Shown after the files are installed, because vision is what finds the cameras. }
+procedure CreateCameraPage;
+var
+  Again: TNewButton;
+begin
+  CameraPage := CreateCustomPage(wpInstalling, 'Camera', 'Choose the camera that watches the floor');
+  CameraBox := TNewComboBox.Create(CameraPage);
+  CameraBox.Parent := CameraPage.Surface;
+  CameraBox.Style := csDropDownList;
+  CameraBox.Width := CameraPage.SurfaceWidth;
+  CameraNote := TNewStaticText.Create(CameraPage);
+  CameraNote.Parent := CameraPage.Surface;
+  CameraNote.Top := CameraBox.Top + CameraBox.Height + ScaleY(12);
+  CameraNote.AutoSize := False;
+  CameraNote.WordWrap := True;
+  CameraNote.Width := CameraPage.SurfaceWidth;
+  CameraNote.Height := ScaleY(48);
+  Again := TNewButton.Create(CameraPage);
+  Again.Parent := CameraPage.Surface;
+  Again.Top := CameraNote.Top + CameraNote.Height;
+  Again.Width := ScaleX(100);
+  Again.Height := ScaleY(25);
+  Again.Caption := 'Look again';
+  Again.OnClick := @LookAgain;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = CameraPage.ID then
+  begin
+    { Everything is installed by now, so there is nothing to go back to. }
+    WizardForm.BackButton.Visible := False;
+    ListCameras;
+  end;
+end;
+
+{ Save the choice as the same setting the control panel changes. }
+function SaveCamera: Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{app}\runtime\node.exe'),
+    ExpandConstant('"{app}\server\dist\choose-camera.mjs" "{commonappdata}\{#AppName}" "')
+      + CameraListFile + '" ' + IntToStr(CameraBox.ItemIndex - 1),
+    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
 procedure InitializeWizard;
 var
   Explanation: String;
 begin
+  Updating := FileExists(SettingsFile);
+  CreateCameraPage;
   Explanation := 'Staff use this to log in to the control panel on their phones.';
-  if FileExists(SettingsFile) then
+  if Updating then
     Explanation := Explanation + ' Leave it empty to keep the current password.';
   PasswordPage := CreateInputQueryPage(wpWelcome, 'Staff password',
     'Choose the password for the control panel', Explanation);
@@ -133,6 +231,17 @@ begin
       SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
       Result := False;
     end;
+  end
+  { The automated test has nobody to choose a camera. }
+  else if (CurPageID = CameraPage.ID) and not WizardSilent then
+  begin
+    if CameraBox.ItemIndex < 0 then
+    begin
+      MsgBox('Please choose a camera from the list.', mbError, MB_OK);
+      Result := False;
+    end
+    else if (CameraBox.ItemIndex > 0) and not SaveCamera then
+      MsgBox('The camera couldn''t be saved. Choose it in the control panel instead, under Setup.', mbError, MB_OK);
   end;
 end;
 

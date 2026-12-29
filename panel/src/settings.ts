@@ -5,10 +5,12 @@
  * The limits here match contract/schemas/common.schema.json. The server
  * checks them again, so these checks are only for clear messages.
  */
-import type { ExhibitSettings, ExhibitSettingsChange } from "@blsc/contract";
+import type { CameraChoice, ExhibitSettings, ExhibitSettingsChange } from "@blsc/contract";
 
 /** What the form fields hold: text, exactly as typed. */
 export interface SettingsForm {
+  /** See `cameraValue`. Empty when nobody has chosen one. */
+  camera: string;
   live_image: string;
   floor_width: string;
   floor_height: string;
@@ -29,6 +31,7 @@ export interface SettingsForm {
 export type FieldName = keyof SettingsForm;
 
 export const FIELDS: readonly FieldName[] = [
+  "camera",
   "live_image",
   "floor_width",
   "floor_height",
@@ -107,8 +110,51 @@ export function lockChoices(
   return [{ value: "", label: "Visitors choose" }, ...choices];
 }
 
+/** A camera as a dropdown value, which has to be text. Empty for none chosen. */
+export function cameraValue(camera: CameraChoice | null): string {
+  return camera ? JSON.stringify([camera.index, camera.name]) : "";
+}
+
+function readCamera(value: string): CameraChoice | null | undefined {
+  if (value === "") return null;
+  try {
+    const [index, name] = JSON.parse(value) as [unknown, unknown];
+    return typeof index === "number" && typeof name === "string" ? { index, name } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The cameras to choose from (P-13): the ones vision lists, and whatever is
+ * chosen now. Vision goes by the name if a camera's number has changed, so the
+ * chosen one is matched the same way here.
+ */
+export function cameraChoices(
+  cameras: readonly CameraChoice[],
+  chosen: CameraChoice | null,
+): { value: string; label: string }[] {
+  const inUse =
+    chosen &&
+    (cameras.find(({ index, name }) => index === chosen.index && name === chosen.name) ??
+      cameras.find(({ name }) => name === chosen.name));
+  const choices = cameras.map((camera) => {
+    const twins = cameras.filter(({ name }) => name === camera.name).length > 1;
+    return {
+      value: cameraValue(camera === inUse ? chosen : camera),
+      label: twins ? `${camera.name} (camera ${camera.index})` : camera.name,
+    };
+  });
+  if (!chosen) return [{ value: "", label: "Not chosen yet" }, ...choices];
+  if (!inUse) {
+    choices.unshift({ value: cameraValue(chosen), label: `${chosen.name} (not plugged in)` });
+  }
+  return choices;
+}
+
 export function toForm(settings: ExhibitSettings): SettingsForm {
   return {
+    camera: cameraValue(settings.camera),
     live_image: settings.live_image,
     floor_width: String(settings.floor.width),
     floor_height: String(settings.floor.height),
@@ -129,6 +175,9 @@ export function toForm(settings: ExhibitSettings): SettingsForm {
 /** Check the form. Every problem is reported at once, next to its field. */
 export function readForm(form: SettingsForm): FormResult {
   const errors: FormErrors = {};
+
+  const camera = readCamera(form.camera);
+  if (camera === undefined) errors.camera = "Choose a camera from the list.";
 
   const liveImage = LIVE_IMAGE_CHOICES.find((c) => c.value === form.live_image)?.value;
   if (!liveImage) errors.live_image = "Choose how the camera image may appear.";
@@ -156,6 +205,7 @@ export function readForm(form: SettingsForm): FormResult {
   return {
     ok: true,
     settings: {
+      camera: camera!,
       live_image: liveImage!,
       floor: { width: width!, height: height! },
       floor_rotation: rotation!,

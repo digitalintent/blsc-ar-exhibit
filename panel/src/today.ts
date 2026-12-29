@@ -14,7 +14,7 @@ export interface NowShowing {
   notes: string[];
 }
 
-/** The settings this needs. The server sends them to every panel, logged in or not. */
+/** The settings this needs. */
 export interface ShellSettings {
   locked_mode: string | null;
   floor_choices: boolean;

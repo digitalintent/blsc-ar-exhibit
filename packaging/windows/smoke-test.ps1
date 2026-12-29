@@ -60,6 +60,16 @@ try {
   Check "phones are let through the firewall" ((Get-NetFirewallRule -DisplayName $name).Enabled -eq "True")
   Check "OpenCV loads" ((RunFor 60 "$app\runtime\python\python.exe" "-c `"import cv2, numpy`"") -eq 0)
 
+  # There is no camera here, so give the installer's camera page a list made by hand.
+  $cameras = Join-Path $env:TEMP "cameras.txt"
+  $listing = Start-Process "$app\runtime\python\python.exe" "-m vision --save-camera-list `"$cameras`"" -WorkingDirectory "$app\vision\src" -NoNewWindow -PassThru
+  $null = $listing.Handle
+  Check "listing the cameras works" ($listing.WaitForExit(60000) -and $listing.ExitCode -eq 0 -and (Test-Path $cameras))
+  [IO.File]::WriteAllText($cameras, "0`tWebcam`r`n1`tCam~ra `"HD`"`r`n".Replace('~', [string][char]0xE9), (New-Object Text.UTF8Encoding $true))
+  $code = RunFor 60 "$app\runtime\node.exe" "`"$app\server\dist\choose-camera.mjs`" `"$data`" `"$cameras`" 1"
+  $saved = (Get-Content (Join-Path $data "config.json") -Raw -Encoding utf8 | ConvertFrom-Json).settings.camera
+  Check "choosing a camera saves it" ($code -eq 0 -and $saved.index -eq 1 -and $saved.name -eq "Cam$([char]0xE9)ra `"HD`"")
+
   StartArcade
   Use "set"
   WaitUntilClosed "nothing is left running after closing from the panel"

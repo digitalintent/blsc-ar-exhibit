@@ -1,7 +1,7 @@
 /**
  * The panel's two views (SPEC.md P-10). The view is kept in the address, so a
- * reload stays on it and nothing is stored. It's only layout: the server
- * decides what a password is needed for.
+ * reload stays on it and nothing is stored. Both are behind the
+ * staff password (P-6).
  */
 export type View = "today" | "setup";
 

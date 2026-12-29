@@ -1,0 +1,10 @@
+{
+  "v": 0,
+  "type": "update_settings",
+  "settings": {
+    "camera": {
+      "index": 1,
+      "name": ""
+    }
+  }
+}

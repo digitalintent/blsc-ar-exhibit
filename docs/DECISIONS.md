@@ -2,6 +2,24 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-29: Choosing the camera
+
+**The camera is a setting, chosen by name in the installer or on the panel.** Before, it was a number in `VISION_ARGS`, and the default, 0, is usually a laptop's webcam. Both places now write the same `camera` setting, so the last choice wins. `--camera` still sets the one used until someone chooses.
+
+**A chosen camera is found by name, and never replaced by another.** Camera numbers change when something is plugged in. If the chosen camera is missing, vision says so and keeps looking: a webcam filming visitors' faces is worse than no picture. Two cameras with the same name are told apart by number, so those two can still swap.
+
+**Vision opens no camera until the server has sent the settings.** Otherwise every start would switch the webcam on for a moment. Without a server it opens the default after 5 s.
+
+**The installer asks after the files are copied,** because it uses our own Python to list the cameras. A new installation makes you pick, or say you'll do it later. An update keeps the current camera.
+
+**New dependency: cv2-enumerate-cameras** (MIT). OpenCV can't say what a camera is called. This lists names in the order OpenCV numbers them, without opening any camera, so it's safe while the exhibit runs. On a Mac it brings in Apple's AVFoundation bindings.
+
+## 2026-12-29: The whole panel is behind the password
+
+**Nothing on the panel works before the staff password (#31).** This reverses "The panel's 'Close the arcade' needs no password" and "Setup is shown only after the staff password, but this isn't security" below. The server enforces it: it refuses every staff command from anyone who hasn't logged in, whatever they say they are, and sends a panel nothing until then.
+
+**When the connection drops, a logged-in panel stays on screen,** with its controls off, so staff can read what's wrong. It logs in again by itself. A panel that never logged in shows only the login.
+
 ## 2026-12-28: Star hop, a second constellation game
 
 **Star hop is its own mode, beside Constellation.** Feedback was that a child should be able to walk a whole constellation, one star at a time, instead of getting one star per person. Constellation stays as it was, because covering every star together is a different game. The two share the sky, the layout and the drawing (`SkyScene`).

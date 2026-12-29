@@ -8,9 +8,8 @@
  *              never be exposed to the internet (SPEC.md S-5).
  *   DATA_DIR   Where configuration and calibration are stored (default ./data).
  *   PANEL_PASSWORD
- *              Staff password for the operator panel (SPEC.md P-6). Needed to
- *              see camera images and change settings. If unset, nobody can log
- *              in: the panel still works, but those parts stay locked.
+ *              Staff password for the operator panel (SPEC.md P-6). If unset,
+ *              nobody can log in, so the panel can't be used.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

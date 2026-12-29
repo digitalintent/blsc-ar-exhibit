@@ -55,6 +55,7 @@ await build({
     "ops/dist/main": "ops/src/main.ts",
     "ops/dist/close": "ops/src/close.ts",
     "server/dist/index": "server/src/index.ts",
+    "server/dist/choose-camera": "server/src/choose-camera.ts",
   },
   outdir: APP,
   outExtension: { ".js": ".mjs" },

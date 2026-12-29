@@ -1,6 +1,6 @@
 # panel
 
-The operator panel (`SPEC.md` 7.4): a page for staff in a laptop or phone browser on the staff network. It has two views. **Today** shows what's on the wall, starts and ends games, and says what to do if something's wrong. **Setup**, after the staff password, is for installing: camera, corners, floor and detector.
+The operator panel (`SPEC.md` 7.4): a page for staff in a laptop or phone browser on the staff network. All of it is behind the staff password (P-6). It has two views. **Today** shows what's on the wall, starts and ends games, and says what to do if something's wrong. **Setup** is for installing: camera, corners, floor and detector.
 
 **Boundary:** the panel only sends control messages and displays status. It holds no game or vision logic.
 
@@ -26,5 +26,5 @@ The operator panel (`SPEC.md` 7.4): a page for staff in a laptop or phone browse
 ## Rules
 
 - Data from the network is shown with `textContent` or as an attribute, never `innerHTML`.
-- Camera-derived images appear only while logged in. The password is kept in memory only (see `docs/DECISIONS.md`).
-- To try logging in during development: `PANEL_PASSWORD=test pnpm dev`, then open <http://localhost:5174/panel/>.
+- Nothing but the login is shown before the password, and the server enforces it. The password is kept in memory only (see `docs/DECISIONS.md`).
+- To use the panel during development: `PANEL_PASSWORD=test pnpm dev`, then open <http://localhost:5174/panel/>.

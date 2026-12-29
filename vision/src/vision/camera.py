@@ -21,6 +21,11 @@ A broken driver can also stop answering altogether, in the middle of a read or
 an open. Nothing in this process can interrupt that, so `hung` says it has
 happened and vision exits, to be started again (SPEC.md R-2).
 
+**Which camera.** Staff choose one by name on the panel or in the installer
+(`choose`). Camera numbers can change when something is plugged in, so the name
+is looked up again each time the camera is opened. If the chosen camera isn't
+there, vision says so and keeps looking. It never uses another one instead.
+
 After warm-up, vision tries to lock exposure, white balance and focus so the
 picture stays steady (V-2). Cameras differ a lot here, so this is best
 effort: see `lock_controls`.
@@ -37,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import cv2
+import cv2_enumerate_cameras
 import numpy as np
 
 log = logging.getLogger("vision")
@@ -96,6 +102,41 @@ def open_camera(index: int) -> Capture:
     return cv2.VideoCapture(index, camera_backend())
 
 
+MAX_NAME_LENGTH = 200
+"""The contract's limit on a camera's name."""
+
+
+def connected_cameras() -> list[dict]:
+    """The cameras plugged in, as `{"index": 0, "name": "Integrated Webcam"}`.
+
+    Only asks the operating system, without opening any camera, so it's safe
+    while one is in use. The numbers are the ones `open_camera` takes. Empty if
+    there are none or the system won't say.
+    """
+    try:
+        found = cv2_enumerate_cameras.enumerate_cameras(camera_backend())
+        cameras = [
+            {
+                "index": camera.index,
+                "name": (camera.name or "").strip()[:MAX_NAME_LENGTH] or f"Camera {camera.index}",
+            }
+            for camera in found
+        ]
+    except Exception as error:  # a broken driver must not stop vision
+        log.warning("Could not list the cameras: %s", error)
+        return []
+    return sorted(cameras, key=lambda camera: camera["index"])
+
+
+def find_camera(choice: dict, cameras: list[dict]) -> int | None:
+    """The number the chosen camera has now, or None if it isn't plugged in."""
+    if not cameras:
+        return choice["index"]  # the system won't say, so go by the number
+    if choice in cameras:
+        return choice["index"]
+    return next((c["index"] for c in cameras if c["name"] == choice["name"]), None)
+
+
 def open_failure_message(index: int) -> str:
     """Plain-words reason for a camera that won't open, with a hint for this OS."""
     text = (
@@ -119,8 +160,9 @@ class CameraSource:
     """Frames from a USB camera or webcam, read on a background thread.
 
     Args:
-        index: which camera, counting from 0. A laptop's built-in webcam is
-            usually 0. `python -m vision --list-cameras` shows what's there.
+        index: which camera to use until staff choose one, counting from 0. A
+            laptop's built-in webcam is usually 0. `python -m vision
+            --list-cameras` shows what's there.
         size: the picture size to ask for, (width, height). The camera may
             give a different one; `frame_size` says what it actually gives.
         open_capture: opens a camera. Tests pass a fake camera here.
@@ -129,6 +171,9 @@ class CameraSource:
         background: run the reading thread. Tests turn it off and call
             `step()` themselves, one piece of work at a time.
         clock: the time in seconds. Tests pass a pretend clock.
+        list_cameras: lists what's plugged in. Tests pass a pretend list.
+        open_now: open the camera straight away. Vision turns it off and calls
+            `start` once it knows which camera staff chose.
     """
 
     def __init__(
@@ -141,8 +186,14 @@ class CameraSource:
         lock: bool = True,
         background: bool = True,
         clock: Callable[[], float] = time.monotonic,
+        list_cameras: Callable[[], list[dict]] = connected_cameras,
+        open_now: bool = True,
     ) -> None:
         self.index = index
+        self._default_index = index
+        self._list_cameras = list_cameras
+        self._choice: dict | None = None  # what staff chose
+        self._choice_changed = False
         self.requested_size = size
         self.warmup_seconds = warmup_seconds
         self.lock = lock
@@ -173,15 +224,35 @@ class CameraSource:
         self._latest_number = 0
         self._returned_number = 0
 
+        self._background = background
+        self._started = False
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        if open_now:
+            self.start()
+
+    def start(self) -> None:
+        """Open the camera and start reading. Does nothing the second time."""
+        if self._started:
+            return
+        self._started = True
         # Open the camera here, on the calling thread, before the reading
         # thread starts. On macOS the camera permission prompt can only appear
         # when the camera is first opened from the main thread.
+        self._choice_changed = False
         self._open()
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        if background:
+        if self._background:
             self._thread = threading.Thread(target=self._run, name="camera", daemon=True)
             self._thread.start()
+
+    def choose(self, choice: dict | None) -> None:
+        """Use the camera staff chose, or with None the one vision started with.
+
+        The reading thread does the switching, so this never waits for a camera.
+        """
+        if choice != self._choice:
+            self._choice = choice
+            self._choice_changed = True
 
     # --- The FrameSource interface, used by vision's main loop ---
 
@@ -189,6 +260,8 @@ class CameraSource:
     def description(self) -> str:
         """E.g. "Camera 0, 1280x720", with "warming up" or a note on the controls."""
         text = f"Camera {self.index}"
+        if self._choice is not None:
+            text = f"{self._choice['name']} (camera {self.index})"
         if self._size is not None:
             text += f", {self._size[0]}x{self._size[1]}"
         if self._capture is not None and not self._settled:
@@ -267,6 +340,10 @@ class CameraSource:
         many seconds to wait before the next step, so a missing or failing
         camera never spins the CPU.
         """
+        if self._choice_changed:
+            self._choice_changed = False
+            self._forget_camera()
+            self._next_open_at = self._clock()
         if self._capture is None:
             wait = self._next_open_at - self._clock()
             if wait > 0:
@@ -301,6 +378,19 @@ class CameraSource:
         return 0.0
 
     def _open(self) -> None:
+        choice = self._choice
+        if choice is None:
+            self.index = self._default_index
+        else:
+            index = find_camera(choice, self._list_cameras())
+            if index is None:
+                self._set_problem(
+                    f"The chosen camera, {choice['name']}, isn't plugged in. "
+                    f"Looking again every {RETRY_SECONDS:g} seconds."
+                )
+                self._next_open_at = self._clock() + RETRY_SECONDS
+                return
+            self.index = index
         try:
             capture = self._open_capture(self.index)
         except Exception as error:  # a broken driver must not stop vision
@@ -352,12 +442,16 @@ class CameraSource:
 
     def _lose(self, problem: str) -> None:
         """The camera has gone: close it, forget its pictures, try again later."""
+        self._forget_camera()
+        self._set_problem(problem)
+        self._next_open_at = self._clock() + RETRY_SECONDS
+
+    def _forget_camera(self) -> None:
         self._release()
+        self._size = None
         with self._lock:
             self._latest = None
             self._returned_number = self._latest_number
-        self._set_problem(problem)
-        self._next_open_at = self._clock() + RETRY_SECONDS
 
     def _release(self) -> None:
         capture, self._capture = self._capture, None
@@ -499,12 +593,14 @@ def list_cameras(
 ) -> list[str]:
     """Try each camera number and describe what opens, one line each."""
     lines = []
+    names = {camera["index"]: f" ({camera['name']})" for camera in connected_cameras()}
     # OpenCV prints a warning for every number with no camera. Quieten it.
     previous_level = cv2.utils.logging.getLogLevel()
     cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
     try:
         for index in indices:
-            lines.append(f"Camera {index}: {_probe(index, size, open_capture)}")
+            result = _probe(index, size, open_capture)
+            lines.append(f"Camera {index}{names.get(index, '')}: {result}")
     finally:
         cv2.utils.logging.setLogLevel(previous_level)
     return lines

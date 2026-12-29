@@ -35,6 +35,13 @@
       "description": "Vision only. Whether exposure, focus and white balance could be locked (V-2).",
       "type": "boolean"
     },
+    "cameras": {
+      "description": "Vision only. The cameras plugged into the exhibit computer, for staff to choose from (P-13). Left out when vision isn't using a camera.",
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/camera"
+      }
+    },
     "detector": {
       "description": "Vision only. The active detector.",
       "$ref": "common.schema.json#/$defs/id"
