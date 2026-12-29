@@ -66,6 +66,29 @@ def test_hung_only_after_one_read_has_taken_too_long():
         source.close()
 
 
+def test_a_camera_that_never_opens_is_noticed_without_holding_vision_up(monkeypatch):
+    monkeypatch.setattr("vision.camera.sys.platform", "win32")  # macOS opens it itself
+    now = [0.0]
+    opening, release = threading.Event(), threading.Event()
+
+    def stuck(index):
+        opening.set()
+        release.wait()
+        return FakeCamera()
+
+    source = CameraSource(
+        open_capture=stuck, lock=False, clock=lambda: now[0], list_cameras=lambda: []
+    )
+    try:
+        assert opening.wait(5)
+        assert source.starting
+        now[0] = HUNG_SECONDS + 1
+        assert source.hung
+    finally:
+        release.set()
+        source.close()
+
+
 def test_a_missing_camera_is_not_hung():
     now = [0.0]
 

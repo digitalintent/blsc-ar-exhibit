@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Corners, ExplainFrame, TapeMark } from "@blsc/contract";
+import type { Corners, PreviewFrame, TapeMark } from "@blsc/contract";
 import {
   cornerPreview,
   describeCorners,
@@ -15,9 +15,9 @@ const corners: Corners = [
   [0, 0.75],
 ];
 
-const frame = (image: string): ExplainFrame => ({
+const frame = (image: string): PreviewFrame => ({
   v: 0,
-  type: "explain_frame",
+  type: "preview_frame",
   t: 0,
   detector: "background",
   frame: [320, 240],

@@ -34,9 +34,14 @@ export function closeExhibit(): MessageOf<"close_exhibit"> {
   return createMessage("close_exhibit", {});
 }
 
-/** Show or hide the camera view (P-2, G-9). */
+/** Show or hide the camera view on the wall (P-2, G-9). */
 export function setExplainView(enabled: boolean): MessageOf<"set_explain_view"> {
   return createMessage("set_explain_view", { enabled });
+}
+
+/** Send camera pictures to this panel only, or stop (P-14). */
+export function setPreview(enabled: boolean): MessageOf<"set_preview"> {
+  return createMessage("set_preview", { enabled });
 }
 
 /** Switch vision to another detector (P-3). */

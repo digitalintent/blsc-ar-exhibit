@@ -55,7 +55,7 @@ You can try real vision with a laptop's built-in webcam or any USB webcam. No ce
 
 4. **Re-learn the empty floor** whenever the scene wasn't empty while it learned, or the camera moved: open the panel at <http://localhost:5174/panel/>, log in with `test`, clear the scene and press **Re-learn the empty floor**. Then move your hand or objects into view: the game at <http://localhost:5173> shows a dot for each.
 
-5. **See what vision sees.** In the panel, turn the **camera view** on, and set **Picture shown** (the `live_image` setting) to `raw`. The panel then shows the camera picture, with what the detector marked tinted cyan and a ring on each detection. This is for development: the default, `mask`, shows only the marked shapes, with no picture of people. The setting is saved, so set it back to `mask` when you're done.
+5. **See what vision sees.** In the panel's **Setup**, press **Preview the camera here**. It shows the camera picture, with what the detector marked tinted cyan and a ring on each detection. Only that panel gets it. What the wall shows is separate: **Picture shown** (the `live_image` setting), by default `mask`, with no picture of people.
 
 6. **Find corners.** Put tape at the four corners of a rectangle in view (blue painter's tape matches the default `tape_color`, `#0050ff`; otherwise set `tape_color` to your tape's colour) and press **Find corners** in the panel.
 

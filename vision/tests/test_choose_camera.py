@@ -70,6 +70,36 @@ def test_the_chosen_camera_replaces_the_one_in_use() -> None:
     assert computer.picture_size(source) == (320, 240)
 
 
+def test_choosing_the_camera_already_in_use_does_not_interrupt_it() -> None:
+    computer = Computer()
+    source = computer.source()
+    computer.picture_size(source)
+    for choice in (WEBCAM, {"index": 7, "name": "Webcam"}, None):
+        source.choose(choice)
+        source.step()
+        assert computer.rig.opens == 1 and not computer.webcam.released
+
+
+def test_the_camera_in_use_is_known_by_name_not_number() -> None:
+    computer = Computer()
+    source = computer.source()
+    computer.picture_size(source)
+    # Plugging in the ceiling camera took over the webcam's number.
+    computer.rig.cameras = {0: computer.ceiling, 1: computer.webcam}
+    computer.listed = [{"index": 0, "name": "Ceiling"}, {"index": 1, "name": "Webcam"}]
+    source.choose({"index": 0, "name": "Ceiling"})
+    assert computer.picture_size(source) == (640, 480)
+
+
+def test_two_cameras_with_one_name_are_told_apart_by_number() -> None:
+    computer = Computer()
+    computer.listed = [{"index": 0, "name": "Twin"}, {"index": 1, "name": "Twin"}]
+    source = computer.source()
+    computer.picture_size(source)
+    source.choose({"index": 1, "name": "Twin"})
+    assert computer.picture_size(source) == (640, 480)
+
+
 def test_the_choice_follows_the_name_when_numbers_change() -> None:
     computer = Computer()
     computer.rig.cameras = {0: computer.ceiling, 1: computer.webcam}

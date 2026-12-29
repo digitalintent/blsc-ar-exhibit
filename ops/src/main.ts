@@ -14,6 +14,7 @@ import { browserChild, serverChild, visionChild } from "./children.ts";
 import { readExhibitConfig } from "./config.ts";
 import { takeControl } from "./control.ts";
 import { createLogBook } from "./logbook.ts";
+import { PORT_TAKEN_EXIT_CODE, waitUntilFree } from "./port.ts";
 import { Supervisor, type ChildSpec } from "./supervisor.ts";
 
 if (process.argv.includes("--help")) {
@@ -41,6 +42,13 @@ note(
 note(
   `Game at ${config.localUrl}/, panel password ${config.env.PANEL_PASSWORD ? "set" : "NOT set"}`,
 );
+if (!(await waitUntilFree(config.localUrl))) {
+  note(
+    `Another program is already using ${config.localUrl}, probably another copy of the arcade. Close it, then start again.`,
+  );
+  process.exit(PORT_TAKEN_EXIT_CODE);
+}
+if (closeRequested) process.exit(0);
 if (!existsSync(join(config.repoRoot, "game", "dist", "index.html"))) {
   note("The game isn't built: run `pnpm build`, or the projector will show an error page");
 }

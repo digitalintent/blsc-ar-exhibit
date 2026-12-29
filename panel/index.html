@@ -15,30 +15,24 @@
         <a id="tab-setup" href="#setup">Setup</a>
       </nav>
       <ul id="health" class="staff" aria-label="Status"></ul>
-      <form id="login-form">
-        <input
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          maxlength="200"
-          placeholder="Staff password"
-          aria-label="Staff password"
-        />
-        <button type="submit" class="primary">Log in</button>
-      </form>
-      <div id="logged-in" hidden>
+      <div id="logged-in" class="staff">
         <span id="login-state" class="hint"></span>
         <button id="logout" type="button">Log out</button>
       </div>
-      <p id="login-message" class="error" role="alert"></p>
     </header>
 
     <ul id="problems" class="staff" role="alert"></ul>
 
     <main id="locked">
       <section>
-        <h2>Log in</h2>
+        <h2>Staff log in</h2>
         <p id="locked-reason" role="status"></p>
+        <form id="login-form">
+          <label for="password">Staff password</label>
+          <input id="password" type="password" autocomplete="current-password" maxlength="200" />
+          <button id="log-in" type="submit" class="primary">Log in</button>
+        </form>
+        <p id="login-message" class="error" role="alert"></p>
       </section>
     </main>
 
@@ -48,7 +42,8 @@
           <h2>Showing now</h2>
           <p id="now-headline" role="status"></p>
           <ul id="now-notes" class="hint"></ul>
-          <button id="explain-toggle" type="button">Turn camera view on</button>
+          <button id="explain-toggle" type="button">Show the camera view on the wall</button>
+          <p class="hint">This only shows or hides the picture. The camera stays on either way.</p>
         </section>
 
         <section>
@@ -115,15 +110,22 @@
 
     <main id="view-setup" hidden>
       <section id="camera-card">
-        <h2>Camera and corners</h2>
+        <h2>1. Choose the camera</h2>
         <div class="field">
           <label for="camera">Camera</label>
           <select id="camera"></select>
           <p class="hint">
-            A camera you plug in shows up here within a few seconds. After changing it, find the
-            corners again.
+            A camera you plug in shows up here within a few seconds. Changing it pauses the game for
+            up to half a minute. Afterwards, find the corners again.
           </p>
           <p class="note" data-note-for="camera"></p>
+          <p id="camera-state" role="status"></p>
+        </div>
+        <h2>2. Find the corners</h2>
+        <div class="field">
+          <label for="tape_color">Tape colour</label>
+          <input id="tape_color" type="color" />
+          <p class="note" data-note-for="tape_color"></p>
         </div>
         <svg id="picture" viewBox="0 0 320 180" role="img" aria-label="What the camera sees">
           <rect width="100%" height="100%" fill="#000" />
@@ -132,9 +134,13 @@
           <g id="picture-marks"></g>
         </svg>
         <div class="row">
-          <button id="explain-setup" type="button">Turn camera view on</button>
-          <button id="find-corners" type="button" class="primary">Find corners</button>
+          <button id="preview" type="button">Preview the camera here</button>
+          <button id="explain-setup" type="button">Show the camera view on the wall</button>
         </div>
+        <p class="hint">
+          The preview shows the real camera picture, only on this device. Visitors see the wall.
+        </p>
+        <button id="find-corners" type="button" class="primary">Find corners</button>
         <p id="corners-message" role="status"></p>
         <ul id="corners-list"></ul>
         <div id="corners-buttons" class="row" hidden>
@@ -142,16 +148,12 @@
           <button id="reject-corners" type="button">Reject</button>
         </div>
         <p id="vision-reason" class="reason"></p>
+        <h2>Camera view on the wall</h2>
         <div class="field">
           <label for="live_image">Picture shown</label>
           <select id="live_image"></select>
-          <p class="hint">Visitors see this on the wall too, while the camera view is on.</p>
+          <p class="hint">What visitors see on the wall. The preview above doesn't follow it.</p>
           <p class="note" data-note-for="live_image"></p>
-        </div>
-        <div class="field">
-          <label for="tape_color">Tape colour</label>
-          <input id="tape_color" type="color" />
-          <p class="note" data-note-for="tape_color"></p>
         </div>
         <div class="field">
           <label for="explain_rate">Pictures per second</label>
@@ -162,7 +164,7 @@
 
       <div class="column">
         <section>
-          <h2>Floor</h2>
+          <h2>3. Measure the floor</h2>
           <div class="field">
             <label for="floor_width">Width on the wall (m)</label>
             <input id="floor_width" type="number" min="0.1" max="100" step="0.1" />
@@ -208,7 +210,7 @@
 
       <div class="column">
         <section>
-          <h2>Check the markers line up</h2>
+          <h2>4. Check the markers line up</h2>
           <p class="hint">
             Dots puts a dot on everyone. Stand on the floor: your dot should be under your feet.
           </p>

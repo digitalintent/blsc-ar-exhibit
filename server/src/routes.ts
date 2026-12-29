@@ -50,9 +50,11 @@ export const ROUTES: Record<MessageType, Route> = {
 
   // Vision (or a stand-in source) → game.
   detections: { to: ["game"] },
-  // Camera-derived images: the game on this computer, and panels that have
-  // logged in (SPEC.md C-4a, P-6).
-  explain_frame: { to: ["game", "panel"], cameraImage: true },
+  // Camera-derived images. What visitors may see goes to the game on this
+  // computer (SPEC.md C-4a, P-6). The real picture goes only to panels that have
+  // logged in and asked for a preview (P-14).
+  explain_frame: { to: ["game"], cameraImage: true },
+  preview_frame: { to: ["panel"], cameraImage: true },
 
   // Operator panel → game.
   set_mode: { to: ["game"], staffOnly: true },
@@ -74,4 +76,6 @@ export const ROUTES: Record<MessageType, Route> = {
   // connects later, and tells vision itself, because a mode can also need the
   // pictures (hub.ts, `updatePictures`).
   set_explain_view: { to: ["game"], handledByServer: true, staffOnly: true },
+  // Pictures on one panel only. The server tells vision, never the game.
+  set_preview: { to: [], handledByServer: true, staffOnly: true },
 };

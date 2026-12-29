@@ -49,6 +49,9 @@ export class ConfigStore {
    * Apply a change from the panel and save it. Returns the new settings.
    * The change has already been validated as a contract message, so each
    * setting in it is complete and in range.
+   *
+   * Throws if the file can't be written. The change still counts until the
+   * server restarts. The same goes for `setCalibration`.
    */
   updateSettings(change: ExhibitSettingsChange): ExhibitSettings {
     this.config = { ...this.config, settings: { ...this.config.settings, ...change } };
@@ -96,6 +99,12 @@ export class ConfigStore {
     mkdirSync(dirname(this.path), { recursive: true });
     const temporary = `${this.path}.tmp`;
     writeFileSync(temporary, JSON.stringify(this.config, null, 2));
-    renameSync(temporary, this.path);
+    try {
+      renameSync(temporary, this.path);
+    } catch {
+      // On Windows a file can't be replaced while another program, such as a
+      // virus scanner, is reading it. Writing into it usually still works.
+      writeFileSync(this.path, readFileSync(temporary));
+    }
   }
 }

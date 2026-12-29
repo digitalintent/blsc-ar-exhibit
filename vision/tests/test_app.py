@@ -151,12 +151,12 @@ def test_file_source_runs_the_detector_end_to_end(make_clip) -> None:
     app = make_file_app(make_clip)
     for index in range(LEARN_FRAMES + 3):
         sent = app.next_detections(now=5.0)
+        if index < LEARN_FRAMES:
+            assert sent is None, "still learning, so it can't say who is there"
+            continue
         assert sent is not None and is_valid(sent)
         assert sent["detector"] == DEFAULT_DETECTOR == "background"
         assert sent["frame"] == [640, 480]
-        if index < LEARN_FRAMES:
-            assert sent["detections"] == []  # still learning the empty floor
-            continue
         found = sorted((d["x"], d["y"]) for d in sent["detections"])
         assert len(found) == len(PEOPLE)
         for (x, y), (ex, ey) in zip(found, sorted(PEOPLE), strict=True):
@@ -248,7 +248,7 @@ def test_unknown_detector_is_ignored(make_clip) -> None:
     app = make_file_app(make_clip)
     app.handle({"v": 0, "type": "set_detector", "detector": "no_such_detector"}, now=1.0)
     assert app.detector == DEFAULT_DETECTOR
-    assert app.next_detections(now=1.0) is not None
+    assert app.status(now=1.0)["ok"] is True
 
 
 def test_set_detector_is_ignored_by_the_simulated_source() -> None:
@@ -267,6 +267,8 @@ def test_a_failing_detector_is_reported_not_fatal(make_clip) -> None:
     assert status["ok"] is False and "broken" in status["message"]
     # Switching back recovers.
     app.switch_detector(DEFAULT_DETECTOR)
+    for _ in range(LEARN_FRAMES):
+        app.next_detections(now=2.0)
     assert app.next_detections(now=2.0) is not None
     assert app.status(now=2.0)["ok"] is True
 
@@ -347,7 +349,8 @@ def test_relearn_background_command_relearns(caplog) -> None:
         app.handle({"v": 0, "type": "relearn_background"}, now=1.0)
     assert "re-learning" in caplog.text
     assert "learning the empty floor" in app.status(now=1.0)["message"]
-    assert app.next_detections(now=1.0)["detections"] == []
+    # Not an empty list: the game would take it as everyone having left.
+    assert app.next_detections(now=1.0) is None
 
 
 def test_relearn_with_a_detector_that_learns_nothing_is_logged(caplog) -> None:
@@ -437,6 +440,34 @@ def test_explain_frames_follow_the_view_and_the_rate() -> None:
 
     app.handle({"v": 0, "type": "set_explain_view", "enabled": False}, now=108.0)
     assert run_for(app, seconds=2, start=108.0) == []
+
+
+def test_the_preview_is_the_real_picture_and_the_wall_keeps_its_setting() -> None:
+    app = learned_app()
+    app.handle(with_settings(live_image="hidden"), now=100.0)
+    app.handle({"v": 0, "type": "set_preview", "enabled": True}, now=100.0)
+    app.next_detections(100.0)
+    assert app.next_explain_frame(100.0) is None, "previewing sends nothing to the wall"
+    preview = app.next_preview_frame(100.0)
+    assert is_valid(preview) and preview["type"] == "preview_frame"
+    assert decode(preview)[2, 2].min() > 150, "the light grey floor can be seen"
+    assert app.next_preview_frame(100.01) is None, "at the picture rate"
+
+    app.handle({"v": 0, "type": "set_explain_view", "enabled": True}, now=101.0)
+    app.next_detections(101.0)
+    assert decode(app.next_explain_frame(101.0))[2, 2].max() < 100, "still hidden on the wall"
+    assert app.next_preview_frame(101.0) is not None
+
+
+def test_the_frame_is_forgotten_once_neither_picture_is_wanted() -> None:
+    app = learned_app()
+    app.set_preview(True)
+    app.set_explain_view(True)
+    app.next_detections(100.0)
+    app.set_explain_view(False)
+    assert app._latest_frame is not None
+    app.set_preview(False)
+    assert app._latest_frame is None
 
 
 class LeakyDetector(Detector):

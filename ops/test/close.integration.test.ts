@@ -3,10 +3,12 @@
 // signals, both work on every OS.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PORT_TAKEN_EXIT_CODE } from "../src/port.ts";
 
 const script = (name: string) => fileURLToPath(new URL(`../src/${name}`, import.meta.url));
 
@@ -51,6 +53,20 @@ describe("closing the exhibit", () => {
     expect(log("supervisor")).toContain("Closed from the panel, shutting down");
     expect(log("supervisor")).toContain("Everything stopped");
     await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+  }, 45_000);
+
+  it("refuses to start beside another copy on the same port", async () => {
+    const other = createServer().listen(0, "127.0.0.1");
+    await new Promise((resolve) => other.on("listening", resolve));
+    const { port } = other.address() as AddressInfo;
+    const dataDir = mkdtempSync(join(tmpdir(), "ops-taken-"));
+    const env = { ...process.env, DATA_DIR: dataDir, PORT: String(port), HOST: "127.0.0.1" };
+    // Not 0: start.cmd has to know it didn't start.
+    expect(await run("main.ts", ["--no-browser"], env)).toBe(PORT_TAKEN_EXIT_CODE);
+    other.close();
+    const log = readFileSync(join(dataDir, "logs", "supervisor.log"), "utf8");
+    expect(log).toContain("Another program is already using");
+    expect(log).not.toContain("Started (pid");
   }, 45_000);
 
   it("ignores a second start, and closes with close.ts", async () => {

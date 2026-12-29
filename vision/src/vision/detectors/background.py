@@ -100,8 +100,12 @@ class BackgroundDetector(Detector):
         # For each pixel, when it last changed or was not part of a blob.
         self._changed_at: np.ndarray | None = None
 
+    @property
+    def learning(self) -> bool:
+        return self.background is None
+
     def status_note(self) -> str | None:
-        if self.background is None:
+        if self.learning:
             return f"learning the empty floor ({self._learned_frames} of {LEARN_FRAMES} frames)"
         return None
 

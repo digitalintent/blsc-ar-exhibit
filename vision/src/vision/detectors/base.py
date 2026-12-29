@@ -68,6 +68,15 @@ class Detector(ABC):
         """
         return False
 
+    @property
+    def learning(self) -> bool:
+        """True while this detector can't find anyone yet, because it is still learning.
+
+        Vision then sends no detections. An empty list would say the floor is
+        empty, and the game would end for the people standing on it.
+        """
+        return False
+
     def status_note(self) -> str | None:
         """Something staff should know about this detector right now, or None.
 

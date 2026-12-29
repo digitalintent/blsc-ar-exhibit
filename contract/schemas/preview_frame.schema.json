@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/preview_frame.schema.json",
+  "title": "preview_frame",
+  "description": "A small camera picture with what the detector found marked on it, for staff setting up (SPEC.md P-14). Always the real picture: the live-image setting (PR-4) is about what visitors see. Sent only while a panel previews. Never written to disk. Vision → panels that have logged in and asked for a preview, and never the game.",
+  "type": "object",
+  "required": ["v", "type", "t", "detector", "frame", "format", "image"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "preview_frame"
+    },
+    "t": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "detector": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "frame": {
+      "description": "Size of the encoded image in pixels (usually downscaled from the camera frame).",
+      "$ref": "common.schema.json#/$defs/frameSize"
+    },
+    "format": {
+      "enum": ["jpeg"]
+    },
+    "image": {
+      "description": "The encoded image, base64.",
+      "type": "string",
+      "contentEncoding": "base64",
+      "minLength": 1
+    }
+  }
+}

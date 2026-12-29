@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_preview.schema.json",
+  "title": "set_preview",
+  "description": "Start or stop sending camera pictures (preview_frame) to the panel that asks, without showing them on the wall (P-14). Panel → server. It ends when that panel disconnects. The server also sends it to vision: enabled there means at least one panel is previewing.",
+  "type": "object",
+  "required": ["v", "type", "enabled"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/version" },
+    "type": { "const": "set_preview" },
+    "enabled": { "type": "boolean" }
+  }
+}

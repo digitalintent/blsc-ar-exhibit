@@ -99,7 +99,7 @@ Every message type is defined as a JSON Schema in the `contract/` folder, togeth
 - Detections have no stable identity between messages. Consumers MUST NOT rely on one.
 
 ### C-4 Control messages (MVP)
-At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle camera view, component status / heartbeat, go to the lobby, end the current game (P-9), close the exhibit (P-12), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
+At minimum: set active mode, reset or restart current mode, set active detector, request calibration corners, corners result, toggle camera view, camera preview on a panel (P-14), component status / heartbeat, go to the lobby, end the current game (P-9), close the exhibit (P-12), operator panel login (P-6), exhibit settings (C-4b) and error replies from the server. Exact shapes are defined as JSON Schemas in `contract/` (C-2a).
 
 ### C-4b Settings (MVP)
 Settings that staff can change from the operator panel are one set of values defined in `contract/`, with defaults in `contract/defaults/settings.json`. At minimum: the live camera image setting (PR-4), the floor size in metres (G-1), the floor rotation (G-1), the tape colour (V-7), the explain frame rate (C-4a), which part of a person is tracked (V-4), the camera (V-1), the locked mode (SH-10), whether the tutorial runs (SH-3), whether visitors choose by standing in circles (SH-4), the sound and its volume (SH-19a) and the background detector thresholds (V-4).
@@ -125,8 +125,8 @@ The camera view (G-9) needs the image from a detector's `explain()` method, and 
 
 - Vision sends explain frames only while something shows them: the camera view is on, or the game reports in `status` that it needs them (`explain_frames_wanted`), as it does during How it works. The server combines the two and tells vision with `set_explain_view`. Only a game page on the exhibit computer can ask, and when it goes away the request ends.
 - They are downscaled and sent at a low, configurable rate (default 5 per second) to keep load down on modest hardware.
-- The live-image setting (PR-4: raw, blurred, mask only, or not shown) is applied by vision **before** the image is encoded, so a raw frame never leaves the vision process unless that setting allows it.
-- The server relays explain frames only to the game page on the exhibit computer and to operator panel clients that have passed the password check (P-6). It never writes them to disk (PR-2).
+- The live-image setting (PR-4: raw, blurred, mask only, or not shown) is applied by vision **before** the image is encoded, so a raw frame never reaches the game or the wall unless that setting allows it. The staff preview (P-14) is the one exception: a separate `preview_frame` message that is always the real picture.
+- The server relays explain frames only to the game page on the exhibit computer, and preview frames only to operator panels that have passed the password check (P-6) and are previewing (P-14). It never writes them to disk (PR-2).
 - The server remembers whether the camera view is on and tells the game when it connects. It tells vision whether pictures are needed. So either can restart while it's on. After a server restart it is off.
 
 ### C-5 Rate (MVP)
@@ -136,11 +136,11 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 
 ### 7.1 Vision
 
-- **V-1 (MVP)** Capture frames from a USB camera selected by configuration (device index or name, resolution). Staff can change the camera while the exhibit runs (P-13). A chosen camera is found by its name, since numbers change when cameras are plugged in or out. If it isn't plugged in, vision says so and keeps looking, and never uses another one instead.
+- **V-1 (MVP)** Capture frames from a USB camera selected by configuration (device index or name, resolution). Staff can change the camera while the exhibit runs (P-13). A chosen camera is found by its name, since numbers change when cameras are plugged in or out. If it isn't plugged in, vision says so and keeps looking, and never uses another one instead. Choosing the camera already in use changes nothing and doesn't interrupt the game.
 - **V-2 (MVP)** Lock exposure, focus and white balance in software where the camera driver allows it. Report through status when it does not.
 - **V-3 (MVP)** Detectors implement one common interface: a name, a `detect(frame)` method returning detections, and an `explain(frame, detections)` method returning an image that shows how that detector sees the scene.
 - **V-4 (MVP)** Background subtraction detector: learns the empty floor, finds regions that differ, groups them into blobs, reports each blob as a `person` detection. A setting chooses which point of the blob is reported: its middle, for a camera looking straight down, or its lowest part (the feet), for a camera at an angle. Thresholds and minimum blob size are configurable.
-- **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor).
+- **V-5 (MVP)** Re-learn the background on command (for example after lighting changes or objects are left on the floor). While a detector is learning, vision sends no `detections`: an empty list means nobody is there, which it can't know yet. Status says the camera is starting (`camera_starting`).
 - **V-6 (MVP)** Switch the active detector at runtime on command, without restarting the game.
 - **V-7 (MVP)** Find the four tape corners in the current frame on request and return them in normalized image coordinates. If four patches of tape are seen but some are small or unclear, return a best guess with a warning for staff to check. If all four can't be found, say why. In both cases report the tape that was seen, so staff can tell which corner needs fixing. Tape colour is configurable.
 - **V-8 (MVP)** Accept a recorded video file as the frame source in place of a camera, for development and tests.
@@ -171,7 +171,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 ### 7.4 Operator panel
 
 - **P-1 (MVP)** Works on a phone browser on the staff network.
-- **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the camera view.
+- **P-2 (MVP)** Switch mode, reset or restart the current mode, toggle the camera view on the wall.
 - **P-3 (MVP)** Switch the active detector and trigger a background re-learn.
 - **P-4 (MVP)** Recalibrate: trigger automatic corner detection, show the result and accept or reject it. If it fails or is a best guess, show the tape that was seen on the camera picture.
 - **P-5 (MVP)** Show component status (vision, game, camera connected, current detector, detection rate).
@@ -180,6 +180,7 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **P-10 (MVP)** Two views in one page. **Today**, the default, is for any staff member: what is showing now in plain words, start, restart or end a game, go to the lobby, lock to one game, mute the sound or change its volume (SH-19a), and the camera view. **Setup** is for whoever installs the exhibit, and holds: the camera (P-13), camera picture and corners, floor size and rotation, finding people, tape colour, the picture shown and its rate, the tutorial and floor choosing switches, and starting Dots to check that markers line up with people. Dots is not listed among the games. Problems are visible in both views. The views are layout only: both are behind the password (P-6).
 - **P-12 (MVP)** Close the exhibit: Today has a button that closes everything, camera included, after a second click to confirm. Staff can also close it from the exhibit computer if the panel can't be reached (R-7).
 - **P-13 (MVP)** Choose the camera from a list of the ones plugged in, by name, on the panel's Setup view and in the Windows installer. Both set the same setting. A new installation asks for a choice; an update keeps the current camera unless another is picked.
+- **P-14 (MVP)** Preview the camera in Setup, on that panel only (`set_preview`). It is separate from the camera view on the wall (G-9): neither switches the other, and it works without the game running. It ends when staff stop it, leave Setup or log out, or the panel disconnects. It always shows the real camera picture, whatever visitors see (PR-4), because staff need it to line up the camera and the tape. It goes to no other panel, and never to the game.
 - **P-11 (MVP)** Today turns the health of the server, game, vision and camera into plain advice on what to do.
 - A button is offered only when it would do something: restart during a game's intro or while playing, end while playing. A game counts as showing only then, so choosing the last game played from the lobby starts it again.
 - **P-7 (Later)** Live view: low-frame-rate snapshots of the game screen and the camera view.
@@ -190,13 +191,13 @@ Vision sends detections at the camera's processing rate. The game MUST tolerate 
 - **PR-1 (MVP)** All video is processed on the workstation. No frame or video is sent off the machine.
 - **PR-2 (MVP)** No frame is written to disk in normal operation. Frames exist in memory only for as long as processing needs them.
 - **PR-3 (MVP)** Video recording for tuning is a separate, explicit developer tool. It is never active in normal operation and is only used on staff-only footage with consent. No children in recordings.
-- **PR-4 (MVP)** How the live camera image appears in the camera view (raw, blurred, mask only, or not shown) is a configuration setting. The default is decided with BLSC and matched by the signage.
+- **PR-4 (MVP)** How the live camera image appears in the camera view (raw, blurred, mask only, or not shown) is a configuration setting. It covers what visitors see, not the staff preview (P-14). The default is decided with BLSC and matched by the signage.
 - **PR-5 (MVP)** Signage explains in plain language that video goes into the computer, is processed there to run the game, and is not stored or sent anywhere.
 
 ### 7.6 Reliability and operations
 
 - **R-1 (MVP)** Staff start the exhibit by hand, with one double-click, and it opens the game fullscreen on the projector output (browser kiosk mode). It does not start with the computer, which BLSC also uses for other things.
-- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering.
+- **R-2 (MVP)** Each component restarts automatically after a crash, independently of the others. That includes failures that leave a process running: the kiosk browser is restarted if the game page goes missing, and vision exits to be restarted if the camera driver stops answering. If another copy already uses the port, the exhibit doesn't start and says why.
 - **R-7 (MVP)** Only one copy of the exhibit runs at a time: starting it again while it runs does nothing. It can be closed from the workstation without the panel or the server.
 - **R-3 (MVP)** Runs unattended through a full opening day without staff intervention.
 - **R-4 (Later)** Passes a multi-day unattended run before handover to BLSC.

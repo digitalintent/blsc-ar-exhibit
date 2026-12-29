@@ -194,6 +194,7 @@ class CameraSource:
         self._list_cameras = list_cameras
         self._choice: dict | None = None  # what staff chose
         self._choice_changed = False
+        self._open_name: str | None = None  # what the open camera is called, if known
         self.requested_size = size
         self.warmup_seconds = warmup_seconds
         self.lock = lock
@@ -236,11 +237,13 @@ class CameraSource:
         if self._started:
             return
         self._started = True
-        # Open the camera here, on the calling thread, before the reading
-        # thread starts. On macOS the camera permission prompt can only appear
-        # when the camera is first opened from the main thread.
         self._choice_changed = False
-        self._open()
+        # The reading thread opens the camera, so a slow driver holds nothing
+        # up and a stuck one is noticed (`hung`). Except on macOS, where the
+        # camera permission prompt can only appear when the camera is first
+        # opened from the main thread.
+        if not self._background or sys.platform == "darwin":
+            self._open()
         if self._background:
             self._thread = threading.Thread(target=self._run, name="camera", daemon=True)
             self._thread.start()
@@ -275,11 +278,17 @@ class CameraSource:
         """Why the camera can't deliver pictures right now, or None."""
         if self._problem is not None:
             return self._problem
-        if self._capture is not None and self._clock() - self._last_read_at > STALLED_SECONDS:
+        # Locking the controls can take longer than this, so not while starting.
+        if self._settled and self._clock() - self._last_read_at > STALLED_SECONDS:
             return (
                 f"Camera {self.index} has not sent a picture for over {STALLED_SECONDS:g} seconds."
             )
         return None
+
+    @property
+    def starting(self) -> bool:
+        """True while the camera is being opened, warming up or having its controls locked."""
+        return self._problem is None and not self._settled
 
     @property
     def frame_size(self) -> tuple[int, int] | None:
@@ -342,8 +351,10 @@ class CameraSource:
         """
         if self._choice_changed:
             self._choice_changed = False
-            self._forget_camera()
-            self._next_open_at = self._clock()
+            if not self._already_open(self._choice):
+                self._forget_camera()
+                self._set_problem(None)  # it was about the other camera
+                self._next_open_at = self._clock()
         if self._capture is None:
             wait = self._next_open_at - self._clock()
             if wait > 0:
@@ -377,12 +388,28 @@ class CameraSource:
             self._latest_number += 1
         return 0.0
 
+    def _already_open(self, choice: dict | None) -> bool:
+        """Whether the choice is the camera in use, so there's nothing to switch.
+
+        Opening a camera again takes many seconds and interrupts the game. Goes
+        by the name it had when opened, as numbers can change since.
+        """
+        if self._capture is None:
+            return False
+        if choice is None:
+            return self.index == self._default_index
+        if self._open_name != choice["name"]:
+            return False
+        twins = [c for c in self._list_cameras() if c["name"] == choice["name"]]
+        return len(twins) == 1 or self.index == choice["index"]
+
     def _open(self) -> None:
         choice = self._choice
+        cameras = self._list_cameras()
         if choice is None:
             self.index = self._default_index
         else:
-            index = find_camera(choice, self._list_cameras())
+            index = find_camera(choice, cameras)
             if index is None:
                 self._set_problem(
                     f"The chosen camera, {choice['name']}, isn't plugged in. "
@@ -406,6 +433,7 @@ class CameraSource:
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         self._capture = capture
+        self._open_name = next((c["name"] for c in cameras if c["index"] == self.index), None)
         self.session += 1
         self._opened_at = self._last_read_at = self._clock()
         self._failed_reads = 0

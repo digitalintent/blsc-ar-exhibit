@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -47,6 +47,7 @@ const EXPLAIN_FRAME = {
 let hub: Hub;
 let store: ConfigStore;
 let logs: string[];
+let dataDir: string;
 
 function connectAs(component: string, { onThisComputer = true } = {}): FakeConnection {
   const connection = new FakeConnection();
@@ -57,7 +58,8 @@ function connectAs(component: string, { onThisComputer = true } = {}): FakeConne
 }
 
 beforeEach(() => {
-  store = new ConfigStore(join(mkdtempSync(join(tmpdir(), "hub-")), "config.json"));
+  dataDir = mkdtempSync(join(tmpdir(), "hub-"));
+  store = new ConfigStore(join(dataDir, "config.json"));
   logs = [];
   hub = new Hub(store, {
     password: PASSWORD,
@@ -73,6 +75,26 @@ function loggedInPanel(): FakeConnection {
   panel.received = [];
   return panel;
 }
+
+describe("when the settings can't be written to disk", () => {
+  it("keeps running with the change, and tells staff", () => {
+    const panel = loggedInPanel();
+    const vision = connectAs("vision");
+    // A folder where the file should be: nothing can replace or write it.
+    mkdirSync(join(dataDir, "config.json"));
+    const settings = { explain_rate: 10 };
+    hub.receive(panel, JSON.stringify({ v: 0, type: "update_settings", settings }));
+    expect(panel.received).toContainEqual(
+      expect.objectContaining({ type: "error", message: expect.stringContaining("disk") }),
+    );
+    expect(vision.received).toContainEqual(
+      expect.objectContaining({
+        type: "settings",
+        settings: expect.objectContaining({ explain_rate: 10 }),
+      }),
+    );
+  });
+});
 
 describe("closing the exhibit (SPEC.md P-12)", () => {
   const CLOSE = JSON.stringify({ v: 0, type: "close_exhibit" });
@@ -155,18 +177,26 @@ describe("relaying", () => {
     );
   });
 
-  it("sends explain frames to the game and logged-in panels only (SPEC.md P-6)", () => {
+  it("sends the game its pictures, and previewing panels theirs (SPEC.md P-6, P-14)", () => {
     const vision = connectAs("vision");
     const game = connectAs("game");
     const stranger = connectAs("panel");
     const staff = loggedInPanel();
+    const notLooking = loggedInPanel();
+    hub.receive(staff, JSON.stringify({ v: 0, type: "set_preview", enabled: true }));
+    game.received = [];
+    staff.received = [];
+    notLooking.received = [];
     stranger.received = []; // the second panel joining sends a connections update
 
     hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    hub.receive(vision, JSON.stringify({ ...EXPLAIN_FRAME, type: "preview_frame" }));
 
+    // The preview is always the real picture, so the wall must never get it.
     expect(game.types()).toEqual(["explain_frame"]);
-    expect(staff.types()).toEqual(["explain_frame"]);
+    expect(staff.types()).toEqual(["preview_frame"]);
     expect(stranger.types()).toEqual([]);
+    expect(notLooking.types()).toEqual([]);
   });
 
   it("drops invalid messages without crashing, logs why and tells the sender", () => {
@@ -315,6 +345,7 @@ describe("panel login (SPEC.md P-6)", () => {
     { type: "request_corners" },
     { type: "set_calibration", corners: CORNERS },
     { type: "set_explain_view", enabled: true },
+    { type: "set_preview", enabled: true },
     { type: "update_settings", settings: { live_image: "raw" } },
   ];
 
@@ -357,7 +388,7 @@ describe("panel login (SPEC.md P-6)", () => {
     ]);
 
     panel.received = [];
-    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    hub.receive(vision, JSON.stringify({ ...EXPLAIN_FRAME, type: "preview_frame" }));
     expect(panel.types()).toEqual([]);
   });
 
@@ -374,7 +405,7 @@ describe("panel login (SPEC.md P-6)", () => {
     const panel = loggedInPanel();
     hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: "oops" }));
     panel.received = [];
-    hub.receive(vision, JSON.stringify(EXPLAIN_FRAME));
+    hub.receive(vision, JSON.stringify({ ...EXPLAIN_FRAME, type: "preview_frame" }));
     expect(panel.types()).toEqual([]);
   });
 
@@ -521,6 +552,38 @@ describe("pictures for a mode (SPEC.md C-4a)", () => {
     expect(told(vision)).toEqual([true]);
     hub.receive(game, status(false));
     expect(told(vision)).toEqual([true, false]);
+  });
+
+  const preview = (enabled: boolean) => JSON.stringify({ v: 0, type: "set_preview", enabled });
+  const previews = (connection: FakeConnection) =>
+    connection.received.flatMap((m) => (m.type === "set_preview" ? [m.enabled] : []));
+
+  it("previews on a panel without the game hearing about it (SPEC.md P-14)", () => {
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    const panel = loggedInPanel();
+    hub.receive(panel, preview(true));
+    expect(vision.received).toEqual([{ v: 0, type: "set_preview", enabled: true }]);
+    expect(game.received).toEqual([]);
+    hub.receive(panel, view(true)); // and on the wall as well
+    hub.receive(panel, preview(false));
+    expect(told(vision)).toEqual([true]);
+    expect(previews(vision)).toEqual([true, false]);
+  });
+
+  it("previews until the last panel stops or goes away", () => {
+    const vision = connectAs("vision");
+    const [first, second] = [loggedInPanel(), loggedInPanel()];
+    hub.receive(first, preview(true));
+    hub.receive(second, preview(true));
+    hub.receive(first, preview(false));
+    expect(previews(vision)).toEqual([true]);
+    const restarted = new FakeConnection();
+    hub.addClient(restarted);
+    hub.receive(restarted, JSON.stringify({ v: 0, type: "hello", component: "vision" }));
+    expect(previews(restarted)).toEqual([true]);
+    hub.removeClient(second);
+    expect(previews(vision)).toEqual([true, false]);
   });
 
   it("tells vision when it reconnects, and stops when the game page goes away", () => {

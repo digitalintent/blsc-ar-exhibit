@@ -74,6 +74,17 @@ describe("advice", () => {
     expect(problemsIn(exhibit({}, { ok: false }))[0]).toContain("game reports a problem");
   });
 
+  it("asks for patience, not a restart, while the camera starts", () => {
+    const starting = exhibit(
+      { camera_starting: true, camera_controls_locked: false, detection_rate: 0 },
+      { shell_state: "camera_lost" },
+    );
+    const found = advice(true, starting);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.problem).toContain("starting");
+    expect(found[0]!.action).not.toContain("close the arcade");
+  });
+
   it("always says what to do", () => {
     const broken = exhibit({ ok: false, camera_connected: false }, { ok: false });
     for (const { action } of advice(true, broken)) expect(action).not.toBe("");

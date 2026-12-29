@@ -40,6 +40,7 @@ export interface ContractMessages {
   explain_frame: ExplainFrame;
   go_to_lobby: GoToLobby;
   hello: Hello;
+  preview_frame: PreviewFrame;
   relearn_background: RelearnBackground;
   request_corners: RequestCorners;
   reset_mode: ResetMode;
@@ -47,6 +48,7 @@ export interface ContractMessages {
   set_detector: SetDetector;
   set_explain_view: SetExplainView;
   set_mode: SetMode;
+  set_preview: SetPreview;
   settings: Settings;
   status: Status;
   update_settings: UpdateSettings;
@@ -146,6 +148,10 @@ export interface Status {
    * Vision only. Whether the frame source (camera or clip) is delivering frames.
    */
   camera_connected?: boolean;
+  /**
+   * Vision only. True while the camera is opening, warming up or learning the empty floor, so nobody can be found yet. This is normal and ends by itself. Left out when vision isn't using a camera.
+   */
+  camera_starting?: boolean;
   /**
    * Vision only. Whether exposure, focus and white balance could be locked (V-2).
    */
@@ -319,7 +325,7 @@ export interface ErrorMessage {
   rejected_type?: string;
 }
 /**
- * A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.
+ * A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game. Panels get preview_frame instead.
  */
 export interface ExplainFrame {
   /**
@@ -369,6 +375,30 @@ export interface Hello {
    * Optional human-readable name, e.g. 'bots' or 'staff phone'.
    */
   name?: string;
+}
+/**
+ * A small camera picture with what the detector found marked on it, for staff setting up (SPEC.md P-14). Always the real picture: the live-image setting (PR-4) is about what visitors see. Sent only while a panel previews. Never written to disk. Vision → panels that have logged in and asked for a preview, and never the game.
+ */
+export interface PreviewFrame {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "preview_frame";
+  /**
+   * Seconds since the Unix epoch, with fractions.
+   */
+  t: number;
+  /**
+   * A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.
+   */
+  detector: string;
+  frame: FrameSize;
+  format: "jpeg";
+  /**
+   * The encoded image, base64.
+   */
+  image: string;
 }
 /**
  * Re-learn the empty floor, e.g. after a lighting change or an object left on the floor (V-5, P-3). The floor should be empty when this is sent. Panel → vision.
@@ -449,6 +479,17 @@ export interface SetMode {
    * A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.
    */
   mode: string;
+}
+/**
+ * Start or stop sending camera pictures (preview_frame) to the panel that asks, without showing them on the wall (P-14). Panel → server. It ends when that panel disconnects. The server also sends it to vision: enabled there means at least one panel is previewing.
+ */
+export interface SetPreview {
+  /**
+   * Contract version (SPEC.md C-2). Changes within a version are additive only.
+   */
+  v: 0;
+  type: "set_preview";
+  enabled: boolean;
 }
 /**
  * The current exhibit settings, all of them. The server sends this to every component when it connects and to everyone after any change (SPEC.md S-3). Server → all.

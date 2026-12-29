@@ -2,6 +2,26 @@
 
 Choices that aren't obvious from the code or `SPEC.md`, and why we made them. Newest first. Each entry gives the date, the decision, the reason and the issue or PR it came from. If a decision is reversed, add a new entry rather than editing the old one.
 
+## 2026-12-28: Camera restarts, and closing
+
+**Vision sends no detections while it learns the empty floor.** It used to send empty lists. After any camera restart the game took those as "the camera is back and everyone has left", and threw away the game being played. Silence means "can't tell", so the game waits. Re-learning during a game now pauses it for a second or two.
+
+**Choosing the camera already in use doesn't open it again.** On a new installation the first choice is often the camera already running, and opening one takes 10 to 20 s. It's compared by the name it had when opened, since numbers can shift.
+
+**The camera opens on its own thread, except on macOS,** so a driver that hangs while opening is noticed like any other hang. macOS shows its permission prompt only from the main thread.
+
+**Status has `camera_starting`.** Without it the panel told staff to restart the arcade during an ordinary camera change.
+
+**The settings file can fail to save without stopping the server.** Windows won't replace a file that another program is reading, and that crashed the server. It now writes into the file instead, and if that fails too, carries on and tells staff.
+
+**The exhibit won't start beside another copy on its port.** The kiosk showed the other copy's game, and neither way of closing could reach it. We check by connecting: Windows allows 0.0.0.0 and 127.0.0.1 to be taken separately, so trying to listen isn't proof.
+
+**The camera preview and the camera view are separate switches.** Reed's call: staff setting up need the picture without putting it in front of visitors. The preview belongs to one panel's connection, so it can't be left on by mistake, and another panel doesn't get pictures it didn't ask for.
+
+**The preview always shows the real camera picture.** Reed's call: with the default, `mask`, staff couldn't see the tape they were lining up. The cost is that a staff device can show recognisable people while the wall shows only shapes. It's limited to logged-in panels that ask, on the staff network, and is never stored. It has its own message, `preview_frame`, so the wall can't get it by mistake.
+
+**The panel says "Show the camera view on the wall", not "Turn camera view on",** which sounded like switching the camera itself on and off.
+
 ## 2026-12-29: Choosing the camera
 
 **The camera is a setting, chosen by name in the installer or on the panel.** Before, it was a number in `VISION_ARGS`, and the default, 0, is usually a laptop's webcam. Both places now write the same `camera` setting, so the last choice wins. `--camera` still sets the one used until someone chooses.

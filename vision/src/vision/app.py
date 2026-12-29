@@ -10,7 +10,8 @@ directly, so `pnpm dev` can show moving dots without a camera or a clip.
 
 While something shows it (the camera view or the How it works tour), vision
 also sends a small explain image a few times a second (see `explain.py`), with
-the live image setting applied.
+the live image setting applied. While staff preview the camera on the panel, it
+also sends the real picture, for them alone.
 When staff ask for the tape corners, vision looks for them in the next frame
 (see `corners.py`).
 
@@ -68,6 +69,7 @@ class VisionApp:
         self.source = source
         self.rate = rate
         self.explain_view = False
+        self.preview = False
         # Exhibit settings (SPEC.md S-3). Defaults until the server sends its own.
         self.settings = default_settings()
         if isinstance(source, SimulatedFloor):
@@ -82,12 +84,13 @@ class VisionApp:
         self.cameras: list[dict] | None = None
         self._sent_times: list[float] = []
         # The latest frame and what was found in it, kept in memory only while
-        # explain images are on, for the next explain image (PR-2).
+        # explain or preview images are on, for the next of them (PR-2).
         self._latest_frame: np.ndarray | None = None
         self._latest_detections: list[dict] = []
         self._latest_frame_size: list[int] = SIMULATED_FRAME
-        self._next_explain_at = 0.0
-        self._explain_problem: str | None = None
+        # For each kind of picture, when the next is due and what went wrong last.
+        self._next_picture_at = {"explain_frame": 0.0, "preview_frame": 0.0}
+        self._picture_problem: str | None = None
         # When staff asked for the tape corners, and the frame to look in.
         self._corners_requested_at: float | None = None
         self._corners_frame: np.ndarray | None = None
@@ -97,8 +100,10 @@ class VisionApp:
         """Process one frame and build a detections message (SPEC.md C-3).
 
         Returns None when there is no frame to report on, for example when the
-        video file is missing. Status says why.
+        video file is missing, and while the detector is still learning the
+        empty floor. Status says why.
         """
+        learning = False
         if isinstance(self.source, SimulatedFloor):
             frame = None
             frame_size = SIMULATED_FRAME
@@ -111,14 +116,20 @@ class VisionApp:
             if self._corners_requested_at is not None:
                 self._corners_frame = frame
             frame_size = [frame.shape[1], frame.shape[0]]
+            # Before and after: this frame can finish the learning, or start it again.
+            detector = self.detectors[self.detector]
+            learning = detector.learning
             found = self._detect(frame)
             if found is None:
                 return None
-        self._sent_times = [t for t in self._sent_times if now - t < 1.0] + [now]
-        if self.explain_view:
+            learning = learning or detector.learning
+        if self.explain_view or self.preview:
             self._latest_frame = frame
             self._latest_detections = found
             self._latest_frame_size = frame_size
+        if learning:
+            return None  # we don't know who is there, which isn't the same as nobody
+        self._sent_times = [t for t in self._sent_times if now - t < 1.0] + [now]
         return message(
             "detections",
             t=now,
@@ -136,35 +147,51 @@ class VisionApp:
         The simulated source has no camera, so its explain image is just the
         markers on a plain background.
         """
-        if not self.explain_view or now < self._next_explain_at:
+        if not self.explain_view:
+            return None
+        return self._next_picture("explain_frame", self.settings["live_image"], now)
+
+    def next_preview_frame(self, now: float) -> dict | None:
+        """Build a preview_frame message if one is due (SPEC.md P-14).
+
+        Always the real camera picture, whatever visitors may see: staff need it
+        to line up the camera and the tape. The server gives it to nobody but
+        panels that have logged in and asked.
+        """
+        if not self.preview:
+            return None
+        return self._next_picture("preview_frame", "raw", now)
+
+    def _next_picture(self, kind: str, live_image: str, now: float) -> dict | None:
+        if now < self._next_picture_at[kind]:
             return None
         if self._latest_frame is None and not isinstance(self.source, SimulatedFloor):
             return None  # no frame yet
         interval = 1 / self.settings["explain_rate"]
         # Schedule against the clock so the rate doesn't drift, but after a
         # pause (or the first time) start afresh rather than catch up.
-        self._next_explain_at += interval
-        if self._next_explain_at <= now:
-            self._next_explain_at = now + interval
+        self._next_picture_at[kind] += interval
+        if self._next_picture_at[kind] <= now:
+            self._next_picture_at[kind] = now + interval
         try:
-            built = self._explain_message(now)
-        # Catch everything: explain images must never stop detection.
+            built = self._picture_message(kind, live_image, now)
+        # Catch everything: pictures must never stop detection.
         except Exception as error:
             problem = f"Could not build an explain image: {error}"
-            if problem != self._explain_problem:
+            if problem != self._picture_problem:
                 log.exception("%s", problem)
-            self._explain_problem = problem
+            self._picture_problem = problem
             return None
-        self._explain_problem = None
+        self._picture_problem = None
         return built
 
-    def _explain_message(self, now: float) -> dict:
+    def _picture_message(self, kind: str, live_image: str, now: float) -> dict:
         frame = self._latest_frame
         mask = None
         if frame is not None:
             mask = self.detectors[self.detector].explain(frame, self._latest_detections)
         image = explain_image(
-            self.settings["live_image"],
+            live_image,
             (self._latest_frame_size[0], self._latest_frame_size[1]),
             self._latest_detections,
             frame=frame,
@@ -172,7 +199,7 @@ class VisionApp:
         )
         height, width = image.shape[:2]
         return message(
-            "explain_frame",
+            kind,
             t=now,
             detector=self.detector,
             frame=[width, height],
@@ -181,12 +208,22 @@ class VisionApp:
         )
 
     def set_explain_view(self, enabled: bool) -> None:
-        """Turn explain frames on or off. Off forgets the latest frame."""
+        """Turn explain frames on or off."""
         self.explain_view = enabled
-        if not enabled:
+        self._next_picture_at["explain_frame"] = 0.0
+        self._forget_unused_frame()
+
+    def set_preview(self, enabled: bool) -> None:
+        """Turn preview frames, for staff, on or off."""
+        self.preview = enabled
+        self._next_picture_at["preview_frame"] = 0.0
+        self._forget_unused_frame()
+
+    def _forget_unused_frame(self) -> None:
+        """Once no pictures are wanted, don't keep the latest frame (PR-2)."""
+        if not self.explain_view and not self.preview:
             self._latest_frame = None
             self._latest_detections = []
-        self._next_explain_at = 0.0
 
     def _check_for_fresh_start(self) -> None:
         """If the source started afresh (a camera plugged back in), re-learn.
@@ -280,6 +317,11 @@ class VisionApp:
         camera_fields = {}
         if controls_locked is not None:  # only cameras have controls
             camera_fields["camera_controls_locked"] = controls_locked
+        if isinstance(self.source, CameraSource):
+            learning = self.detectors[self.detector].learning
+            camera_fields["camera_starting"] = problem is None and (
+                self.source.starting or learning
+            )
         if self.cameras is not None:
             camera_fields["cameras"] = self.cameras
         return message(
@@ -329,6 +371,8 @@ class VisionApp:
         kind = incoming["type"]
         if kind == "set_explain_view":
             self.set_explain_view(incoming["enabled"])
+        elif kind == "set_preview":
+            self.set_preview(incoming["enabled"])
         elif kind == "request_corners":
             return self.request_corners(now)
         elif kind == "set_detector":
@@ -425,6 +469,9 @@ async def _send_detections(app: VisionApp, connection: ClientConnection) -> None
         explain = app.next_explain_frame(time.time())
         if explain is not None:
             await connection.send(json.dumps(explain))
+        preview = app.next_preview_frame(time.time())
+        if preview is not None:
+            await connection.send(json.dumps(preview))
         corners = app.next_corners_result(time.time())
         if corners is not None:
             await connection.send(json.dumps(corners))
