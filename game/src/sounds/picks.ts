@@ -59,5 +59,6 @@ export type SoundName = keyof typeof SOUNDS;
 /** Mode id → the sound for its intro. A mode that isn't here has a silent one. */
 export const INTRO_SOUNDS: Readonly<Record<string, SoundName>> = {
   constellation: "introConstellation",
+  "star-hop": "introConstellation",
   "states-of-matter": "introStates",
 };

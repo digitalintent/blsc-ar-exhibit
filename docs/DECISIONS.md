@@ -523,4 +523,6 @@ The spec didn't say what to do in these cases. These are first choices, easy to 
 
 **Each star has its own bell.** "Star lit" was drafted as five bells in one recording. The game uses the same bells recorded apart (`glass-notes`), one per star, so a full constellation builds a chord.
 
+**Star hop sounds like Constellation**, through the scene they share. The one it leaves out is the swell for "every star covered, hold it", because nobody has to hold anything there.
+
 **Mute and volume are two settings, on the panel's Today view.** Unmuting goes back to the volume it was. Like every setting they need the staff password, even though the rest of Today mostly doesn't. The volume is a share of the computer's own, so set that first.
