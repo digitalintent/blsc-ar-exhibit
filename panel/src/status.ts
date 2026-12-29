@@ -67,9 +67,11 @@ export function healthRows(serverConnected: boolean, view: Overview): Row[] {
   ];
   if (vision?.camera_connected !== undefined) {
     rows.push(
-      vision.camera_connected
-        ? { label: "Camera", value: "OK", state: "ok" }
-        : { label: "Camera", value: "none", state: "problem" },
+      vision.camera_starting
+        ? { label: "Camera", value: "starting…", state: "problem" }
+        : vision.camera_connected
+          ? { label: "Camera", value: "OK", state: "ok" }
+          : { label: "Camera", value: "none", state: "problem" },
     );
   }
   if (vision?.detection_rate !== undefined) {
@@ -82,6 +84,16 @@ export function healthRows(serverConnected: boolean, view: Overview): Row[] {
   return rows;
 }
 
+/** What the camera is doing, in words, beside the camera setting. */
+export function cameraState(serverConnected: boolean, view: Overview): string {
+  const vision = view.vision.status;
+  if (!serverConnected || !vision || vision.cameras === undefined) return "";
+  if (vision.camera_starting) {
+    return "The camera is starting. This can take half a minute. Keep the floor empty.";
+  }
+  return vision.camera_connected ? "The camera is working." : "No picture from the camera.";
+}
+
 /** Anything wrong, in full sentences, for the banner under the top bar. */
 export function problems(serverConnected: boolean, view: Overview): string[] {
   if (!serverConnected) return ["Can't reach the server. Trying again…"];
@@ -92,7 +104,9 @@ export function problems(serverConnected: boolean, view: Overview): string[] {
   ] as const) {
     if (status && !status.ok) found.push(`${name}: ${status.message ?? "problem, no details"}`);
   }
-  if (view.vision.status?.camera_controls_locked === false) {
+  // While the camera starts, its controls haven't been locked yet.
+  const vision = view.vision.status;
+  if (vision?.camera_controls_locked === false && !vision.camera_starting) {
     found.push("The camera's exposure and focus aren't locked, so the picture may drift.");
   }
   return found;
@@ -119,9 +133,11 @@ export function statusRows(view: Overview): Row[] {
   rows.push(
     vision?.camera_connected === undefined
       ? unknown("Camera")
-      : vision.camera_connected
-        ? { label: "Camera", value: "Connected", state: "ok" }
-        : { label: "Camera", value: "NOT connected", state: "problem" },
+      : vision.camera_starting
+        ? { label: "Camera", value: "Starting…", state: "problem" }
+        : vision.camera_connected
+          ? { label: "Camera", value: "Connected", state: "ok" }
+          : { label: "Camera", value: "NOT connected", state: "problem" },
   );
   rows.push(
     vision?.camera_controls_locked === undefined

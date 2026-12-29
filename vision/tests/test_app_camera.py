@@ -59,8 +59,11 @@ def test_unplugged_camera_is_reported_and_the_floor_relearned_when_it_returns() 
     camera = FakeCamera()
     app, source, clock = camera_app(camera)
     for _ in range(LEARN_FRAMES):
-        assert next_frame(app, source) is not None
+        assert app.status(now=1.0)["camera_starting"] is True
+        assert next_frame(app, source) is None, "learning, so it can't say who is there"
+    assert next_frame(app, source) is not None
     assert "learning" not in app.status(now=1.0)["message"]
+    assert app.status(now=1.0)["camera_starting"] is False
 
     camera.plugged_in = False
     for _ in range(FAILED_READS_BEFORE_LOST):
@@ -70,13 +73,14 @@ def test_unplugged_camera_is_reported_and_the_floor_relearned_when_it_returns() 
     assert status["ok"] is False
     assert status["camera_connected"] is False
     assert "stopped sending pictures" in status["message"]
+    assert status["camera_starting"] is False, "it's missing, which needs someone to act"
 
     camera.plugged_in = True
     clock.now += RETRY_SECONDS
     source.step()  # opens it again
     clock.now += 10
     source.step()  # warm-up over
-    assert next_frame(app, source) is not None
+    assert next_frame(app, source) is None
     status = app.status(now=3.0)
     assert status["ok"] is True and status["camera_connected"] is True
     assert "learning the empty floor" in status["message"], "a fresh start re-learns"
@@ -176,6 +180,8 @@ def test_a_corner_finding_error_is_an_answer_not_a_crash(monkeypatch) -> None:
     reply = app.next_corners_result(now=1.0)
     assert reply["corners"] is None and "oops" in reply["message"]
     # Detection carries on.
+    for _ in range(LEARN_FRAMES):
+        next_frame(app, source)
     assert next_frame(app, source) is not None
     source.close()
 
@@ -193,6 +199,8 @@ def test_corners_frame_is_not_kept_after_answering() -> None:
 
 def test_camera_size_is_reported_in_detections() -> None:
     app, source, _ = camera_app(FakeCamera(size=(320, 240)))
+    for _ in range(LEARN_FRAMES):
+        next_frame(app, source)
     detections = next_frame(app, source)
     assert detections["frame"] == [320, 240]
     source.close()

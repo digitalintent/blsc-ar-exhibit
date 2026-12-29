@@ -48,6 +48,8 @@ interface ClientInfo {
   status?: Status;
   /** A panel that has given the right password (SPEC.md P-6). */
   loggedIn: boolean;
+  /** A panel that is showing the camera pictures itself (SPEC.md P-14). */
+  previewing: boolean;
   /** Connected from the exhibit computer itself (see local.ts). */
   onThisComputer: boolean;
 }
@@ -69,6 +71,8 @@ export class Hub {
   private explainView = false;
   /** Whether vision was last told to send pictures. */
   private picturesOn = false;
+  /** Whether vision was last told that a panel is previewing. */
+  private previewOn = false;
 
   constructor(store: ConfigStore, options: HubOptions = {}) {
     this.store = store;
@@ -79,7 +83,12 @@ export class Hub {
   }
 
   addClient(connection: Connection, { onThisComputer = false } = {}): void {
-    this.clients.set(connection, { lastSeen: this.now(), loggedIn: false, onThisComputer });
+    this.clients.set(connection, {
+      lastSeen: this.now(),
+      loggedIn: false,
+      previewing: false,
+      onThisComputer,
+    });
   }
 
   /**
@@ -189,16 +198,20 @@ export class Hub {
         this.logIn(connection, info, message.password);
         break;
       case "update_settings":
-        this.store.updateSettings(message.settings);
+        this.save(connection, () => this.store.updateSettings(message.settings));
         this.log(`Settings changed by ${label(info)}: ${Object.keys(message.settings).join(", ")}`);
         this.sendTo(ALL_COMPONENTS, this.settingsMessage());
         break;
       case "set_calibration":
-        this.store.setCalibration(message.corners);
-        this.log("Calibration saved");
+        this.save(connection, () => this.store.setCalibration(message.corners));
+        this.log("Calibration changed");
         break;
       case "set_explain_view":
         this.explainView = message.enabled;
+        this.updatePictures();
+        break;
+      case "set_preview":
+        info.previewing = message.enabled;
         this.updatePictures();
         break;
       case "close_exhibit":
@@ -208,12 +221,33 @@ export class Hub {
   }
 
   /**
+   * Store a change. If the disk refuses, carry on with it and tell staff: one
+   * unwritable file must not take the whole exhibit down.
+   */
+  private save(connection: Connection, change: () => void): void {
+    try {
+      change();
+    } catch (error) {
+      this.log(`Could not write the settings file: ${String(error)}`);
+      this.reply(connection, "error", {
+        message: "The change works now, but couldn't be written to disk. It's lost on a restart.",
+      });
+    }
+  }
+
+  /**
    * Vision makes explain frames only while something shows them: the camera
    * view, or a mode that needs them, such as how it works (SPEC.md C-4a). Only
    * a game page that may see camera pictures can ask for them. Because this
-   * comes from its status, it ends by itself if the page goes away.
+   * comes from its status, it ends by itself if the page goes away. So does a
+   * panel's preview, which is a separate picture (P-14).
    */
   private updatePictures(): void {
+    const preview = [...this.clients.values()].some((info) => info.loggedIn && info.previewing);
+    if (preview !== this.previewOn) {
+      this.previewOn = preview;
+      this.sendTo(["vision"], createMessage("set_preview", { enabled: preview }));
+    }
     const on =
       this.explainView ||
       [...this.clients.values()].some(
@@ -231,7 +265,8 @@ export class Hub {
   private close(connection: Connection): void {
     if (!this.closeExhibit) {
       this.reply(connection, "error", {
-        message: "The exhibit wasn't started from its shortcut, so the panel can't close it.",
+        message:
+          "This copy of the arcade wasn't started from its shortcut, so the panel can't close it. Close it where it was started.",
         rejected_type: "close_exhibit",
       });
       return;
@@ -252,6 +287,7 @@ export class Hub {
     }
     if (info.component === "vision") {
       this.reply(connection, "set_explain_view", { enabled: this.picturesOn });
+      this.reply(connection, "set_preview", { enabled: this.previewOn });
     }
     if (info.component === "game" && !info.onThisComputer) {
       this.log(`${label(info)} is from another computer or website, so it gets no camera pictures`);
@@ -334,6 +370,7 @@ const LOGGED_COMMANDS: ReadonlySet<MessageType> = new Set([
   "set_detector",
   "relearn_background",
   "set_explain_view",
+  "set_preview",
   "request_corners",
 ]);
 
@@ -344,11 +381,12 @@ function sameStatus(before: Status | undefined, after: Status): boolean {
 }
 
 /**
- * Panels get nothing before the password. Camera images also go to the game
- * page, but only on this computer (SPEC.md P-6).
+ * Panels get nothing before the password, and camera images only while they
+ * preview them (P-14). Camera images also go to the game page, but only on this
+ * computer (SPEC.md P-6).
  */
 function mayReceive(info: ClientInfo, cameraImage: boolean): boolean {
-  if (info.component === "panel") return info.loggedIn;
+  if (info.component === "panel") return info.loggedIn && (!cameraImage || info.previewing);
   return !cameraImage || (info.component === "game" && info.onThisComputer);
 }
 

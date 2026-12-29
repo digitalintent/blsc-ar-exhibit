@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/explain_frame.schema.json",
   "title": "explain_frame",
-  "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.",
+  "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game. Panels get preview_frame instead.",
   "type": "object",
   "required": ["v", "type", "t", "detector", "frame", "format", "image"],
   "properties": {

@@ -1,0 +1,19 @@
+{
+  "v": 0,
+  "type": "status",
+  "t": 1733870000.5,
+  "component": "vision",
+  "ok": true,
+  "camera_connected": true,
+  "cameras": [
+    {
+      "index": 0,
+      "name": "Integrated Webcam"
+    },
+    {
+      "index": 1,
+      "name": "Logitech BRIO"
+    }
+  ],
+  "camera_starting": true
+}

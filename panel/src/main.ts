@@ -58,6 +58,7 @@ import {
   type FieldName,
 } from "./settings.ts";
 import {
+  cameraState,
   healthRows,
   NOTHING_CONNECTED,
   overview,
@@ -105,7 +106,9 @@ let pendingCorners: Corners | undefined;
 let tapeMarks: TapeMark[] = [];
 /** Set while vision is looking for corners. */
 let cornersTimer: ReturnType<typeof setTimeout> | undefined;
-/** The latest camera view picture, as a data URL. Only kept while logged in. */
+/** Whether this panel shows the camera pictures itself (P-14). Not the wall: that's the game's. */
+let previewing = false;
+/** The latest camera picture, as a data URL. Only kept while previewing. */
 let explainUrl: string | undefined;
 let explainFrameSize = DEFAULT_FRAME;
 
@@ -131,6 +134,8 @@ const page = {
   lockedReason: $("locked-reason"),
   volumeNow: $("volume-now"),
   explainSetup: $<HTMLButtonElement>("explain-setup"),
+  cameraState: $("camera-state"),
+  preview: $<HTMLButtonElement>("preview"),
   startCheck: $<HTMLButtonElement>("start-check"),
   stopCheck: $<HTMLButtonElement>("stop-check"),
   gameReason: $("game-reason"),
@@ -154,7 +159,7 @@ const page = {
   loginForm: $<HTMLFormElement>("login-form"),
   password: $<HTMLInputElement>("password"),
   loginMessage: $("login-message"),
-  loggedIn: $("logged-in"),
+  logIn: $<HTMLButtonElement>("log-in"),
   loginState: $("login-state"),
   logout: $<HTMLButtonElement>("logout"),
 };
@@ -214,11 +219,11 @@ function receive(message: Message): void {
     case "connections":
       view = overview(message);
       for (const [kind, request] of requests) if (isDone(request, view)) endRequest(kind);
-      // Don't leave the last picture up once the camera view is off.
-      if (view.game.status?.explain_view === false) explainUrl = undefined;
       break;
     case "auth_result":
       updateLogin({ type: "auth_result", ok: message.ok, message: message.message });
+      // The server forgets a preview when the connection drops.
+      if (previewing && isLoggedIn(login)) client.send(send.setPreview(true));
       break;
     case "settings":
       confirmed = message.settings;
@@ -234,10 +239,10 @@ function receive(message: Message): void {
         ? (message.message ?? "Check the corners sit on the tape, then accept or reject.")
         : `No corners found: ${message.message ?? "no reason given"}`;
       break;
-    case "explain_frame":
+    case "preview_frame":
       // The server only sends these after login. Check anyway (P-6). One may
-      // also arrive just after it was turned off.
-      if (!isLoggedIn(login) || view.game.status?.explain_view === false) return;
+      // also arrive just after the preview was stopped.
+      if (!isLoggedIn(login) || !previewing) return;
       explainUrl = explainImageUrl(message);
       explainFrameSize = message.frame;
       renderPicture(); // several a second, so only the picture is redrawn
@@ -408,11 +413,20 @@ function renderControls(): void {
     button.classList.toggle("current", explainOn && !explain);
     button.textContent =
       explain?.kind === "explain"
-        ? `Turning camera view ${explain.on ? "on" : "off"}…`
-        : `Turn camera view ${explainOn ? "off" : "on"}`;
+        ? `${explain.on ? "Showing" : "Hiding"} the camera view…`
+        : explainOn
+          ? "Hide the camera view"
+          : "Show the camera view on the wall";
   }
 
+  // Turning it off always works, even without vision.
+  page.preview.disabled = !controls.vision.enabled && !previewing;
+  page.preview.classList.toggle("current", previewing);
+  page.preview.setAttribute("aria-pressed", String(previewing));
+  page.preview.textContent = previewing ? "Stop the preview" : "Preview the camera here";
+
   page.visionReason.textContent = controls.vision.reason;
+  setText(page.cameraState, cameraState(ready, view));
   const detector = requests.get("detector");
   renderChoices(
     page.detectors,
@@ -498,7 +512,22 @@ function renderView(): void {
   page.tabToday.toggleAttribute("aria-current", shown === "today");
   page.tabSetup.toggleAttribute("aria-current", shown === "setup");
 }
-window.addEventListener("hashchange", renderView);
+window.addEventListener("hashchange", () => {
+  // The picture is only in Setup, so don't keep it coming while it can't be seen.
+  if (viewFromHash(window.location.hash) !== "setup") setPreviewing(false);
+  render();
+});
+
+function setPreviewing(on: boolean): void {
+  if (on === previewing) return;
+  if (on) {
+    if (!sendMessage(send.setPreview(true))) return;
+  } else {
+    client.send(send.setPreview(false)); // if this can't be sent, the lost connection stopped it
+  }
+  previewing = on;
+  explainUrl = undefined;
+}
 
 function renderCorners(): void {
   page.cornersButtons.hidden = !pendingCorners; // nothing to accept if some are missing
@@ -516,9 +545,9 @@ function renderPicture(): void {
   const marked = pendingCorners !== undefined || tapeMarks.length > 0;
   const empty = marked
     ? "" // the corners are drawn there instead
-    : view.game.status?.explain_view
+    : previewing
       ? "Waiting for a picture…"
-      : "Turn the camera view on to see the picture";
+      : "Preview the camera to see the picture";
   drawPicture(explainUrl, explainUrl ? explainFrameSize : DEFAULT_FRAME, empty);
 }
 
@@ -533,8 +562,9 @@ function renderLogin(): void {
       : "Can't reach the arcade. Check it has been started on its computer, and that this device is on the staff network.",
   );
   renderView();
-  page.loginForm.hidden = login.kind !== "logged-out";
-  page.loggedIn.hidden = login.kind === "logged-out";
+  // Typing can start before the connection is up, but there is nobody to ask yet.
+  page.logIn.disabled = !serverConnected || login.kind === "waiting";
+  page.logIn.textContent = login.kind === "waiting" ? "Logging in…" : "Log in";
   page.loginState.textContent = loginLabel(login);
   page.loginMessage.textContent = login.kind === "logged-out" ? (login.message ?? "") : "";
 }
@@ -669,6 +699,11 @@ for (const button of [page.explainToggle, page.explainSetup]) {
   });
 }
 
+page.preview.addEventListener("click", () => {
+  setPreviewing(!previewing);
+  render();
+});
+
 page.startCheck.addEventListener("click", () => startGame(MARKER_CHECK_MODE));
 page.stopCheck.addEventListener("click", () => ask({ kind: "end" }, send.endGame()));
 
@@ -714,6 +749,7 @@ page.loginForm.addEventListener("submit", (event) => {
 
 page.logout.addEventListener("click", () => {
   updateLogin({ type: "logout" });
+  previewing = false;
   // The server forgets a login when the connection closes, so reconnect.
   // That also stops camera images arriving.
   client.close();

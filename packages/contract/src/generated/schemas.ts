@@ -673,7 +673,7 @@ export const schemas = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/explain_frame.schema.json",
     "title": "explain_frame",
-    "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game, and authenticated panels only.",
+    "description": "A small image showing how the active detector sees the scene, for the how-it-works view (SPEC.md C-4a, G-9). Sent only while the view is on, at a low rate. The live-image privacy setting (PR-4) is applied before encoding. Never written to disk. Vision → game. Panels get preview_frame instead.",
     "type": "object",
     "required": [
       "v",
@@ -758,6 +758,51 @@ export const schemas = {
         "description": "Optional human-readable name, e.g. 'bots' or 'staff phone'.",
         "type": "string",
         "maxLength": 100
+      }
+    }
+  },
+  "preview_frame": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/preview_frame.schema.json",
+    "title": "preview_frame",
+    "description": "A small camera picture with what the detector found marked on it, for staff setting up (SPEC.md P-14). Always the real picture: the live-image setting (PR-4) is about what visitors see. Sent only while a panel previews. Never written to disk. Vision → panels that have logged in and asked for a preview, and never the game.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "t",
+      "detector",
+      "frame",
+      "format",
+      "image"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "preview_frame"
+      },
+      "t": {
+        "$ref": "common.schema.json#/$defs/timestamp"
+      },
+      "detector": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "frame": {
+        "description": "Size of the encoded image in pixels (usually downscaled from the camera frame).",
+        "$ref": "common.schema.json#/$defs/frameSize"
+      },
+      "format": {
+        "enum": [
+          "jpeg"
+        ]
+      },
+      "image": {
+        "description": "The encoded image, base64.",
+        "type": "string",
+        "contentEncoding": "base64",
+        "minLength": 1
       }
     }
   },
@@ -910,6 +955,29 @@ export const schemas = {
       }
     }
   },
+  "set_preview": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/set_preview.schema.json",
+    "title": "set_preview",
+    "description": "Start or stop sending camera pictures (preview_frame) to the panel that asks, without showing them on the wall (P-14). Panel → server. It ends when that panel disconnects. The server also sends it to vision: enabled there means at least one panel is previewing.",
+    "type": "object",
+    "required": [
+      "v",
+      "type",
+      "enabled"
+    ],
+    "properties": {
+      "v": {
+        "$ref": "common.schema.json#/$defs/version"
+      },
+      "type": {
+        "const": "set_preview"
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    }
+  },
   "settings": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://github.com/digitalintent/blsc-ar-exhibit/contract/settings.schema.json",
@@ -970,6 +1038,10 @@ export const schemas = {
       },
       "camera_connected": {
         "description": "Vision only. Whether the frame source (camera or clip) is delivering frames.",
+        "type": "boolean"
+      },
+      "camera_starting": {
+        "description": "Vision only. True while the camera is opening, warming up or learning the empty floor, so nobody can be found yet. This is normal and ends by itself. Left out when vision isn't using a camera.",
         "type": "boolean"
       },
       "camera_controls_locked": {

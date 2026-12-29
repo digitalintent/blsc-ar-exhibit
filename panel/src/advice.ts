@@ -56,6 +56,11 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
       problem: "Vision has trouble finding people (see the message at the top).",
       action: `Close the arcade and start it again. ${INSTALLER}`,
     });
+  } else if (vision?.camera_starting) {
+    found.push({
+      problem: "The camera is starting, so nobody can be seen yet.",
+      action: "Wait up to half a minute. Keep the floor empty meanwhile if you can.",
+    });
   } else if (vision?.detection_rate === 0) {
     found.push({
       problem: "Vision is running but sending nothing.",
@@ -69,7 +74,7 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
   if (!visionProblem && game?.shell_state === "camera_lost") {
     found.push({ problem: "The game has stopped hearing from vision.", action: RESTART });
   }
-  if (vision?.camera_controls_locked === false) {
+  if (vision?.camera_controls_locked === false && !vision.camera_starting) {
     found.push({
       problem: "The camera may change its own brightness or focus.",
       action: `The exhibit still runs. ${INSTALLER}`,

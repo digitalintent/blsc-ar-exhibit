@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMessage, type Connections, type Status } from "@blsc/contract";
 import {
+  cameraState,
   healthRows,
   NOTHING_CONNECTED,
   overview,
@@ -43,6 +44,41 @@ describe("overview", () => {
       game: { connected: true },
       others: ["tool (bots)"],
     });
+  });
+});
+
+describe("the camera while it starts", () => {
+  const seen = (fields: Partial<Status>) =>
+    overview(
+      connections([
+        {
+          component: "vision",
+          connected: true,
+          status: status({
+            component: "vision",
+            cameras: [],
+            camera_connected: true,
+            camera_controls_locked: false,
+            ...fields,
+          }),
+        },
+      ]),
+    );
+
+  it("says so instead of OK, and doesn't complain about the controls yet", () => {
+    const starting = seen({ camera_starting: true });
+    expect(row(healthRows(true, starting), "Camera")?.value).toBe("starting…");
+    expect(row(statusRows(starting), "Camera")?.value).toBe("Starting…");
+    expect(problems(true, starting)).toEqual([]);
+    expect(problems(true, seen({ camera_starting: false }))).toHaveLength(1);
+  });
+
+  it("is described beside the setting, if there is a camera to choose", () => {
+    expect(cameraState(true, seen({ camera_starting: true }))).toContain("starting");
+    expect(cameraState(true, seen({}))).toContain("working");
+    expect(cameraState(true, seen({ camera_connected: false }))).toContain("No picture");
+    expect(cameraState(true, NOTHING_CONNECTED)).toBe("");
+    expect(cameraState(false, seen({}))).toBe("");
   });
 });
 

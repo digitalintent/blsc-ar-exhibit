@@ -5,7 +5,7 @@
  * Corners are normalized camera coordinates (0 to 1, origin top left). The
  * preview scales them to a box with the camera frame's shape.
  */
-import type { Corners, ExplainFrame, FrameSize, TapeMark } from "@blsc/contract";
+import type { Corners, FrameSize, PreviewFrame, TapeMark } from "@blsc/contract";
 
 /** The preview's shape when no explain frame says otherwise: a 16:9 camera. */
 export const DEFAULT_FRAME: FrameSize = [1280, 720];
@@ -101,11 +101,11 @@ export function previewSize(frame: FrameSize): { width: number; height: number }
 }
 
 /**
- * The explain frame as a data URL for an <img> or SVG <image>. A data URL
+ * The preview frame as a data URL for an <img> or SVG <image>. A data URL
  * with an image type can't run code, and checking the base64 alphabet makes
  * sure nothing else is smuggled into the URL. Returns undefined if invalid.
  */
-export function explainImageUrl(frame: ExplainFrame): string | undefined {
+export function explainImageUrl(frame: PreviewFrame): string | undefined {
   if (frame.format !== "jpeg") return undefined;
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(frame.image)) return undefined;
   return `data:image/jpeg;base64,${frame.image}`;

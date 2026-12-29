@@ -16,6 +16,7 @@ const cases = [
   ["end game", send.endGame(), { v: 0, type: "end_game" }],
   ["go to lobby", send.goToLobby(), { v: 0, type: "go_to_lobby" }],
   ["reset mode", send.resetMode(), { v: 0, type: "reset_mode" }],
+  ["preview on", send.setPreview(true), { v: 0, type: "set_preview", enabled: true }],
   ["camera view on", send.setExplainView(true), { v: 0, type: "set_explain_view", enabled: true }],
   [
     "camera view off",

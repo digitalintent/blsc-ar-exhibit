@@ -9,8 +9,15 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import cv2
+import cv2_enumerate_cameras
 import numpy as np
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def no_real_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests give the same answer whatever is plugged into this computer."""
+    monkeypatch.setattr(cv2_enumerate_cameras, "enumerate_cameras", lambda backend: [])
 
 
 @pytest.fixture

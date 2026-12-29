@@ -60,7 +60,7 @@ Source: "arcade.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{commondesktop}\{#AppName}"; Filename: "{app}\start.cmd"; IconFilename: "{app}\arcade.ico"; Flags: runminimized
 Name: "{group}\{#AppName}"; Filename: "{app}\start.cmd"; IconFilename: "{app}\arcade.ico"; Flags: runminimized
-Name: "{group}\Close {#AppName}"; Filename: "{app}\close.cmd"; IconFilename: "{app}\arcade.ico"; Flags: runminimized
+Name: "{group}\Close {#AppName}"; Filename: "{app}\close.cmd"; Parameters: "show"; IconFilename: "{app}\arcade.ico"
 Name: "{group}\Arcade settings"; Filename: "{sys}\notepad.exe"; Parameters: """{commonappdata}\{#AppName}\exhibit.env"""
 Name: "{group}\Find cameras"; Filename: "{app}\find-cameras.cmd"
 

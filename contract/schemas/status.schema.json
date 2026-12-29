@@ -31,6 +31,10 @@
       "description": "Vision only. Whether the frame source (camera or clip) is delivering frames.",
       "type": "boolean"
     },
+    "camera_starting": {
+      "description": "Vision only. True while the camera is opening, warming up or learning the empty floor, so nobody can be found yet. This is normal and ends by itself. Left out when vision isn't using a camera.",
+      "type": "boolean"
+    },
     "camera_controls_locked": {
       "description": "Vision only. Whether exposure, focus and white balance could be locked (V-2).",
       "type": "boolean"

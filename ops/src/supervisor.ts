@@ -196,7 +196,14 @@ export class Supervisor {
     if ((await Promise.race([child.exited, timeout])) === "timeout") {
       this.childEvent(child, `Still running after ${this.stopTimeoutMs / 1000} s, killing it`);
       childProcess.kill("SIGKILL");
-      await child.exited;
+      // Windows can't end a process that is stuck inside a driver, such as a
+      // camera's. Don't wait for ever: the rest of the exhibit must still close.
+      const killed = new Promise<"timeout">((resolve) =>
+        setTimeout(() => resolve("timeout"), this.stopTimeoutMs),
+      );
+      if ((await Promise.race([child.exited, killed])) === "timeout") {
+        this.childEvent(child, "It can't be stopped. Restart the computer if it keeps the camera");
+      }
     }
   }
 
