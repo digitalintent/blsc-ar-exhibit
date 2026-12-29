@@ -1,0 +1,12 @@
+// Bring someone (glass): One bell alone, then a friend joins it
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+glass(note("a5@4 ~@2 [a5,d5,f#5]@4 ~@22")).gain(.6)

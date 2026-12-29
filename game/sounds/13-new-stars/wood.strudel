@@ -1,0 +1,14 @@
+// New stars appear (wood): High, light taps scattered like the first stars out
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+wood(note("a5 ~ e6 b5 ~ f#6 d6 a6 ~@8"))
+  .fm(.6).release(.6).room(.4).roomsize(4)
+  .gain("[.5 .4 .6 .35] 1").pan("[.3 .7 .4 .6]*2")

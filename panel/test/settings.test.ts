@@ -115,6 +115,12 @@ describe("changing one field", () => {
     });
   });
 
+  it("mutes without losing the volume", () => {
+    const quiet = { ...DEFAULT_SETTINGS, volume: 40 };
+    expect(changeField(quiet, "sound", "off")).toEqual({ ok: true, change: { sound: false } });
+    expect(changeField(quiet, "volume", "65")).toEqual({ ok: true, change: { volume: 65 } });
+  });
+
   it("sends nothing if the value is the same", () => {
     const same = toForm(DEFAULT_SETTINGS).threshold;
     expect(changeField(DEFAULT_SETTINGS, "threshold", ` ${same} `)).toEqual({

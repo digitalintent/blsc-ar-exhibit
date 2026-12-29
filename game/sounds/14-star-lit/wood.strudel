@@ -1,0 +1,14 @@
+// Star lit (wood): Five stars, five warm notes, left to ring
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+// Five stars lit one by one. The game would play one of these notes per star.
+wood(note("[d5 ~] [a4 ~] [f#5 ~] [b4 ~] [a5 ~] ~"))
+  .release(1.2).room(.35).roomsize(4)

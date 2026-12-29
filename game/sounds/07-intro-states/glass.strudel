@@ -1,0 +1,17 @@
+// Intro: States of matter (glass): Glass beakers clink, then something fizzes
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+stack(
+  glass(note("a5 ~ e6 ~ ~ d6 a6 ~ [d5,a5,f#6]@3 ~@13")).fm(1.8).gain(.42),
+  // The fizz: high noise that flickers as it fades.
+  s("white*240").hpf(4500).decay(.02).sustain(0)
+    .gain(perlin.fast(60).range(.1, .7).mul("~@9 [1 .8 .6 .4 .3 .2 .1 .05]@8 ~@7"))
+)

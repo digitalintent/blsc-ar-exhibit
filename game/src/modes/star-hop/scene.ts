@@ -1,6 +1,6 @@
 /**
  * Draws Star hop. It looks just like Constellation, so `SkyScene` in
- * `../constellation/scene.ts` does the drawing: a star's ring fills while
+ * `../constellation/scene.ts` does the drawing and the sounds: a star's ring fills while
  * someone stands on it, lit stars stay gold and join up, and a finished
  * constellation zooms out. Only the rules and the words are different.
  */
@@ -19,6 +19,7 @@ export default class StarHopScene extends SkyScene<StarHopLogic> {
     return {
       goal: { small: "Step on", big: "every star", picture: drawGoalPicture },
       time: { left: secondsLeft, total: GAME_SECONDS },
+      celebrating: phase === "celebrating",
       score: { label: "Stars", value: starsLit },
       hostLine: phase === "celebrating" ? "You did it!" : "Light them one by one!",
       result:

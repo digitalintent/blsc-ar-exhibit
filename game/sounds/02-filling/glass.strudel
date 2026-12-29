@@ -1,0 +1,18 @@
+// Circle filling (glass): A pad that gathers a note at a time, and brightens as it fills
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+// Four notes join in turn, and all let go together at 2 s.
+stack(
+  air(note("d4@8 ~@8")),
+  air(note("~@2 a4@6 ~@8")),
+  air(note("~@4 e5@4 ~@8")),
+  air(note("~@6 f#5@2 ~@8"))
+).lpf(saw.range(600, 5000).segment(16)).postgain(.6)

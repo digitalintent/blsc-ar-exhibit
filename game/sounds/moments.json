@@ -1,0 +1,352 @@
+[
+  {
+    "id": "01-hello",
+    "number": 1,
+    "group": "Around the games",
+    "title": "Hello",
+    "when": "Someone steps onto the empty floor",
+    "feeling": "\"Oh, hello!\"",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Three taps in the rhythm of \"Oh, hel-lo!\"",
+      "glass": "The same greeting on bells, with the last note left ringing"
+    }
+  },
+  {
+    "id": "02-filling",
+    "number": 2,
+    "group": "Around the games",
+    "title": "Circle filling",
+    "when": "The circle fills as you stand in it, 2 s",
+    "feeling": "Rising, \"keep going\"",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Eight steps up the scale, one every quarter second, getting louder",
+      "glass": "A pad that gathers a note at a time, and brightens as it fills"
+    }
+  },
+  {
+    "id": "03-chosen",
+    "number": 3,
+    "group": "Around the games",
+    "title": "Chosen",
+    "when": "The circle is full and you've chosen",
+    "feeling": "\"Got it\"",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "A quick step up into a full chord",
+      "glass": "One clear bell chord, with a sparkle on top"
+    }
+  },
+  {
+    "id": "04-chooser",
+    "number": 4,
+    "group": "Around the games",
+    "title": "You're the chooser",
+    "when": "You pick up the red ring",
+    "feeling": "\"You're the chooser\"",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A tiny fanfare: ta-ta-daa",
+      "glass": "A quick climb that puts the crown on"
+    }
+  },
+  {
+    "id": "05-ring-back",
+    "number": 5,
+    "group": "Around the games",
+    "title": "Ring goes back",
+    "when": "The red ring goes back to its spot",
+    "feeling": "\"It's up for grabs\"",
+    "starred": false,
+    "level": "soft",
+    "ideas": {
+      "wood": "Rolls down, then one tap up, like a question",
+      "glass": "Two falling bells, and a higher one left hanging"
+    }
+  },
+  {
+    "id": "06-not-yet",
+    "number": 6,
+    "group": "Around the games",
+    "title": "Not yet",
+    "when": "You stand on a game that needs more people",
+    "feeling": "A gentle \"not yet\"",
+    "starred": false,
+    "level": "soft",
+    "ideas": {
+      "wood": "Two low, soft taps, one step down",
+      "glass": "A low hum that leans down and lets go"
+    }
+  },
+  {
+    "id": "07-intro-constellation",
+    "number": 7,
+    "group": "Around the games",
+    "title": "Intro: Constellation",
+    "when": "The Constellation intro screen",
+    "feeling": "Space, at night",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A slow music-box line with echoes, like looking up",
+      "glass": "A wide, slow chord, with stars coming out above it"
+    }
+  },
+  {
+    "id": "07-intro-states",
+    "number": 7,
+    "group": "Around the games",
+    "title": "Intro: States of matter",
+    "when": "The States of matter intro screen",
+    "feeling": "A chemistry bench",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A bouncy mallet tune with bubbles popping under it",
+      "glass": "Glass beakers clink, then something fizzes"
+    }
+  },
+  {
+    "id": "08-hurry",
+    "number": 8,
+    "group": "Around the games",
+    "title": "Hurry",
+    "when": "The last 5 s on a timer",
+    "feeling": "\"Hurry\", without stress",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A friendly tick-tock, creeping up the scale",
+      "glass": "One soft ping a second, each a step higher"
+    }
+  },
+  {
+    "id": "09-come-back",
+    "number": 9,
+    "group": "Around the games",
+    "title": "Come back",
+    "when": "Everyone has left, 10 s countdown",
+    "feeling": "\"Come back!\"",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A two-note call across a field: \"yoo-hoo!\", twice",
+      "glass": "The same call, hooted softly, with an answer from far away"
+    }
+  },
+  {
+    "id": "10-carry-on",
+    "number": 10,
+    "group": "Around the games",
+    "title": "Carry on",
+    "when": "Someone steps back on and the game resumes",
+    "feeling": "\"Carry on\"",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "Three quick steps up, straight back into it",
+      "glass": "A bell and its echo, a step higher"
+    }
+  },
+  {
+    "id": "11-well-done",
+    "number": 11,
+    "group": "Around the games",
+    "title": "Well done",
+    "when": "The game ends and results show",
+    "feeling": "\"Well done\", whatever the score",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "A short, happy tune that comes home to a full chord",
+      "glass": "Three chords that open out like a curtain"
+    }
+  },
+  {
+    "id": "12-top-spot",
+    "number": 12,
+    "group": "Around the games",
+    "title": "Top spot",
+    "when": "The group takes today's top spot",
+    "feeling": "An extra flourish on \"Well done\"",
+    "starred": false,
+    "level": "normal",
+    "ideas": {
+      "wood": "A run to the top of the bars and a roll on the last chord",
+      "glass": "A sweep of bells, with glitter falling after it"
+    }
+  },
+  {
+    "id": "13-new-stars",
+    "number": 13,
+    "group": "Constellation",
+    "title": "New stars appear",
+    "when": "A new set of stars fades in",
+    "feeling": "A soft shimmer",
+    "starred": false,
+    "level": "soft",
+    "ideas": {
+      "wood": "High, light taps scattered like the first stars out",
+      "glass": "A cloud of tiny bells that swells and fades"
+    }
+  },
+  {
+    "id": "14-star-lit",
+    "number": 14,
+    "group": "Constellation",
+    "title": "Star lit",
+    "when": "Someone lights a star",
+    "feeling": "One clear note, different for each star",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Five stars, five warm notes, left to ring",
+      "glass": "Five stars, five long bells that build into a chord"
+    }
+  },
+  {
+    "id": "15-hold",
+    "number": 15,
+    "group": "Constellation",
+    "title": "Every star covered",
+    "when": "Every star is covered, 0.8 s hold",
+    "feeling": "A quick swell, \"hold it…\"",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "A fast roll climbing two octaves, getting louder",
+      "glass": "A breath in: one chord rising out of nothing"
+    }
+  },
+  {
+    "id": "16-complete",
+    "number": 16,
+    "group": "Constellation",
+    "title": "Constellation complete",
+    "when": "The view zooms out to the real sky, 6.5 s",
+    "feeling": "Wonder, the biggest sound in the game",
+    "starred": true,
+    "level": "big",
+    "ideas": {
+      "wood": "A deep bar, then a climb that keeps going up into the echo",
+      "glass": "A huge, slow chord that opens upward, with bells across the sky"
+    }
+  },
+  {
+    "id": "17-new-target",
+    "number": 17,
+    "group": "States of matter",
+    "title": "New target",
+    "when": "A new target, such as \"Become a solid\"",
+    "feeling": "\"Here's your challenge\"",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Knock-knock, then a rising question",
+      "glass": "A tapped glass, then two notes that lean forward"
+    }
+  },
+  {
+    "id": "18-solid",
+    "number": 18,
+    "group": "States of matter",
+    "title": "Turned solid",
+    "when": "The group turns solid",
+    "feeling": "Crisp and icy",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Loose pieces click together, then lock",
+      "glass": "Frost crackles across, then a cold, hard chord"
+    }
+  },
+  {
+    "id": "18-liquid",
+    "number": 18,
+    "group": "States of matter",
+    "title": "Turned liquid",
+    "when": "The group turns liquid",
+    "feeling": "Watery",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Three round drops falling into a pool",
+      "glass": "A smooth pour: a wavy note sliding down, then up"
+    }
+  },
+  {
+    "id": "18-gas",
+    "number": 18,
+    "group": "States of matter",
+    "title": "Turned to gas",
+    "when": "The group turns to gas",
+    "feeling": "Airy",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "Light taps drifting up and away from each other",
+      "glass": "A puff of air that spreads out and thins"
+    }
+  },
+  {
+    "id": "19-holding",
+    "number": 19,
+    "group": "States of matter",
+    "title": "Holding the state",
+    "when": "Holding the target state, 1.5 s",
+    "feeling": "\"Hold it there\"",
+    "starred": false,
+    "level": "soft",
+    "ideas": {
+      "wood": "A steady rocking roll that climbs a little",
+      "glass": "A steady pad, pulsing faster as it brightens"
+    }
+  },
+  {
+    "id": "20-round-made",
+    "number": 20,
+    "group": "States of matter",
+    "title": "Round made",
+    "when": "Points won",
+    "feeling": "A bright success",
+    "starred": true,
+    "level": "normal",
+    "ideas": {
+      "wood": "A skip up the bars to a high chord",
+      "glass": "A burst of bells, like a glass filling with light"
+    }
+  },
+  {
+    "id": "21-so-close",
+    "number": 21,
+    "group": "States of matter",
+    "title": "So close",
+    "when": "Time ran out",
+    "feeling": "\"So close\", never a buzzer",
+    "starred": true,
+    "level": "soft",
+    "ideas": {
+      "wood": "Climbs, misses the last step, and lands softly",
+      "glass": "A bell that tips over and settles in a warm chord"
+    }
+  },
+  {
+    "id": "22-waiting",
+    "number": 22,
+    "group": "States of matter",
+    "title": "Bring someone",
+    "when": "One person waiting for a friend",
+    "feeling": "\"Bring someone!\"",
+    "starred": false,
+    "level": "soft",
+    "ideas": {
+      "wood": "One note asks. Two notes answer together",
+      "glass": "One bell alone, then a friend joins it"
+    }
+  }
+]

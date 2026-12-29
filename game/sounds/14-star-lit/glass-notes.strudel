@@ -1,0 +1,14 @@
+// Star lit (glass), for the game: the same five bells, each on its own
+// One cycle plays all five, 4 seconds apart, so each can ring out alone.
+setcps(1/20) // 20 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+// The game plays one of these per star (game/src/modes/constellation/sounds.ts).
+glass(note("[d5 ~@7] [a5 ~@7] [f#5 ~@7] [e6 ~@7] [d6 ~@7]"))
+  .release(2.5).gain(.7)

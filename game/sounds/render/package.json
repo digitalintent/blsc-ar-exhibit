@@ -1,0 +1,14 @@
+{
+  "name": "blsc-sound-render",
+  "private": true,
+  "description": "Turns the Strudel patterns into MP3s. Developer-only and outside the pnpm workspace, because Strudel is AGPL and the game must not depend on it.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@strudel/web": "1.4.0",
+    "playwright": "1.63.0"
+  }
+}

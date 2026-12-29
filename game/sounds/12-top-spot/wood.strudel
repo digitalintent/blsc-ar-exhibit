@@ -1,0 +1,16 @@
+// Top spot (wood): A run to the top of the bars and a roll on the last chord
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+// Plays as "Well done" finishes.
+stack(
+  wood(note("[d5 e5 f#5 a5 b5 d6 e6 f#6]@4 ~@12")),
+  wood(note("~@4 [[a5,d6] [f#5,a6]]*4@4 ~@8")).gain(.6)
+)

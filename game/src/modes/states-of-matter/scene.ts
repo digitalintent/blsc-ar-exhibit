@@ -28,6 +28,7 @@ import { LATTICE_GAP_M, StatesOfMatterLogic, type MatterState } from "./mode.ts"
 import { PAUSE_SECONDS, ROUND_SECONDS, ROUNDS } from "./challenge.ts";
 import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, FONT_FAMILY, WEIGHT } from "../../theme.ts";
+import { StatesOfMatterSounds } from "./sounds.ts";
 
 const COLOURS: Record<MatterState, number> = { gas: 0xff6a3d, liquid: 0x3da5ff, solid: 0xd8f4ff };
 const LABELS: Record<MatterState, string> = { gas: "Gas", liquid: "Liquid", solid: "Solid" };
@@ -59,6 +60,7 @@ const THERMOMETER_EASE = 1.5;
 
 export default class StatesOfMatterScene extends ModeScene {
   private logic!: StatesOfMatterLogic;
+  private soundEffects!: StatesOfMatterSounds;
   private graphics!: Phaser.GameObjects.Graphics;
   private pointsText!: Phaser.GameObjects.Text;
   /** Seconds the last round's points have been showing. */
@@ -70,6 +72,7 @@ export default class StatesOfMatterScene extends ModeScene {
 
   create(): void {
     this.logic = new StatesOfMatterLogic();
+    this.soundEffects = new StatesOfMatterSounds(this.sounds);
     this.graphics = this.add.graphics();
     const font = { fontFamily: FONT_FAMILY, fontStyle: WEIGHT.heavy, color: "#ffffff" };
     this.pointsText = this.add.text(0, 0, "", font).setOrigin(0.5);
@@ -119,6 +122,7 @@ export default class StatesOfMatterScene extends ModeScene {
 
   updateMode(dt: number): void {
     this.logic.update(this.people, dt, this.floorSize);
+    this.soundEffects.update(this.logic, dt);
     const colour = this.fadeColour(COLOURS[this.logic.state], dt);
 
     this.graphics.clear();

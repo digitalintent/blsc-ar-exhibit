@@ -1,0 +1,14 @@
+// Intro: Constellation (wood): A slow music-box line with echoes, like looking up
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/8) // 8 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+wood(note("d4 a4 e5 ~ b4 f#5 ~ a5 ~@8"))
+  .release(1).room(.5).roomsize(6)
+  .delay(.35).delaytime(.375).delayfeedback(.45)

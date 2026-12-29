@@ -1,0 +1,14 @@
+// Star lit (glass): Five stars, five long bells that build into a chord
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/6) // 6 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+// Five stars lit one by one. The game would play one of these notes per star.
+glass(note("[d5 ~] [a5 ~] [f#5 ~] [e6 ~] [d6 ~] ~"))
+  .release(2.5).gain(.7)

@@ -4,7 +4,7 @@
  *
  * HOW TO WRITE A MODE
  *
- * A mode is one folder, `game/src/modes/<id>/`, with two or three files. The game
+ * A mode is one folder, `game/src/modes/<id>/`, with two to four files. The game
  * finds it by itself: adding a mode changes no other file. See `dots/` for
  * a small, complete example.
  *
@@ -25,6 +25,9 @@
  *
  * 3. `picture.ts` (optional): a small moving picture of the game, for the
  *    lobby and the intro. See `ModePicture` below.
+ *
+ * 4. `sounds.ts` (optional): when to play which sound, from what the logic
+ *    says. See `constellation/sounds.ts`. The sounds are in `src/sounds/`.
  *
  * Words, scores and timers don't go on the floor. The scene's `report()`
  * tells the shell what to show, and the shell draws it in the strips beside
@@ -90,6 +93,8 @@ export interface ModeReport {
   /** The time limit, in seconds. */
   time?: { left: number; total: number };
   score?: { label: string; value: number };
+  /** A win is being shown, so there's nothing to hurry for even if the time is running out. */
+  celebrating?: boolean;
   /** The round being played, counting from 1. */
   round?: { number: number; of: number };
   /** How each finished round went, in order, for the wrap-up. */

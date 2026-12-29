@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Exhibit sound drafts</title>
+    <meta
+      name="claude:search"
+      content="A listening page for draft sound effects for a science centre floor game. Each of 25 sounds has two versions, wood and glass, as big waveform play buttons on yellow, night-sky and lab-bench bands. You can play sounds in sequence as in the game, pick favourites, copy the picks, and open each pattern in Strudel to edit. An audition board or soundboard."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700;800&display=swap"
+    />
+    <style>
+      /* Colours are BLSC's brand and each game's own palette (see game/src/theme.ts). */
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #10142b);
+        --ink: light-dark(#0b0d63, #e9edff);
+        --tile: light-dark(#dce4f6, #232b54);
+        --wave: light-dark(#213e80, #a9bcf5);
+        --played: light-dark(#ec321e, #ff7a69);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          500 16px/1.5 Poppins,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      header {
+        --ink: #0b0d63;
+        --tile: #ffffff;
+        --bg: #f7db02;
+        color-scheme: light;
+      }
+      .night {
+        --bg: #150b3d;
+        --ink: #dfe6ff;
+        --tile: #2b2160;
+        --wave: #9fb0e8;
+        --played: #ffd34d;
+        color-scheme: dark;
+      }
+      .bench {
+        --bg: #132433;
+        --ink: #dfe9f2;
+        --tile: #22394d;
+        --wave: #8fb4cf;
+        --played: #ff8a63;
+        color-scheme: dark;
+      }
+      header,
+      section {
+        background: var(--bg);
+        color: var(--ink);
+        padding: clamp(28px, 4vw, 56px) max(5vw, 16px);
+      }
+      header > *,
+      section > * {
+        max-width: 1100px;
+        margin-inline: auto;
+      }
+      h1,
+      h2 {
+        font-weight: 800;
+        line-height: 1.05;
+        margin-block: 0 12px;
+      }
+      h1 {
+        font-size: clamp(32px, 6vw, 48px);
+      }
+      h2 {
+        font-size: clamp(26px, 4vw, 36px);
+      }
+      h3 {
+        font-size: 19px;
+        line-height: 1.25;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        max-width: 66ch;
+      }
+      button,
+      .link,
+      .picks label {
+        font: inherit;
+        font-weight: 700;
+        color: inherit;
+        min-height: 44px;
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--played);
+        outline-offset: 2px;
+      }
+      .solid {
+        background: #0b0d63;
+        color: #fff;
+        padding: 8px 18px;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        align-items: center;
+        margin-top: 20px;
+      }
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        border: 0;
+        margin: 0;
+        padding: 0;
+        align-items: center;
+      }
+      legend {
+        float: left;
+        padding: 0 8px 0 0;
+      }
+      .picks label {
+        position: relative;
+        display: grid;
+        place-items: center;
+        padding: 4px 14px;
+        background: var(--tile);
+      }
+      .picks input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        margin: 0;
+        cursor: pointer;
+      }
+      .picks label:has(:checked) {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .picks label:has(:focus-visible) {
+        outline: 3px solid var(--played);
+        outline-offset: 2px;
+      }
+      #scenes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      #scenes button {
+        background: var(--tile);
+        padding: 14px 16px;
+        text-align: left;
+      }
+      #scenes button[aria-pressed="true"] {
+        background: #0b0d63;
+        color: #fff;
+      }
+      #scenes span {
+        display: block;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      article {
+        padding-block: 26px;
+        border-top: 2px solid var(--tile);
+      }
+      .title {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 24px;
+        align-items: end;
+        margin-bottom: 14px;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 16px;
+      }
+      .play {
+        display: block;
+        width: 100%;
+        background: var(--tile);
+        padding: 10px 14px;
+        text-align: left;
+      }
+      .play canvas {
+        display: block;
+        width: 100%;
+        height: 64px;
+      }
+      .play span {
+        display: flex;
+        justify-content: space-between;
+      }
+      .idea {
+        margin-top: 8px;
+        font-size: 15px;
+      }
+      .link {
+        display: inline-flex;
+        align-items: center;
+        color: inherit;
+        font-size: 15px;
+      }
+      summary {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 15px;
+        text-decoration: underline;
+      }
+      .tinker {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
+      }
+      .tinker details[open] {
+        flex-basis: 100%;
+      }
+      pre {
+        overflow-x: auto;
+        background: var(--tile);
+        padding: 14px;
+        border-radius: 10px;
+        margin: 0 0 8px;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Exhibit sound drafts</h1>
+      <p>
+        Two versions of every sound: <b>wood</b> is a soft mallet on wooden bars, and
+        <b>glass</b> is bells and airy pads. Everything shares one five-note scale, so any wood and
+        any glass can be mixed.
+      </p>
+      <div class="bar">
+        <fieldset class="picks" id="voice">
+          <legend>Play these moments in</legend>
+          <label
+            ><input type="radio" name="voice" id="voice-wood" value="wood" checked />Wood</label
+          >
+          <label><input type="radio" name="voice" id="voice-glass" value="glass" />Glass</label>
+          <label><input type="radio" name="voice" id="voice-picks" value="picks" />My picks</label>
+        </fieldset>
+      </div>
+      <div id="scenes"></div>
+      <div class="bar">
+        <button class="solid" id="copy">Copy my picks</button>
+        <span id="count" role="status">Loading sounds…</span>
+      </div>
+    </header>
+    <main id="sounds"></main>
+
+    <script>
+      {
+        const FAMILIES = { wood: "Wood", glass: "Glass" };
+        const GROUPS = {
+          "Around the games": "",
+          Constellation: "night",
+          "States of matter": "bench",
+        };
+        // Sounds in the order the game would play them: [seconds from the start, sound].
+        const SCENES = [
+          {
+            name: "Choosing a game",
+            what: "Step on, fill the circle, chosen, intro",
+            sounds: [
+              [0, "01-hello"],
+              [2.5, "02-filling"],
+              [4.5, "03-chosen"],
+              [6, "07-intro-constellation"],
+            ],
+          },
+          {
+            name: "A constellation",
+            what: "Stars appear, get lit, hold it, zoom out",
+            sounds: [
+              [0, "13-new-stars"],
+              [2.5, "14-star-lit"],
+              [8, "15-hold"],
+              [8.8, "16-complete"],
+            ],
+          },
+          {
+            name: "A round of solid",
+            what: "New target, turn solid, hold it, made it",
+            sounds: [
+              [0, "17-new-target"],
+              [2.5, "18-solid"],
+              [3.5, "19-holding"],
+              [5, "20-round-made"],
+            ],
+          },
+          {
+            name: "Winning the day",
+            what: "Hurry, results, today's top spot",
+            sounds: [
+              [0, "08-hurry"],
+              [5.2, "11-well-done"],
+              [7.8, "12-top-spot"],
+            ],
+          },
+        ];
+        const SAVED = "blsc-sound-picks";
+
+        const $ = (id) => document.getElementById(id);
+        const audio = new (window.AudioContext || window.webkitAudioContext)();
+        // On an iPhone, play even when the silent switch is on.
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
+
+        const buffers = {}; // "01-hello/wood" → the decoded sound
+        const patterns = {}; // "01-hello/wood" → the Strudel code
+        let moments = [];
+        let picks = {};
+        try {
+          picks = JSON.parse(localStorage.getItem(SAVED)) || {};
+        } catch {
+          // No saved picks. Start fresh.
+        }
+
+        /** Make an element with some properties and children. Text is never read as HTML. */
+        function make(tag, properties = {}, ...children) {
+          const element = Object.assign(document.createElement(tag), properties);
+          element.append(...children);
+          return element;
+        }
+
+        // --- Playing -----------------------------------------------------------
+
+        let playing = []; // { source, key, start }
+        let sceneButton = null;
+
+        function stop() {
+          for (const { source } of playing) {
+            source.onended = null;
+            source.stop();
+          }
+          const keys = playing.map(({ key }) => key);
+          playing = [];
+          keys.forEach((key) => draw(key));
+          sceneButton?.setAttribute("aria-pressed", "false");
+          sceneButton = null;
+        }
+
+        /** Play sounds, each some seconds from now: [[seconds, "01-hello/wood"], …]. */
+        function play(sounds) {
+          stop();
+          audio.resume();
+          const now = audio.currentTime + 0.05;
+          playing = sounds
+            .filter(([, key]) => buffers[key])
+            .map(([seconds, key]) => {
+              const source = audio.createBufferSource();
+              source.buffer = buffers[key];
+              source.connect(audio.destination);
+              source.start(now + seconds);
+              const entry = { source, key, start: now + seconds };
+              source.onended = () => {
+                playing = playing.filter((other) => other !== entry);
+                draw(key);
+                if (playing.length === 0) stop();
+              };
+              return entry;
+            });
+          requestAnimationFrame(tick);
+        }
+
+        function tick() {
+          if (playing.length === 0) return;
+          for (const { key, start, source } of playing)
+            draw(key, (audio.currentTime - start) / source.buffer.duration);
+          requestAnimationFrame(tick);
+        }
+
+        /** Draw a sound's waveform, with the part already played in a second colour. */
+        function draw(key, progress = 0) {
+          const canvas = $(`wave-${key}`);
+          const buffer = buffers[key];
+          if (!canvas || !buffer) return;
+          const width = (canvas.width = canvas.clientWidth * devicePixelRatio);
+          const height = (canvas.height = canvas.clientHeight * devicePixelRatio);
+          const pen = canvas.getContext("2d");
+          const probe = (name) => {
+            canvas.style.color = `var(${name})`;
+            return getComputedStyle(canvas).color;
+          };
+          const [wave, played] = [probe("--wave"), probe("--played")];
+          const samples = buffer.getChannelData(0);
+          const bar = 4 * devicePixelRatio;
+          const bars = Math.max(1, Math.floor(width / bar));
+          const each = Math.floor(samples.length / bars);
+          const heights = Array.from({ length: bars }, (_, i) => {
+            let most = 0;
+            for (let j = i * each; j < (i + 1) * each; j += 8)
+              most = Math.max(most, Math.abs(samples[j]));
+            return most;
+          });
+          const top = Math.max(...heights, 0.001);
+          heights.forEach((h, i) => {
+            const tall = Math.max(2 * devicePixelRatio, (h / top) * height * 0.95);
+            pen.fillStyle = i / bars < progress ? played : wave;
+            pen.fillRect(i * bar, (height - tall) / 2, bar * 0.65, tall);
+          });
+        }
+
+        // --- Picks -------------------------------------------------------------
+
+        function showCount() {
+          const picked = moments.filter(({ id }) => picks[id]).length;
+          $("count").textContent = `${picked} of ${moments.length} picked`;
+        }
+
+        $("copy").onclick = async () => {
+          const names = { ...FAMILIES, neither: "Neither, try again" };
+          const text = moments
+            .map(({ id, title }) => `${id} ${title}: ${names[picks[id]] ?? "no pick yet"}`)
+            .join("\n");
+          try {
+            await navigator.clipboard.writeText(text);
+            $("count").textContent = "Copied. Paste it back to Claude with any notes.";
+          } catch {
+            $("count").textContent = "Your browser blocked copying.";
+          }
+        };
+
+        // --- The page ----------------------------------------------------------
+
+        /** A link that opens a pattern in Strudel's own editor. */
+        function strudelLink(code) {
+          const bytes = String.fromCharCode(...new TextEncoder().encode(code));
+          return `https://strudel.cc/#${encodeURIComponent(btoa(bytes))}`;
+        }
+
+        function version({ id, title, ideas }, family) {
+          const key = `${id}/${family}`;
+          const time = make("span", { id: `time-${key}` });
+          const button = make(
+            "button",
+            { className: "play", ariaLabel: `Play ${title}, ${family}` },
+            make("span", {}, make("b", { textContent: FAMILIES[family] }), time),
+            make("canvas", { id: `wave-${key}` }),
+          );
+          button.onclick = () =>
+            playing.length === 1 && playing[0].key === key ? stop() : play([[0, key]]);
+          return make(
+            "div",
+            {},
+            button,
+            make("p", { className: "idea", textContent: ideas[family] }),
+            make(
+              "div",
+              { className: "tinker" },
+              make("a", {
+                className: "link",
+                href: strudelLink(patterns[key]),
+                target: "_blank",
+                rel: "noopener",
+                textContent: "Tinker in Strudel",
+              }),
+              make(
+                "details",
+                {},
+                make("summary", { textContent: "Show the pattern" }),
+                make("pre", { textContent: patterns[key] }),
+              ),
+            ),
+          );
+        }
+
+        function sound(moment) {
+          const { id, title, when, feeling, number } = moment;
+          const choices = make("fieldset", { className: "picks" });
+          choices.append(make("legend", { textContent: "Pick" }));
+          for (const [value, label] of Object.entries({ ...FAMILIES, neither: "Neither" })) {
+            const input = make("input", {
+              type: "radio",
+              name: id,
+              id: `pick-${id}-${value}`,
+              value,
+              checked: picks[id] === value,
+              ariaLabel: `${title}: ${label}`,
+            });
+            input.onchange = () => {
+              picks[id] = value;
+              try {
+                localStorage.setItem(SAVED, JSON.stringify(picks));
+              } catch {
+                // Picks still work until the page closes.
+              }
+              showCount();
+            };
+            choices.append(make("label", {}, input, label));
+          }
+          return make(
+            "article",
+            {},
+            make(
+              "div",
+              { className: "title" },
+              make(
+                "div",
+                {},
+                make("h3", { textContent: `${number}. ${title}` }),
+                make("p", {
+                  textContent: `${when}. ${feeling}${feeling.endsWith('"') ? "" : "."}`,
+                }),
+              ),
+              choices,
+            ),
+            make("div", { className: "pair" }, version(moment, "wood"), version(moment, "glass")),
+          );
+        }
+
+        for (const { name, what, sounds } of SCENES) {
+          const button = make("button", {}, name, make("span", { textContent: what }));
+          button.setAttribute("aria-pressed", "false");
+          button.onclick = () => {
+            if (sceneButton === button) return stop();
+            const voice = document.querySelector("[name=voice]:checked").value;
+            const family = (id) =>
+              voice !== "picks" ? voice : picks[id] === "glass" ? "glass" : "wood";
+            play(sounds.map(([seconds, id]) => [seconds, `${id}/${family(id)}`]));
+            if (playing.length === 0) return;
+            sceneButton = button;
+            button.setAttribute("aria-pressed", "true");
+          };
+          $("scenes").append(button);
+        }
+
+        async function load() {
+          const get = async (file) => {
+            const reply = await fetch(file);
+            if (!reply.ok) throw new Error(`${file}: ${reply.status}`);
+            return reply;
+          };
+          moments = await (await get("moments.json")).json();
+          const keys = moments.flatMap(({ id }) => Object.keys(FAMILIES).map((f) => `${id}/${f}`));
+          await Promise.all(
+            keys.map(async (key) => (patterns[key] = await (await get(`${key}.strudel`)).text())),
+          );
+          for (const [group, look] of Object.entries(GROUPS)) {
+            const inGroup = moments.filter((moment) => moment.group === group);
+            $("sounds").append(
+              make(
+                "section",
+                { className: look },
+                make("h2", { textContent: group }),
+                ...inGroup.map(sound),
+              ),
+            );
+          }
+          let loaded = 0;
+          await Promise.all(
+            keys.map(async (key) => {
+              const bytes = await (await get(`${key}.mp3`)).arrayBuffer();
+              buffers[key] = await audio.decodeAudioData(bytes);
+              $(`time-${key}`).textContent = `${buffers[key].duration.toFixed(1)} s`;
+              draw(key);
+              loaded += 1;
+              $("count").textContent = `Loading sounds, ${loaded} of ${keys.length}`;
+            }),
+          );
+          showCount();
+        }
+        load().catch((problem) => {
+          $("count").textContent = `Some sounds didn't load (${problem.message}). Try reloading.`;
+        });
+
+        const redraw = () => Object.keys(buffers).forEach((key) => draw(key));
+        addEventListener("resize", redraw);
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+        new MutationObserver(redraw).observe(document.documentElement, {
+          attributeFilter: ["data-theme"],
+        });
+      }
+    </script>
+  </body>
+</html>

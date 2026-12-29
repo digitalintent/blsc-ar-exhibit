@@ -174,6 +174,8 @@ export interface SkyGame extends ModeLogic {
   /** Seconds since the current stars appeared. */
   readonly starsAge: number;
   readonly phase: Phase;
+  /** Seconds every star has been covered at once, in a game that asks for that. */
+  readonly holdSeconds?: number;
   /** How far through the celebration we are, 0 to 1. */
   readonly celebrationProgress: number;
   /** Whether this star is gold. */

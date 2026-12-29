@@ -1,0 +1,19 @@
+// Turned solid (glass): Frost crackles across, then a cold, hard chord
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+stack(
+  // The frost.
+  s("white*240").hpf(4500).decay(.012).sustain(0)
+    .gain(rand.range(.2, 1).mul("[.4 .7 1 .6]@5 ~@27")),
+  // The ice.
+  glass(note("~@4 [d6,a6,e6]@2 ~@26")).fm(2.5).release(.7).gain(.65),
+  glass(note("~@4 [d5,a5]@2 ~@26")).release(.5).gain(.65)
+).postgain(.6)

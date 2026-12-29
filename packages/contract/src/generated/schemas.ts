@@ -242,7 +242,9 @@ export const schemas = {
           "background",
           "locked_mode",
           "tutorial",
-          "floor_choices"
+          "floor_choices",
+          "sound",
+          "volume"
         ],
         "properties": {
           "live_image": {
@@ -288,6 +290,16 @@ export const schemas = {
           "floor_choices": {
             "description": "Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).",
             "type": "boolean"
+          },
+          "sound": {
+            "description": "Whether the exhibit makes sounds. Off is muted, and keeps the volume for later (SPEC.md SH-19a).",
+            "type": "boolean"
+          },
+          "volume": {
+            "description": "How loud the sounds are, as a percentage of the computer's own volume (SPEC.md SH-19a).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           }
         }
       },
@@ -340,6 +352,16 @@ export const schemas = {
           "floor_choices": {
             "description": "Whether visitors choose things by standing in circles. When off, the shell moves on and picks games by itself (SPEC.md SH-4).",
             "type": "boolean"
+          },
+          "sound": {
+            "description": "Whether the exhibit makes sounds. Off is muted, and keeps the volume for later (SPEC.md SH-19a).",
+            "type": "boolean"
+          },
+          "volume": {
+            "description": "How loud the sounds are, as a percentage of the computer's own volume (SPEC.md SH-19a).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           }
         }
       }

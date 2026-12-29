@@ -1,0 +1,17 @@
+// Every star covered (glass): A breath in: one chord rising out of nothing
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/3) // 3 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+// 0.8 s, ending where "Constellation complete" begins.
+stack(
+  air(note("[a4,d5,e5,b5]@8 ~@22")).attack(.75).release(.15).lpf(4000).gain(.6),
+  s("pink@8 ~@22").attack(.75).release(.1)
+    .bpf(saw.range(500, 5000).fast(3.75).segment(60)).gain(.25)
+)

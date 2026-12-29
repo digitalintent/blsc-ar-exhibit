@@ -16,12 +16,18 @@ import { discoverModes } from "./modes/registry.ts";
 import { discoverModePictures, discoverModeScenes } from "./modes/scenes.ts";
 import { browserStore, TodaysBest } from "./shell/best.ts";
 import { ShellScene } from "./shell/ShellScene.ts";
+import { ShellSounds } from "./shell/sounds.ts";
+import { SOUNDS } from "./sounds/picks.ts";
+import { WebAudioPlayer } from "./sounds/player.ts";
+import { showSoundButton } from "./sounds/soundButton.ts";
 import { loadFonts } from "./theme.ts";
 
 /** Scenes drawn above every mode, bottom to top. */
 const OVERLAYS = ["shell", "explain"];
 
 const floor = new Floor();
+const sounds = new WebAudioPlayer(SOUNDS);
+if (import.meta.env.DEV) showSoundButton(sounds);
 
 // Only modes with both a mode.ts and a scene.ts can run.
 const scenes = discoverModeScenes();
@@ -40,6 +46,7 @@ const sceneControl: SceneControl = {
       floor,
       stage: controller.stage,
       explain: controller.explain,
+      sounds,
       onReport: (report) => (controller.report = report),
     };
     game.scene.start(id, data); // restarts it if it's already running
@@ -57,12 +64,14 @@ const sceneControl: SceneControl = {
 };
 const best = new TodaysBest(browserStore());
 const controller = new GameController(floor, modes, sceneControl, best);
+const shellSounds = new ShellSounds(controller, sounds);
 
 // Text drawn before the font arrives would stay in the fallback font.
 await loadFonts();
 
 game = new Phaser.Game({
   type: Phaser.AUTO,
+  audio: { noAudio: true }, // sounds/player.ts plays them instead
   backgroundColor: "#000000",
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   scene: [new ShellScene(controller, discoverModePictures()), new ExplainScene(controller)],
@@ -77,6 +86,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
     component: "game",
     onMessage: (message) => {
       controller.handle(message, Date.now() / 1000);
+      if (message.type === "settings") sounds.applySettings(message.settings);
       // Everything but the steady streams from vision is a command or a new
       // setting: report back at once, so staff see it took effect.
       if (message.type !== "detections" && message.type !== "explain_frame") client.sendStatus();
@@ -102,9 +112,11 @@ setInterval(() => {
 }, WATCHDOG_EVERY_MS);
 
 // Every frame, before the scenes update: move people's markers smoothly,
-// then decide what the shell shows and where the floor goes.
+// then decide what the shell shows, where the floor goes and what to play.
 game.events.on(Phaser.Core.Events.STEP, (_time: number, deltaMs: number) => {
   floor.advance(deltaMs / 1000);
   const { width, height } = game!.scale;
-  controller.tick(Date.now() / 1000, { width, height });
+  const now = Date.now() / 1000;
+  controller.tick(now, { width, height });
+  shellSounds.update(now, deltaMs / 1000);
 });

@@ -1,0 +1,13 @@
+// So close (wood): Climbs, misses the last step, and lands softly
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/4) // 4 seconds a cycle
+
+// The instrument: a soft mallet on a wooden bar.
+const wood = (p) =>
+  p.s("sine")
+    .fm(1.6).fmh(4).fmdecay(.05).fmsustain(0) // the knock at the start
+    .attack(.002).decay(.12).sustain(.3).release(.45)
+    .room(.15).roomsize(2)
+
+wood(note("a4 b4 d5 e5 ~ d5 b4@2 a4@4 ~@20"))
+  .gain("[.8 .8 .8 .7] .6").release(.6)

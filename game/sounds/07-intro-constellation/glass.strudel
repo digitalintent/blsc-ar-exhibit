@@ -1,0 +1,22 @@
+// Intro: Constellation (glass): A wide, slow chord, with stars coming out above it
+// One cycle is one play of the sound, then a gap before it repeats.
+setcps(1/8) // 8 seconds a cycle
+
+// The instrument: a soft, breathy pad that fades in.
+const air = (p) =>
+  p.s("triangle")
+    .attack(.18).release(.7)
+    .lpf(1400).vib(4).vibmod(.08)
+    .room(.5).roomsize(4)
+
+// The instrument: a small glass bell with a long ring.
+const glass = (p) =>
+  p.s("sine")
+    .fm(.9).fmh(3.5).fmdecay(.35).fmsustain(.05) // the glint at the start
+    .attack(.004).decay(.35).sustain(.35).release(1.2)
+    .room(.5).roomsize(4)
+
+stack(
+  air(note("[d3,a3,e4,f#4]@7 ~@9")).attack(1.2).release(2).gain(.5),
+  glass(note("~@3 a5 ~ e6 b5 ~ f#6 ~@7")).gain(.35)
+)
