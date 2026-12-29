@@ -19,6 +19,7 @@ import { ShellScene } from "./shell/ShellScene.ts";
 import { ShellSounds } from "./shell/sounds.ts";
 import { SOUNDS } from "./sounds/picks.ts";
 import { WebAudioPlayer } from "./sounds/player.ts";
+import { showSoundButton } from "./sounds/soundButton.ts";
 import { loadFonts } from "./theme.ts";
 
 /** Scenes drawn above every mode, bottom to top. */
@@ -26,6 +27,7 @@ const OVERLAYS = ["shell", "explain"];
 
 const floor = new Floor();
 const sounds = new WebAudioPlayer(SOUNDS);
+if (import.meta.env.DEV) showSoundButton(sounds);
 
 // Only modes with both a mode.ts and a scene.ts can run.
 const scenes = discoverModeScenes();

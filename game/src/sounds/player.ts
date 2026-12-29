@@ -53,16 +53,28 @@ export class WebAudioPlayer implements SoundPlayer {
     for (const [name, url] of Object.entries(files)) void this.load(name as SoundName, url);
     // An ordinary browser stays silent until someone clicks or presses a key.
     // The exhibit's browser doesn't (ops/src/browser.ts).
-    const wake = () => void this.audio.resume();
-    window.addEventListener("pointerdown", wake);
-    window.addEventListener("keydown", wake);
+    // Which event counts differs between a mouse and a touchscreen, so try them all.
+    for (const type of ["pointerdown", "pointerup", "click", "keydown"]) {
+      window.addEventListener(type, () => this.wake());
+    }
+  }
+
+  /** Whether the browser isn't letting sound out yet. */
+  get blocked(): boolean {
+    return this.audio.state !== "running";
+  }
+
+  /** Ask the browser to let sound out. It only agrees once someone has used the page. */
+  wake(): void {
+    if (this.blocked) void this.audio.resume();
   }
 
   play(name: SoundName, { from = 0, length, delay = 0 }: PlayOptions = {}): void {
     const buffer = this.buffers.get(name);
     // While sound isn't allowed yet, starting one would save it up, and
-    // they'd all play together later.
-    if (!buffer || this.audio.state !== "running") return;
+    // they'd all play together later. Skip it, and ask again for the next one.
+    if (this.blocked) return this.wake();
+    if (!buffer) return;
     const source = this.audio.createBufferSource();
     const gain = this.audio.createGain();
     source.buffer = buffer;
