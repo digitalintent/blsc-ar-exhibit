@@ -33,7 +33,7 @@ You can try real vision with a laptop's built-in webcam or any USB webcam. No ce
    pnpm vision --list-cameras
    ```
 
-   It prints a line per camera number, e.g. `Camera 0: works, 1280x720 (DSHOW)`. A laptop's built-in webcam is usually camera 0. If nothing is found, see the permissions below.
+   It prints a line per camera number, e.g. `Camera 0 (Integrated Webcam): works, 1280x720 (DSHOW)`. A laptop's built-in webcam is usually camera 0. If nothing is found, see the permissions below.
 
 2. **Start everything with the camera.** Set a panel password so you can log in.
 
@@ -49,7 +49,7 @@ You can try real vision with a laptop's built-in webcam or any USB webcam. No ce
    $env:PANEL_PASSWORD = "test"; pnpm dev:camera
    ```
 
-   `pnpm dev:camera` uses camera 0. For another one, run the four parts in separate terminals: `pnpm --filter @blsc/server dev`, `pnpm --filter @blsc/game dev`, `pnpm --filter @blsc/panel dev` and `pnpm vision --source camera --camera 1`.
+   `pnpm dev:camera` starts with camera 0. For another one, open the panel at <http://localhost:5174/panel/>, log in with `test` and choose it under **Setup → Camera**. The choice is saved.
 
 3. **Point the camera at a floor or a tabletop and keep it still.** An external webcam is easiest to point down, like the ceiling camera. With a built-in webcam, tilt the screen towards the desk. Vision waits about 5 seconds while the camera adjusts itself ("warming up" in the panel's status), then spends a second learning the empty scene.
 

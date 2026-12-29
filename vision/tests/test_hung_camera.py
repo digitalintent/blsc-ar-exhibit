@@ -25,6 +25,7 @@ HANGING_VISION = textwrap.dedent(
 
     vision.camera.HUNG_SECONDS = 0.5
     vision.app.HUNG_CHECK_SECONDS = 0.1
+    vision.app.SETTINGS_WAIT_SECONDS = 0
     # No server is listening: the check must not depend on one.
     main(["--source", "camera", "--server", "ws://127.0.0.1:1/ws"], open_capture=lambda i: Hangs())
     """

@@ -23,6 +23,7 @@ async function startExhibit() {
     DATA_DIR: dataDir,
     PORT: port,
     VISION_ARGS: "--source simulated",
+    PANEL_PASSWORD: "test",
   };
   const exited = run("main.ts", ["--no-browser"], env);
   const log = (name: string) => {
@@ -43,6 +44,7 @@ describe("closing the exhibit", () => {
     const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     await new Promise((resolve) => socket.addEventListener("open", resolve));
     socket.send(JSON.stringify({ v: 0, type: "hello", component: "panel" }));
+    socket.send(JSON.stringify({ v: 0, type: "auth", password: "test" }));
     socket.send(JSON.stringify({ v: 0, type: "close_exhibit" }));
     // Code 0 tells ops/windows/start-exhibit.cmd not to start it again.
     expect(await exited).toBe(0);

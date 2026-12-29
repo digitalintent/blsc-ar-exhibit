@@ -5,9 +5,16 @@ import asyncio
 import contextlib
 import logging
 import os
+from pathlib import Path
 
 from vision.app import CameraHung, VisionApp, run
-from vision.camera import CameraSource, OpenCapture, list_cameras, open_camera
+from vision.camera import (
+    CameraSource,
+    OpenCapture,
+    connected_cameras,
+    list_cameras,
+    open_camera,
+)
 from vision.detectors import DEFAULT_DETECTOR, detector_names
 from vision.simulated import SimulatedFloor
 from vision.sources import FrameSource, VideoFileSource
@@ -29,7 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--camera",
         type=int,
         default=0,
-        help="which camera to use with --source camera, counting from 0 (default 0)",
+        help=(
+            "which camera to use with --source camera, counting from 0 (default 0),"
+            " until staff choose one on the panel"
+        ),
     )
     parser.add_argument(
         "--width", type=int, default=1280, help="camera picture width to ask for (default 1280)"
@@ -41,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--list-cameras",
         action="store_true",
         help="try cameras 0 to 5, say which work and at what size, then exit",
+    )
+    parser.add_argument(
+        "--save-camera-list",
+        metavar="PATH",
+        help="write the number and name of each camera plugged in to a file, for the installer",
     )
     parser.add_argument("--file", help="video clip to play with --source file")
     parser.add_argument(
@@ -62,10 +77,19 @@ def make_source(
 ) -> FrameSource | SimulatedFloor:
     """The frame source the command line asked for."""
     if args.source == "camera":
-        return CameraSource(args.camera, (args.width, args.height), open_capture=open_capture)
+        # Not opened yet: the server says which camera staff chose (vision/app.py).
+        size = (args.width, args.height)
+        return CameraSource(args.camera, size, open_capture=open_capture, open_now=False)
     if args.source == "file":
         return VideoFileSource(args.file, loop=not args.no_loop)
     return SimulatedFloor(args.people)
+
+
+def save_camera_list(path: str) -> None:
+    """One camera a line: its number, a tab and its name. The installer reads this."""
+    lines = [f"{camera['index']}\t{camera['name']}\n" for camera in connected_cameras()]
+    # "utf-8-sig" marks the file as UTF-8, which the installer needs for accents.
+    Path(path).write_text("".join(lines), encoding="utf-8-sig")
 
 
 def main(argv: list[str] | None = None, open_capture: OpenCapture = open_camera) -> None:
@@ -76,11 +100,14 @@ def main(argv: list[str] | None = None, open_capture: OpenCapture = open_camera)
     if args.width < 1 or args.height < 1:
         parser.error("--width and --height must be positive")
 
+    if args.save_camera_list:
+        save_camera_list(args.save_camera_list)
+        return
     if args.list_cameras:
         print(f"Looking for cameras, asking each for {args.width}x{args.height}...")
         for line in list_cameras(size=(args.width, args.height), open_capture=open_capture):
             print(line)
-        print("Use one with: pnpm vision --source camera --camera N")
+        print("Choose one on the panel, under Setup.")
         return
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

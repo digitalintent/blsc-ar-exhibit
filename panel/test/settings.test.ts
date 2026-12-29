@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, validateMessage } from "@blsc/contract";
 import { updateSettings } from "../src/messages.ts";
 import {
+  cameraChoices,
+  cameraValue,
   changedSettings,
   changeField,
   lockChoices,
@@ -17,7 +19,11 @@ const form = (changes: Partial<SettingsForm> = {}): SettingsForm => ({
 
 describe("settings form", () => {
   it("round-trips the server's settings", () => {
-    for (const settings of [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, locked_mode: "dots" }]) {
+    for (const settings of [
+      DEFAULT_SETTINGS,
+      { ...DEFAULT_SETTINGS, locked_mode: "dots" },
+      { ...DEFAULT_SETTINGS, camera: { index: 1, name: 'Cam "HD"' } },
+    ]) {
       expect(readForm(toForm(settings))).toEqual({ ok: true, settings });
     }
   });
@@ -166,5 +172,40 @@ describe("the mode lock", () => {
       ok: true,
       change: { locked_mode: null },
     });
+  });
+});
+
+describe("choosing a camera (SPEC.md P-13)", () => {
+  const webcam = { index: 0, name: "Webcam" };
+  const ceiling = { index: 1, name: "Ceiling" };
+
+  it("sends the camera picked, and refuses anything else", () => {
+    expect(changeField(DEFAULT_SETTINGS, "camera", cameraValue(ceiling))).toEqual({
+      ok: true,
+      change: { camera: ceiling },
+    });
+    expect(changeField(DEFAULT_SETTINGS, "camera", "1").ok).toBe(false);
+  });
+
+  it("lists what's plugged in, and says when nothing is chosen", () => {
+    const labels = cameraChoices([webcam, ceiling], null).map(({ label }) => label);
+    expect(labels).toEqual(["Not chosen yet", "Webcam", "Ceiling"]);
+  });
+
+  it("shows the chosen camera as chosen when its number has changed", () => {
+    const choices = cameraChoices([{ index: 0, name: "Ceiling" }], ceiling);
+    expect(choices).toEqual([{ value: cameraValue(ceiling), label: "Ceiling" }]);
+  });
+
+  it("keeps a chosen camera that isn't plugged in", () => {
+    const labels = cameraChoices([webcam], ceiling).map(({ label }) => label);
+    expect(labels).toEqual(["Ceiling (not plugged in)", "Webcam"]);
+  });
+
+  it("tells two cameras with the same name apart by number", () => {
+    const twin = { index: 2, name: "Ceiling" };
+    const choices = cameraChoices([ceiling, twin], twin);
+    expect(choices.map(({ label }) => label)).toEqual(["Ceiling (camera 1)", "Ceiling (camera 2)"]);
+    expect(choices[1]!.value).toBe(cameraValue(twin));
   });
 });

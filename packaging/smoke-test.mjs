@@ -39,11 +39,11 @@ await until("the panel connects", () => socket.readyState === WebSocket.OPEN, 20
 const send = (type, fields = {}) => socket.send(JSON.stringify({ v: 0, type, ...fields }));
 
 send("hello", { component: "panel" });
+send("auth", { password });
+await until("the password works", () => received.auth_result?.ok === true, 10);
 const vision = () =>
   received.connections?.components.find(({ component }) => component === "vision")?.status;
 await until("vision is finding people", () => vision()?.detection_rate > 0);
-send("auth", { password });
-await until("the password works", () => received.auth_result?.ok === true, 10);
 if (step === "set") send("update_settings", { settings: { tape_color: TAPE } });
 await until("the setting is saved", () => received.settings?.settings.tape_color === TAPE, 10);
 send("close_exhibit");

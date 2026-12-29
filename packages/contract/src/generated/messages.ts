@@ -151,6 +151,10 @@ export interface Status {
    */
   camera_controls_locked?: boolean;
   /**
+   * Vision only. The cameras plugged into the exhibit computer, for staff to choose from (P-13). Left out when vision isn't using a camera.
+   */
+  cameras?: CameraChoice[];
+  /**
    * A short machine-readable name for a mode or detector, e.g. 'background' or 'constellation'.
    */
   detector?: string;
@@ -192,6 +196,19 @@ export interface Status {
    * Game only. What the shell around the games is doing (SPEC.md SH-1).
    */
   shell_state?: "attract" | "tutorial" | "lobby" | "intro" | "playing" | "wrap_up" | "camera_lost";
+}
+/**
+ * A camera on the exhibit computer. Numbers can change when cameras are plugged in or out, so vision looks for the name first and uses the number to tell apart two cameras with the same name (SPEC.md V-1).
+ */
+export interface CameraChoice {
+  /**
+   * The camera's number, counting from 0.
+   */
+  index: number;
+  /**
+   * What the computer calls the camera.
+   */
+  name: string;
 }
 /**
  * The tape corners vision found, or null with a reason if it could not find all four (V-7). Staff then accept (send set_calibration) or reject on the panel (P-4). Vision → panel and game.
@@ -449,6 +466,10 @@ export interface Settings {
  */
 export interface ExhibitSettings {
   /**
+   * The camera vision uses, or null if nobody has chosen one. Vision then uses the one it was started with (SPEC.md V-1).
+   */
+  camera: CameraChoice | null;
+  /**
    * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
    */
   live_image: "raw" | "blurred" | "mask" | "hidden";
@@ -526,6 +547,10 @@ export interface UpdateSettings {
  * Some of the exhibit settings. Each setting given replaces the stored one whole (floor and background included); settings left out are unchanged.
  */
 export interface ExhibitSettingsChange {
+  /**
+   * The camera vision uses, or null if nobody has chosen one. Vision then uses the one it was started with (SPEC.md V-1).
+   */
+  camera?: CameraChoice | null;
   /**
    * How the live camera image may appear in the how-it-works view (SPEC.md PR-4): the camera picture as is, blurred, only the detector's mask (no picture of people), or not at all. Vision applies this before any image leaves it.
    */

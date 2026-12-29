@@ -14,12 +14,18 @@ type Component = "vision" | "game" | "panel" | "server" | "tool";
  * - `to`: components that receive this message.
  * - `handledByServer`: the server reads it itself (hello, status, auth, settings,
  *   calibration, the camera view switch, closing).
- * - `cameraImage`: it may hold a camera picture. Panels receive it only after
- *   logging in, and the game only if it runs on this computer (SPEC.md P-6).
+ * - `staffOnly`: the server refuses it unless it comes from a panel that has
+ *   logged in (SPEC.md P-6).
+ * - `cameraImage`: it may hold a camera picture. The game receives it only if it
+ *   runs on this computer (SPEC.md P-6).
+ *
+ * Panels receive nothing until they have logged in, apart from replies to what
+ * they sent (hub.ts, `mayReceive`).
  */
 export interface Route {
   to: readonly Component[];
   handledByServer?: boolean;
+  staffOnly?: boolean;
   cameraImage?: boolean;
 }
 
@@ -31,10 +37,10 @@ export const ROUTES: Record<MessageType, Route> = {
   // Staff log in on the panel (SPEC.md P-6) and change settings (S-3). The
   // server answers these itself.
   auth: { to: [], handledByServer: true },
-  update_settings: { to: [], handledByServer: true },
+  update_settings: { to: [], handledByServer: true, staffOnly: true },
 
   // Staff close the whole exhibit (P-12). The server passes it to the supervisor.
-  close_exhibit: { to: [], handledByServer: true },
+  close_exhibit: { to: [], handledByServer: true, staffOnly: true },
 
   // Only the server sends these. Dropped if a client sends them.
   connections: { to: [] },
@@ -49,23 +55,23 @@ export const ROUTES: Record<MessageType, Route> = {
   explain_frame: { to: ["game", "panel"], cameraImage: true },
 
   // Operator panel → game.
-  set_mode: { to: ["game"] },
-  reset_mode: { to: ["game"] },
-  end_game: { to: ["game"] },
-  go_to_lobby: { to: ["game"] },
+  set_mode: { to: ["game"], staffOnly: true },
+  reset_mode: { to: ["game"], staffOnly: true },
+  end_game: { to: ["game"], staffOnly: true },
+  go_to_lobby: { to: ["game"], staffOnly: true },
 
   // Operator panel → vision.
-  set_detector: { to: ["vision"] },
-  relearn_background: { to: ["vision"] },
-  request_corners: { to: ["vision"] },
+  set_detector: { to: ["vision"], staffOnly: true },
+  relearn_background: { to: ["vision"], staffOnly: true },
+  request_corners: { to: ["vision"], staffOnly: true },
 
   // Calibration: vision finds corners, staff accept them on the panel, the
   // server stores the accepted corners and passes them to the game.
   corners_result: { to: ["panel", "game"] },
-  set_calibration: { to: ["game"], handledByServer: true },
+  set_calibration: { to: ["game"], handledByServer: true, staffOnly: true },
 
   // Camera view: the game shows it. The server remembers it, for a game that
   // connects later, and tells vision itself, because a mode can also need the
   // pictures (hub.ts, `updatePictures`).
-  set_explain_view: { to: ["game"], handledByServer: true },
+  set_explain_view: { to: ["game"], handledByServer: true, staffOnly: true },
 };

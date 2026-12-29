@@ -26,7 +26,7 @@ Copy `ops/exhibit.env.example` to `data/exhibit.env` and fill it in:
 
 - `PANEL_PASSWORD`: the staff password for the operator panel. Choose your own; it stays on this machine (`data/` is never committed).
 - `HOST=0.0.0.0`, so staff phones on the staff network can open the panel at `http://<workstation address>:8080/panel/`. Never expose the port to the internet (S-5).
-- `VISION_ARGS`: which camera. `pnpm vision --list-cameras` lists them; then use, for example, `--source camera --camera 1`. (The camera source arrives with #34.)
+- `VISION_ARGS`: leave as it is. Choose the camera on the panel, under **Setup**, once the exhibit is running. The camera number here is only used until someone has. If a camera gives no picture, `pnpm vision --list-cameras` tries each one.
 - `KIOSK_BROWSER`: leave empty to use Chrome, Chromium or Edge, whichever is found first. Give a full path to choose, or `none` for no browser.
 - `KIOSK_BROWSER_ARGS`: extra browser flags. If the projector is a second screen, either make it the main display in the OS settings (simplest), or add `--window-position=1920,0` (the width of the first screen).
 

@@ -11,8 +11,8 @@
  * Security: everything from the network is shown with textContent or as an
  * attribute value, never with innerHTML.
  *
- * Privacy (P-6): camera-derived images (explain frames) only reach this page
- * after login, and the page only shows them while logged in.
+ * The whole panel is behind the staff password (P-6). The server sends this
+ * page nothing before login, and until then the page shows only the login.
  */
 import { browserServerUrl, connect, type Client } from "@blsc/client";
 import type { Corners, ExhibitSettings, Message, TapeMark } from "@blsc/contract";
@@ -26,7 +26,14 @@ import {
 } from "./controls.ts";
 import { DEFAULT_FRAME, describeCorners, describeMarks, explainImageUrl } from "./corners.ts";
 import { confirmOnButton, toast } from "./feedback.ts";
-import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginEvent } from "./login.ts";
+import {
+  isLoggedIn,
+  LOGGED_OUT,
+  loginLabel,
+  mayShowPanel,
+  nextLogin,
+  type LoginEvent,
+} from "./login.ts";
 import * as send from "./messages.ts";
 import { drawMarks, drawPicture } from "./picture.ts";
 import {
@@ -37,6 +44,7 @@ import {
   type Request,
 } from "./requests.ts";
 import {
+  cameraChoices,
   changeField,
   FIELDS,
   FLOOR_ROTATION_CHOICES,
@@ -73,6 +81,8 @@ const SAVED_NOTE_MS = 2500;
 // ---------------------------------------------------------------------------
 // What the page knows. Everything shown is drawn from these.
 
+/** Connected, and logged in: until then the server tells us nothing. */
+let ready = false;
 let serverConnected = false;
 let view: Overview = NOTHING_CONNECTED;
 let closing: Closing = "no";
@@ -117,8 +127,8 @@ const page = {
   advice: $("advice"),
   adviceNone: $("advice-none"),
   actionsHint: $("actions-hint"),
-  lockLogin: $("lock-login"),
-  soundLogin: $("sound-login"),
+  locked: $("locked"),
+  lockedReason: $("locked-reason"),
   volumeNow: $("volume-now"),
   explainSetup: $<HTMLButtonElement>("explain-setup"),
   startCheck: $<HTMLButtonElement>("start-check"),
@@ -288,6 +298,7 @@ function updateLogin(event: LoginEvent): void {
 // Drawing the page.
 
 function render(): void {
+  ready = serverConnected && isLoggedIn(login);
   renderStatus();
   renderToday();
   renderControls();
@@ -298,12 +309,12 @@ function render(): void {
 
 function renderStatus(): void {
   page.health.replaceChildren(
-    ...healthRows(serverConnected, view).map((row) =>
+    ...healthRows(ready, view).map((row) =>
       textElement("li", `${row.label}: ${row.value}`, row.state),
     ),
   );
   // Only redrawn when they change, so screen readers don't repeat them.
-  const found = closing === "closed" ? [] : problems(serverConnected, view);
+  const found = closing === "closed" ? [] : problems(ready, view);
   if (page.problems.dataset.key !== JSON.stringify(found)) {
     page.problems.dataset.key = JSON.stringify(found);
     page.problems.replaceChildren(...found.map((text) => textElement("li", text)));
@@ -312,11 +323,11 @@ function renderStatus(): void {
 }
 
 function renderToday(): void {
-  const now = closing === "closed" ? CLOSED : nowShowing(serverConnected, view, settings);
+  const now = closing === "closed" ? CLOSED : nowShowing(ready, view, settings);
   setText(page.nowHeadline, now.headline); // only when changed: it's read aloud
   page.nowNotes.replaceChildren(...now.notes.map((text) => textElement("li", text)));
 
-  const found = closing === "closed" ? [] : advice(serverConnected, view);
+  const found = closing === "closed" ? [] : advice(ready, view);
   page.adviceNone.hidden = found.length > 0 || closing === "closed";
   page.advice.replaceChildren(
     ...found.map(({ problem, action }) => {
@@ -346,7 +357,7 @@ function textElement(tag: string, text: string, className = ""): HTMLElement {
 }
 
 function renderControls(): void {
-  const controls = controlStates(serverConnected, view);
+  const controls = controlStates(ready, view);
 
   page.gameReason.textContent = controls.game.reason;
   const mode = requests.get("mode");
@@ -361,22 +372,20 @@ function renderControls(): void {
     startGame,
   );
 
-  const actions = shellActions(serverConnected, view, settings?.locked_mode ?? null);
+  const actions = shellActions(ready, view, settings?.locked_mode ?? null);
   page.resetMode.disabled = !actions.restart;
   page.endGame.disabled = !actions.end;
   page.endGame.classList.toggle("waiting", requests.has("end"));
   page.goToLobby.disabled = !actions.lobby;
   page.goToLobby.classList.toggle("waiting", requests.has("lobby"));
   page.actionsHint.textContent = actions.hint;
-  page.closeExhibit.disabled = !serverConnected || closing !== "no";
+  page.closeExhibit.disabled = !ready || closing !== "no";
   page.closeExhibit.classList.toggle("waiting", closing === "asked");
-  renderLockChoices();
-  // These are settings, and the server only takes settings from a logged-in panel.
-  for (const name of ["locked_mode", "sound", "volume"] as const) {
-    field(name).disabled = !isLoggedIn(login);
-  }
-  page.lockLogin.hidden = isLoggedIn(login);
-  page.soundLogin.hidden = isLoggedIn(login);
+  // These dropdowns list what the game and vision report, so they change.
+  const lockedMode = settings?.locked_mode ?? null;
+  renderSettingChoices("locked_mode", lockChoices(view.game.status?.modes ?? [], lockedMode));
+  const cameras = view.vision.status?.cameras ?? [];
+  renderSettingChoices("camera", cameraChoices(cameras, settings?.camera ?? null));
 
   const check = modes.find((choice) => choice.id === MARKER_CHECK_MODE);
   const checking = check?.current === true;
@@ -467,21 +476,23 @@ function renderChoices(
   });
 }
 
-/** The lock's dropdown lists the game's modes, so it's refilled when they change. */
-function renderLockChoices(): void {
-  const choices = lockChoices(view.game.status?.modes ?? [], settings?.locked_mode ?? null);
-  const select = field("locked_mode");
+/** Refill a settings dropdown, but only if its choices changed: it may be open. */
+function renderSettingChoices(
+  name: "locked_mode" | "camera",
+  choices: readonly { value: string; label: string }[],
+): void {
+  const select = field(name);
   const key = JSON.stringify(choices);
   if (select.dataset.key === key) return;
   select.dataset.key = key;
   select.replaceChildren();
-  fillSelect("locked_mode", choices);
-  select.value = settings?.locked_mode ?? "";
+  fillSelect(name, choices);
+  if (settings) select.value = toForm(settings)[name];
 }
 
 /** Show Today or Setup, whichever the address says. */
 function renderView(): void {
-  const shown = viewFromHash(window.location.hash);
+  const shown = mayShowPanel(login) ? viewFromHash(window.location.hash) : undefined;
   page.viewToday.hidden = shown !== "today";
   page.viewSetup.hidden = shown !== "setup";
   page.tabToday.toggleAttribute("aria-current", shown === "today");
@@ -505,16 +516,23 @@ function renderPicture(): void {
   const marked = pendingCorners !== undefined || tapeMarks.length > 0;
   const empty = marked
     ? "" // the corners are drawn there instead
-    : !isLoggedIn(login)
-      ? "Log in to see the camera picture"
-      : view.game.status?.explain_view
-        ? "Waiting for a picture…"
-        : "Turn the camera view on to see the picture";
+    : view.game.status?.explain_view
+      ? "Waiting for a picture…"
+      : "Turn the camera view on to see the picture";
   drawPicture(explainUrl, explainUrl ? explainFrameSize : DEFAULT_FRAME, empty);
 }
 
 function renderLogin(): void {
-  document.body.classList.toggle("logged-in", isLoggedIn(login));
+  const shown = mayShowPanel(login);
+  document.body.classList.toggle("logged-in", shown);
+  page.locked.hidden = shown;
+  setText(
+    page.lockedReason,
+    serverConnected
+      ? "Use the staff password to open the control panel."
+      : "Can't reach the arcade. Check it has been started on its computer, and that this device is on the staff network.",
+  );
+  renderView();
   page.loginForm.hidden = login.kind !== "logged-out";
   page.loggedIn.hidden = login.kind === "logged-out";
   page.loginState.textContent = loginLabel(login);
@@ -707,5 +725,4 @@ page.logout.addEventListener("click", () => {
   render();
 });
 
-renderView();
 render();

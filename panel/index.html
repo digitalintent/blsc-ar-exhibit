@@ -10,11 +10,11 @@
   <body>
     <header>
       <h1>BIG Little AR Arcade</h1>
-      <nav aria-label="Views">
+      <nav class="staff" aria-label="Views">
         <a id="tab-today" href="#today">Today</a>
         <a id="tab-setup" href="#setup">Setup</a>
       </nav>
-      <ul id="health" aria-label="Status"></ul>
+      <ul id="health" class="staff" aria-label="Status"></ul>
       <form id="login-form">
         <input
           id="password"
@@ -33,9 +33,16 @@
       <p id="login-message" class="error" role="alert"></p>
     </header>
 
-    <ul id="problems" role="alert"></ul>
+    <ul id="problems" class="staff" role="alert"></ul>
 
-    <main id="view-today">
+    <main id="locked">
+      <section>
+        <h2>Log in</h2>
+        <p id="locked-reason" role="status"></p>
+      </section>
+    </main>
+
+    <main id="view-today" hidden>
       <div class="column">
         <section>
           <h2>Showing now</h2>
@@ -75,13 +82,12 @@
           <h2>Sound</h2>
           <div class="field">
             <label for="sound">Sound effects</label>
-            <select id="sound" disabled></select>
+            <select id="sound"></select>
             <p class="note" data-note-for="sound"></p>
           </div>
           <div class="field">
             <label for="volume">Volume: <span id="volume-now"></span></label>
-            <input id="volume" type="range" min="0" max="100" step="5" disabled />
-            <p id="sound-login" class="reason">To change these, log in with the staff password.</p>
+            <input id="volume" type="range" min="0" max="100" step="5" />
             <p class="note" data-note-for="volume"></p>
           </div>
         </section>
@@ -99,9 +105,8 @@
           <h2>Lock to one game</h2>
           <div class="field">
             <label for="locked_mode">Who picks the game</label>
-            <select id="locked_mode" disabled></select>
+            <select id="locked_mode"></select>
             <p class="hint">Locking to one game skips the lobby and starts that game now.</p>
-            <p id="lock-login" class="reason">To change this, log in with the staff password.</p>
             <p class="note" data-note-for="locked_mode"></p>
           </div>
         </section>
@@ -109,15 +114,17 @@
     </main>
 
     <main id="view-setup" hidden>
-      <section id="locked">
-        <h2>Log in to set up</h2>
-        <p class="hint">
-          Setup is for whoever installs the exhibit. Use the staff password, at the top.
-        </p>
-      </section>
-
-      <section id="camera-card" class="staff">
+      <section id="camera-card">
         <h2>Camera and corners</h2>
+        <div class="field">
+          <label for="camera">Camera</label>
+          <select id="camera"></select>
+          <p class="hint">
+            A camera you plug in shows up here within a few seconds. After changing it, find the
+            corners again.
+          </p>
+          <p class="note" data-note-for="camera"></p>
+        </div>
         <svg id="picture" viewBox="0 0 320 180" role="img" aria-label="What the camera sees">
           <rect width="100%" height="100%" fill="#000" />
           <image id="picture-image" width="100%" height="100%" />
@@ -153,7 +160,7 @@
         </div>
       </section>
 
-      <div class="column staff">
+      <div class="column">
         <section>
           <h2>Floor</h2>
           <div class="field">
@@ -199,7 +206,7 @@
         </section>
       </div>
 
-      <div class="column staff">
+      <div class="column">
         <section>
           <h2>Check the markers line up</h2>
           <p class="hint">
@@ -228,7 +235,7 @@
       </div>
     </main>
 
-    <details>
+    <details class="staff">
       <summary>All status details</summary>
       <table>
         <tbody id="status"></tbody>

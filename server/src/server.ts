@@ -31,7 +31,7 @@ export function startServer(
   const store = new ConfigStore(join(config.dataDir, "config.json"));
   const hub = new Hub(store, { ...options, password: config.panelPassword });
   if (!config.panelPassword) {
-    console.log("No PANEL_PASSWORD set: the operator panel can't log in to see camera images.");
+    console.log("No PANEL_PASSWORD set: nobody can log in to the operator panel.");
   }
 
   const servePanel = staticFiles(config.panelDir, "operator panel");

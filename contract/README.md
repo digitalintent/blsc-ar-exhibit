@@ -41,11 +41,11 @@ Every message the components exchange is defined here as a JSON Schema. These sc
 
 ## Logging in
 
-Camera-derived images (`explain_frame`) reach a panel only after it sends `auth` with the right password, and a game page only if it runs on the server's computer (`server/src/local.ts`). Only logged-in panels may send `update_settings` (`SPEC.md` P-6). The server's password comes from the `PANEL_PASSWORD` environment variable. If it is not set, nobody can log in.
+A panel gets nothing from the server, and every message in the table from a panel is refused with an `error`, until it sends `auth` with the right password (`SPEC.md` P-6). The exceptions are `hello`, `status` and `auth` itself. Camera-derived images (`explain_frame`) also reach a game page, but only if it runs on the server's computer (`server/src/local.ts`). The server's password comes from the `PANEL_PASSWORD` environment variable. If it is not set, nobody can log in.
 
 ## On connect
 
-After `hello`, the server brings a component up to date: `settings` to all, `set_calibration` to the game (if calibrated), and `set_explain_view` to the game and vision.
+After `hello`, or for a panel after logging in, the server brings a component up to date: `settings` to all, `connections` to the panel, `set_calibration` to the game (if calibrated), and `set_explain_view` to the game and vision.
 
 ## Changing the contract
 

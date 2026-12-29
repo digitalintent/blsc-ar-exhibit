@@ -49,7 +49,7 @@ export function advice(serverConnected: boolean, view: Overview): Advice[] {
   } else if (vision && !vision.ok && vision.camera_connected === false) {
     found.push({
       problem: "The camera isn't giving a picture.",
-      action: `Check the camera's cable at both ends, or unplug it and plug it back in. ${RESTART}`,
+      action: `Check the camera's cable at both ends, or unplug it and plug it back in. Check the right camera is chosen in Setup. ${RESTART}`,
     });
   } else if (vision && !vision.ok) {
     found.push({

@@ -26,7 +26,7 @@ export interface Connection {
 export interface HubOptions {
   /**
    * The staff password for the operator panel (SPEC.md P-6). If unset, no
-   * panel can log in, so camera images and settings changes stay locked.
+   * panel can log in, so the whole panel stays locked.
    */
   password?: string;
   /**
@@ -117,6 +117,14 @@ export class Hub {
     }
     const message = result.message;
 
+    if (ROUTES[message.type].staffOnly && !info.loggedIn) {
+      this.log(`Refused ${message.type} from ${label(info)}: not logged in`);
+      this.reply(connection, "error", {
+        message: "Log in on the operator panel first.",
+        rejected_type: message.type,
+      });
+      return;
+    }
     if (ROUTES[message.type].handledByServer) this.handle(connection, info, message);
     if (LOGGED_COMMANDS.has(message.type)) {
       const { v: _v, type, ...fields } = message;
@@ -181,13 +189,6 @@ export class Hub {
         this.logIn(connection, info, message.password);
         break;
       case "update_settings":
-        if (!info.loggedIn) {
-          this.reply(connection, "error", {
-            message: "Log in on the operator panel to change settings.",
-            rejected_type: "update_settings",
-          });
-          return;
-        }
         this.store.updateSettings(message.settings);
         this.log(`Settings changed by ${label(info)}: ${Object.keys(message.settings).join(", ")}`);
         this.sendTo(ALL_COMPONENTS, this.settingsMessage());
@@ -201,7 +202,7 @@ export class Hub {
         this.updatePictures();
         break;
       case "close_exhibit":
-        this.close(connection, info);
+        this.close(connection);
         break;
     }
   }
@@ -226,23 +227,21 @@ export class Hub {
     this.sendTo(["vision"], createMessage("set_explain_view", { enabled: on }));
   }
 
-  /** Ask the supervisor to stop everything. No password needed (docs/DECISIONS.md). */
-  private close(connection: Connection, info: ClientInfo): void {
-    const problem =
-      info.component !== "panel"
-        ? "Only the operator panel can close the exhibit."
-        : !this.closeExhibit
-          ? "The exhibit wasn't started from its shortcut, so the panel can't close it."
-          : undefined;
-    if (problem) {
-      this.reply(connection, "error", { message: problem, rejected_type: "close_exhibit" });
+  /** Ask the supervisor to stop everything (SPEC.md P-12). */
+  private close(connection: Connection): void {
+    if (!this.closeExhibit) {
+      this.reply(connection, "error", {
+        message: "The exhibit wasn't started from its shortcut, so the panel can't close it.",
+        rejected_type: "close_exhibit",
+      });
       return;
     }
-    this.closeExhibit?.();
+    this.closeExhibit();
   }
 
-  /** Bring a newly connected component up to date. */
+  /** Bring a newly connected component up to date. A panel has to log in first. */
   private onHello(connection: Connection, info: ClientInfo): void {
+    if (info.component === "panel") return;
     connection.send(JSON.stringify(this.settingsMessage()));
     const { calibration } = this.store.get();
     if (info.component === "game" && calibration) {
@@ -283,6 +282,10 @@ export class Hub {
       "auth_result",
       info.loggedIn ? { ok: true } : { ok: false, message: "Wrong password." },
     );
+    if (info.loggedIn) {
+      connection.send(JSON.stringify(this.settingsMessage()));
+      this.broadcastConnections();
+    }
   }
 
   private settingsMessage(): MessageOf<"settings"> {
@@ -313,7 +316,7 @@ export class Hub {
     for (const [connection, info] of this.clients) {
       if (connection === except || !info.component) continue;
       if (!components.includes(info.component)) continue;
-      if (cameraImage && !maySeeCameraImages(info)) continue;
+      if (!mayReceive(info, cameraImage)) continue;
       connection.send(text);
     }
   }
@@ -340,10 +343,13 @@ function sameStatus(before: Status | undefined, after: Status): boolean {
   return before !== undefined && steady(before) === steady(after);
 }
 
-/** Logged-in panels, and the game page on this computer (SPEC.md P-6). */
-function maySeeCameraImages(info: ClientInfo): boolean {
+/**
+ * Panels get nothing before the password. Camera images also go to the game
+ * page, but only on this computer (SPEC.md P-6).
+ */
+function mayReceive(info: ClientInfo, cameraImage: boolean): boolean {
   if (info.component === "panel") return info.loggedIn;
-  return info.component === "game" && info.onThisComputer;
+  return !cameraImage || (info.component === "game" && info.onThisComputer);
 }
 
 /**

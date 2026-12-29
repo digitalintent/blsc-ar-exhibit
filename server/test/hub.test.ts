@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type Message } from "@blsc/contract";
 import { GAME_SILENT_AFTER_SECONDS, Hub, type Connection } from "../src/hub.ts";
+import { ROUTES } from "../src/routes.ts";
 import { ConfigStore } from "../src/store.ts";
 
 /** A pretend client connection that records everything sent to it. */
@@ -78,11 +79,15 @@ describe("closing the exhibit (SPEC.md P-12)", () => {
   let closed: number;
   beforeEach(() => {
     closed = 0;
-    hub = new Hub(store, { log: (text) => logs.push(text), closeExhibit: () => closed++ });
+    hub = new Hub(store, {
+      password: PASSWORD,
+      log: (text) => logs.push(text),
+      closeExhibit: () => closed++,
+    });
   });
 
-  it("asks the supervisor, without a password, and logs it", () => {
-    const panel = connectAs("panel");
+  it("asks the supervisor, and logs it", () => {
+    const panel = loggedInPanel();
     hub.receive(panel, CLOSE);
     expect(closed).toBe(1);
     expect(panel.types()).toEqual([]);
@@ -97,8 +102,8 @@ describe("closing the exhibit (SPEC.md P-12)", () => {
   });
 
   it("says so when there is no supervisor to ask", () => {
-    hub = new Hub(store, { log: (text) => logs.push(text) });
-    const panel = connectAs("panel");
+    hub = new Hub(store, { password: PASSWORD, log: (text) => logs.push(text) });
+    const panel = loggedInPanel();
     hub.receive(panel, CLOSE);
     expect(panel.received).toMatchObject([{ type: "error", rejected_type: "close_exhibit" }]);
   });
@@ -127,7 +132,7 @@ describe("relaying", () => {
   it("sends panel commands to the right component", () => {
     const vision = connectAs("vision");
     const game = connectAs("game");
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
 
     hub.receive(panel, JSON.stringify({ v: 0, type: "set_mode", mode: "constellation" }));
     hub.receive(panel, JSON.stringify({ v: 0, type: "set_detector", detector: "background" }));
@@ -186,8 +191,8 @@ describe("relaying", () => {
   });
 
   it("drops connections messages sent by clients", () => {
-    const panel = connectAs("panel");
-    const other = connectAs("panel");
+    const panel = loggedInPanel();
+    const other = loggedInPanel();
     panel.received = []; // the second panel joining sends a real update; ignore it
     hub.receive(other, JSON.stringify({ v: 0, type: "connections", t: 1, components: [] }));
     expect(panel.types()).toEqual([]);
@@ -196,7 +201,7 @@ describe("relaying", () => {
 
 describe("calibration", () => {
   it("stores accepted corners and passes them to the game", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     const game = connectAs("game");
 
     hub.receive(panel, JSON.stringify({ v: 0, type: "set_calibration", corners: CORNERS }));
@@ -216,7 +221,7 @@ describe("calibration", () => {
 
 describe("connection status (SPEC.md S-4)", () => {
   it("tells panels who is connected, with their latest status", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     const vision = connectAs("vision");
     hub.receive(
       vision,
@@ -242,7 +247,7 @@ describe("connection status (SPEC.md S-4)", () => {
   });
 
   it("tells panels at once when a status changes, but not for every heartbeat", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     const game = connectAs("game");
     const status = (fields: object) =>
       hub.receive(
@@ -264,7 +269,7 @@ describe("connection status (SPEC.md S-4)", () => {
   });
 
   it("tells panels when a component disconnects", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     const vision = connectAs("vision");
     hub.removeClient(vision);
     const last = panel.received.at(-1);
@@ -275,10 +280,72 @@ describe("connection status (SPEC.md S-4)", () => {
 });
 
 describe("panel login (SPEC.md P-6)", () => {
-  it("accepts the right password", () => {
+  it("accepts the right password, then brings the panel up to date", () => {
     const panel = connectAs("panel");
     hub.receive(panel, JSON.stringify({ v: 0, type: "auth", password: PASSWORD }));
-    expect(panel.received).toEqual([{ v: 0, type: "auth_result", ok: true }]);
+    expect(panel.received[0]).toEqual({ v: 0, type: "auth_result", ok: true });
+    expect(panel.types()).toEqual(["auth_result", "settings", "connections"]);
+  });
+
+  it("tells a panel nothing before it logs in", () => {
+    const panel = new FakeConnection();
+    hub.addClient(panel);
+    hub.receive(panel, JSON.stringify({ v: 0, type: "hello", component: "panel" }));
+    const vision = connectAs("vision");
+    hub.receive(
+      vision,
+      JSON.stringify({ v: 0, type: "corners_result", t: 1, corners: null, message: "none" }),
+    );
+    hub.receive(
+      loggedInPanel(),
+      JSON.stringify({ v: 0, type: "update_settings", settings: { volume: 10 } }),
+    );
+    hub.broadcastConnections();
+    expect(panel.received).toEqual([]);
+  });
+
+  const COMMANDS = [
+    { type: "set_mode", mode: "constellation" },
+    { type: "reset_mode" },
+    { type: "end_game" },
+    { type: "go_to_lobby" },
+    { type: "close_exhibit" },
+    { type: "set_detector", detector: "background" },
+    { type: "relearn_background" },
+    { type: "request_corners" },
+    { type: "set_calibration", corners: CORNERS },
+    { type: "set_explain_view", enabled: true },
+    { type: "update_settings", settings: { live_image: "raw" } },
+  ];
+
+  it("covers every command the panel can send", () => {
+    const staffOnly = Object.entries(ROUTES).filter(([, route]) => route.staffOnly);
+    expect(staffOnly.map(([type]) => type).sort()).toEqual(COMMANDS.map((c) => c.type).sort());
+  });
+
+  it.each(COMMANDS)("refuses $type from anyone who hasn't logged in", (command) => {
+    let closed = false;
+    hub = new Hub(store, {
+      password: PASSWORD,
+      log: () => {},
+      closeExhibit: () => (closed = true),
+    });
+    const vision = connectAs("vision");
+    const game = connectAs("game");
+    for (const stranger of [connectAs("panel"), connectAs("tool")]) {
+      hub.receive(stranger, JSON.stringify({ v: 0, ...command }));
+      expect(stranger.received).toEqual([
+        {
+          v: 0,
+          type: "error",
+          message: "Log in on the operator panel first.",
+          rejected_type: command.type,
+        },
+      ]);
+    }
+    expect([...vision.received, ...game.received]).toEqual([]);
+    expect(closed).toBe(false);
+    expect(store.get()).toEqual({});
   });
 
   it("rejects a wrong password, and keeps camera images away", () => {
@@ -327,8 +394,8 @@ describe("panel login (SPEC.md P-6)", () => {
 });
 
 describe("settings (SPEC.md S-3)", () => {
-  it("sends the current settings to every component when it connects", () => {
-    for (const component of ["vision", "game", "panel", "tool"]) {
+  it("sends the current settings to every component but a panel when it connects", () => {
+    for (const component of ["vision", "game", "tool"]) {
       const connection = new FakeConnection();
       hub.addClient(connection);
       hub.receive(connection, JSON.stringify({ v: 0, type: "hello", component }));
@@ -359,27 +426,6 @@ describe("settings (SPEC.md S-3)", () => {
     expect(game.received).toEqual([expected]);
     expect(panel.received).toEqual([expected]);
     expect(store.settings().live_image).toBe("hidden");
-  });
-
-  it("refuses settings changes from a panel that has not logged in", () => {
-    const game = connectAs("game");
-    const panel = connectAs("panel");
-
-    hub.receive(
-      panel,
-      JSON.stringify({ v: 0, type: "update_settings", settings: { live_image: "raw" } }),
-    );
-
-    expect(panel.received).toEqual([
-      {
-        v: 0,
-        type: "error",
-        message: "Log in on the operator panel to change settings.",
-        rejected_type: "update_settings",
-      },
-    ]);
-    expect(game.received).toEqual([]);
-    expect(store.settings().live_image).toBe(DEFAULT_SETTINGS.live_image);
   });
 
   it("rejects invalid settings without changing anything", () => {
@@ -432,7 +478,7 @@ describe("logging for diagnosing problems later (SPEC.md R-5)", () => {
   });
 
   it("logs staff commands", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     logs = [];
     hub.receive(panel, JSON.stringify({ v: 0, type: "set_mode", mode: "constellation" }));
     hub.receive(panel, JSON.stringify({ v: 0, type: "relearn_background" }));
@@ -468,7 +514,7 @@ describe("pictures for a mode (SPEC.md C-4a)", () => {
   it("keeps them on until neither staff nor the game needs them", () => {
     const vision = connectAs("vision");
     const game = connectAs("game");
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     hub.receive(panel, view(true));
     hub.receive(game, status(true));
     hub.receive(panel, view(false));
@@ -507,7 +553,7 @@ describe("the camera view (SPEC.md C-4a)", () => {
   }
 
   it("tells vision and the game whether it is on when they connect", () => {
-    const panel = connectAs("panel");
+    const panel = loggedInPanel();
     for (const enabled of [true, false]) {
       hub.receive(panel, set(enabled));
       expect(toldOnConnect("vision")).toEqual([enabled]);

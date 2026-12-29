@@ -1,4 +1,5 @@
 {
+  "camera": null,
   "live_image": "mask",
   "floor": {
     "width": 4,

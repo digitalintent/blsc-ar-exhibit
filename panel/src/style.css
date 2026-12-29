@@ -72,6 +72,7 @@ header {
 }
 #login-form,
 #logged-in {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -172,9 +173,9 @@ details {
   border-radius: 0.5rem;
   padding: 0.75rem;
 }
-body:not(.logged-in) .staff,
-body.logged-in #locked {
-  display: none;
+/* !important, because some of these have a display of their own. */
+body:not(.logged-in) .staff {
+  display: none !important;
 }
 
 button,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isLoggedIn, LOGGED_OUT, loginLabel, nextLogin, type LoginState } from "../src/login.ts";
+import {
+  isLoggedIn,
+  LOGGED_OUT,
+  loginLabel,
+  mayShowPanel,
+  nextLogin,
+  type LoginState,
+} from "../src/login.ts";
 
 const auth = (password: string) => ({ v: 0, type: "auth", password });
 
@@ -33,11 +40,26 @@ describe("login", () => {
   it("logs in again after a reconnect, because the server forgets", () => {
     const loggedIn: LoginState = { kind: "logged-in", password: "pw" };
     const dropped = nextLogin(loggedIn, { type: "disconnected" });
-    expect(dropped).toEqual({ state: { kind: "waiting", password: "pw" } });
+    const waiting = { kind: "waiting", password: "pw", returning: true };
+    expect(dropped).toEqual({ state: waiting });
     expect(isLoggedIn(dropped.state)).toBe(false); // no camera images while unsure
 
     const back = nextLogin(dropped.state, { type: "connected" });
-    expect(back).toEqual({ state: { kind: "waiting", password: "pw" }, send: auth("pw") });
+    expect(back).toEqual({ state: waiting, send: auth("pw") });
+  });
+
+  it("shows the panel only after a login, and keeps it up while reconnecting (P-6)", () => {
+    const waiting = nextLogin(LOGGED_OUT, { type: "submit", password: "pw" }).state;
+    const offline = nextLogin(waiting, { type: "disconnected" }).state;
+    const reconnected = nextLogin(offline, { type: "connected" }).state;
+    for (const state of [LOGGED_OUT, waiting, offline, reconnected]) {
+      expect(mayShowPanel(state)).toBe(false);
+    }
+    const loggedIn = nextLogin(waiting, { type: "auth_result", ok: true }).state;
+    const dropped = nextLogin(loggedIn, { type: "disconnected" }).state;
+    expect([loggedIn, dropped].map(mayShowPanel)).toEqual([true, true]);
+    // The password was changed meanwhile.
+    expect(mayShowPanel(nextLogin(dropped, { type: "auth_result", ok: false }).state)).toBe(false);
   });
 
   it("doesn't send anything on connect when logged out", () => {

@@ -228,11 +228,35 @@ export const schemas = {
           }
         }
       },
+      "camera": {
+        "title": "CameraChoice",
+        "description": "A camera on the exhibit computer. Numbers can change when cameras are plugged in or out, so vision looks for the name first and uses the number to tell apart two cameras with the same name (SPEC.md V-1).",
+        "type": "object",
+        "required": [
+          "index",
+          "name"
+        ],
+        "properties": {
+          "index": {
+            "description": "The camera's number, counting from 0.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "name": {
+            "description": "What the computer calls the camera.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
       "exhibitSettings": {
         "title": "ExhibitSettings",
         "description": "Every setting staff can change from the operator panel. The server stores them (SPEC.md S-3); defaults are in contract/defaults/settings.json.",
         "type": "object",
         "required": [
+          "camera",
           "live_image",
           "floor",
           "floor_rotation",
@@ -247,6 +271,17 @@ export const schemas = {
           "volume"
         ],
         "properties": {
+          "camera": {
+            "description": "The camera vision uses, or null if nobody has chosen one. Vision then uses the one it was started with (SPEC.md V-1).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "live_image": {
             "$ref": "#/$defs/liveImage"
           },
@@ -309,6 +344,17 @@ export const schemas = {
         "type": "object",
         "minProperties": 1,
         "properties": {
+          "camera": {
+            "description": "The camera vision uses, or null if nobody has chosen one. Vision then uses the one it was started with (SPEC.md V-1).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "live_image": {
             "$ref": "#/$defs/liveImage"
           },
@@ -929,6 +975,13 @@ export const schemas = {
       "camera_controls_locked": {
         "description": "Vision only. Whether exposure, focus and white balance could be locked (V-2).",
         "type": "boolean"
+      },
+      "cameras": {
+        "description": "Vision only. The cameras plugged into the exhibit computer, for staff to choose from (P-13). Left out when vision isn't using a camera.",
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/camera"
+        }
       },
       "detector": {
         "description": "Vision only. The active detector.",

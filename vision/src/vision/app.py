@@ -31,6 +31,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
 from vision import CONTRACT_VERSION
+from vision.camera import CameraSource, connected_cameras
 from vision.contract import ContractError, default_settings, validate
 from vision.corners import TapeMark, find_corners
 from vision.detectors import DEFAULT_DETECTOR, create_detectors
@@ -48,6 +49,11 @@ STATUS_EVERY_SECONDS = 1.0
 CORNERS_WAIT_SECONDS = 3.0
 # How often to check that the camera driver is still answering.
 HUNG_CHECK_SECONDS = 1.0
+# How often to look for cameras plugged in or out, for the panel's list.
+LIST_CAMERAS_EVERY_SECONDS = 10.0
+# How long to wait for the server to say which camera staff chose, before
+# opening the one vision was started with.
+SETTINGS_WAIT_SECONDS = 5.0
 
 
 class VisionApp:
@@ -72,6 +78,8 @@ class VisionApp:
             self.detectors = create_detectors(self.settings)
             self.detector = detector if detector in self.detectors else DEFAULT_DETECTOR
         self.detector_problem: str | None = None
+        # The cameras plugged in, for staff to choose from. None if not using a camera.
+        self.cameras: list[dict] | None = None
         self._sent_times: list[float] = []
         # The latest frame and what was found in it, kept in memory only while
         # explain images are on, for the next explain image (PR-2).
@@ -272,6 +280,8 @@ class VisionApp:
         camera_fields = {}
         if controls_locked is not None:  # only cameras have controls
             camera_fields["camera_controls_locked"] = controls_locked
+        if self.cameras is not None:
+            camera_fields["cameras"] = self.cameras
         return message(
             "status",
             t=now,
@@ -308,6 +318,9 @@ class VisionApp:
     def apply_settings(self, settings: dict) -> None:
         """Keep the new exhibit settings and pass them to every detector."""
         self.settings = settings
+        if isinstance(self.source, CameraSource):
+            self.source.choose(settings["camera"])
+            self.source.start()  # it waited for this, the first time
         for detector in self.detectors.values():
             detector.apply_settings(settings)
 
@@ -362,9 +375,15 @@ async def run(app: VisionApp, server_url: str) -> None:
     Only returns by raising `CameraHung`.
     """
     reporting = asyncio.create_task(_report(app, server_url))
+    started = time.monotonic()
     try:
         # Watched from here, not from the connection, so it works with the server down too.
         while not reporting.done():
+            if (
+                isinstance(app.source, CameraSource)
+                and time.monotonic() - started > SETTINGS_WAIT_SECONDS
+            ):
+                app.source.start()  # does nothing if it's already started
             if getattr(app.source, "hung", False):
                 raise CameraHung(f"{app.source.description} has stopped answering")
             await asyncio.wait([reporting], timeout=HUNG_CHECK_SECONDS)
@@ -390,6 +409,8 @@ async def _talk(app: VisionApp, connection: ClientConnection) -> None:
         tasks.create_task(_send_detections(app, connection))
         tasks.create_task(_send_status(app, connection))
         tasks.create_task(_receive(app, connection))
+        if isinstance(app.source, CameraSource):
+            tasks.create_task(_list_cameras(app))
 
 
 async def _send_detections(app: VisionApp, connection: ClientConnection) -> None:
@@ -415,6 +436,13 @@ async def _send_status(app: VisionApp, connection: ClientConnection) -> None:
     while True:
         await connection.send(json.dumps(app.status(time.time())))
         await asyncio.sleep(STATUS_EVERY_SECONDS)
+
+
+async def _list_cameras(app: VisionApp) -> None:
+    """Keep the list of cameras fresh. In a thread, so a slow driver holds nothing up."""
+    while True:
+        app.cameras = await asyncio.to_thread(connected_cameras)
+        await asyncio.sleep(LIST_CAMERAS_EVERY_SECONDS)
 
 
 async def _receive(app: VisionApp, connection: ClientConnection) -> None:
