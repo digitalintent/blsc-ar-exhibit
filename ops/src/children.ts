@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { kioskArgs } from "./browser.ts";
 import type { ExhibitConfig } from "./config.ts";
+import { closeLeftoverBrowser } from "./leftover.ts";
 import type { ChildSpec } from "./supervisor.ts";
 import type { Presence } from "./watch.ts";
 
@@ -65,20 +66,22 @@ export function visionChild(config: ExhibitConfig, exists = existsSync): ChildSp
   };
 }
 
-export function browserChild(config: ExhibitConfig, browser: string): ChildSpec {
+export function browserChild(
+  config: ExhibitConfig,
+  browser: string,
+  note: (text: string) => void = () => {},
+): ChildSpec {
   const gameUrl = `${config.localUrl}/`;
   return {
     name: "browser",
     command: browser,
-    args: kioskArgs(
-      browser,
-      `${gameUrl}starting`,
-      join(config.dataDir, "kiosk-profile"),
-      config.browserArgs,
-    ),
+    args: kioskArgs(browser, gameUrl, config.kioskProfile, config.browserArgs),
     env: config.env,
-    // Open the game only once the server answers, or the page would show an error.
-    beforeStart: (signal) => waitForServer(gameUrl, signal),
+    beforeStart: async (signal) => {
+      await closeLeftoverBrowser(config.kioskProfile, note);
+      // Open the game only once the server answers, or the page would show an error.
+      await waitForServer(gameUrl, signal);
+    },
     // A crashed page leaves the browser running, so ask the server about the page.
     watch: {
       what: "the game page",

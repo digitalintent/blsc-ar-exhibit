@@ -13,6 +13,7 @@ import { findBrowser } from "./browser.ts";
 import { browserChild, serverChild, visionChild } from "./children.ts";
 import { readExhibitConfig } from "./config.ts";
 import { takeControl } from "./control.ts";
+import { closeLeftoverBrowser } from "./leftover.ts";
 import { createLogBook } from "./logbook.ts";
 import { PORT_TAKEN_EXIT_CODE, waitUntilFree } from "./port.ts";
 import { Supervisor, type ChildSpec } from "./supervisor.ts";
@@ -59,7 +60,7 @@ const children: ChildSpec[] = [
 ];
 if (config.openBrowser) {
   const browser = findBrowser(process.platform, config.env);
-  if (browser) children.push(browserChild(config, browser));
+  if (browser) children.push(browserChild(config, browser, note));
   else
     note(
       "No Chrome, Chromium or Edge found: set KIOSK_BROWSER to its full path. Running without it.",
@@ -77,6 +78,8 @@ async function shutDown(reason: string, exitCode: number): Promise<void> {
   shuttingDown = true;
   note(`${reason}, shutting down`);
   await supervisor.stop();
+  // Don't leave the game on the wall in a browser the supervisor lost track of.
+  if (config.openBrowser) await closeLeftoverBrowser(config.kioskProfile, note);
   process.exit(exitCode);
 }
 

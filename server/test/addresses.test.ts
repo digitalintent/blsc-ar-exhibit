@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panelAddresses, startingPage } from "../src/starting.ts";
+import { panelAddresses } from "../src/addresses.ts";
 
 const address = (ip: string, internal = false, family: "IPv4" | "IPv6" = "IPv4") =>
   ({ address: ip, family, internal }) as never;
@@ -23,18 +23,5 @@ describe("the panel's address", () => {
   it("is nothing when only this computer can connect", () => {
     expect(panelAddresses("127.0.0.1", 8080, INTERFACES)).toEqual([]);
     expect(panelAddresses("localhost", 8080, INTERFACES)).toEqual([]);
-  });
-});
-
-describe("the starting page", () => {
-  it("shows the address and version, then opens the game", () => {
-    const page = startingPage(["http://192.168.1.20:8080/panel/"], "1.2.3");
-    expect(page).toContain("http://192.168.1.20:8080/panel/");
-    expect(page).toContain("Version 1.2.3");
-    expect(page).toContain('location.replace("/")');
-  });
-
-  it("says so when phones can't connect", () => {
-    expect(startingPage([], "dev")).toContain("isn't on a network");
   });
 });
