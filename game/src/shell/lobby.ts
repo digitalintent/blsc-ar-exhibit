@@ -18,6 +18,8 @@ const SMALLEST_GAP_METRES = 0.21;
 const LABEL_METRES = 0.35;
 /** Room along the bottom of the floor for the ring's spot and its name. */
 const SPOT_ROW_METRES = 0.7;
+/** How far the middle of a circle beside the ring's spot is from the bottom of the floor. */
+const BESIDE_SPOT_METRES = 0.47;
 
 export interface LobbyPlaces {
   /** One circle per game shown, in lobby order. May be fewer than there are games. */
@@ -27,7 +29,8 @@ export interface LobbyPlaces {
 
 /**
  * Lay out the game circles in rows, with the ring's spot below. If they don't
- * all fit, they shrink a little. If they still don't, as many as fit are shown.
+ * all fit, they shrink a little. If they still don't, the last two go in the
+ * bottom corners, beside the ring's spot. Any more than that aren't shown.
  */
 export function lobbyPlaces(gameCount: number, floor: FloorSize): LobbyPlaces {
   const gamesHeight = floor.height - SPOT_ROW_METRES;
@@ -43,7 +46,9 @@ export function lobbyPlaces(gameCount: number, floor: FloorSize): LobbyPlaces {
     const widest = (floor.width / perRow - SMALLEST_GAP_METRES) / 2;
     radius = Math.min(Math.max(widest, SMALLEST_GAME_RADIUS_METRES), GAME_RADIUS_METRES);
   }
+  const spot = { x: floor.width / 2, y: floor.height - 0.4, radius: SPOT_RADIUS_METRES };
   const shown = Math.min(gameCount, perRow * mostRows(radius));
+  const corners = besideSpot(gameCount - shown, spot, floor);
   const rows = Math.ceil(shown / perRow);
 
   const games = Array.from({ length: shown }, (_, i): Circle => {
@@ -56,8 +61,22 @@ export function lobbyPlaces(gameCount: number, floor: FloorSize): LobbyPlaces {
       radius,
     };
   });
-  const spot = { x: floor.width / 2, y: floor.height - 0.4, radius: SPOT_RADIUS_METRES };
-  return { games, spot };
+  return { games: [...games, ...corners], spot };
+}
+
+/** Up to two small circles either side of the ring's spot, if the floor is wide enough. */
+function besideSpot(count: number, spot: Circle, floor: FloorSize): Circle[] {
+  const radius = SMALLEST_GAME_RADIUS_METRES;
+  const fromSpot = spot.radius + SMALLEST_GAP_METRES + radius;
+  const roomToEdge = floor.width / 2 - fromSpot - radius;
+  if (roomToEdge <= 0) return [];
+  // Some of the spare room goes between the circle and the spot.
+  const away = fromSpot + roomToEdge * 0.3;
+  const y = floor.height - BESIDE_SPOT_METRES;
+  const right = { x: spot.x + away, y, radius };
+  const left = { x: spot.x - away, y, radius };
+  if (count <= 0) return [];
+  return count === 1 ? [right] : [left, right];
 }
 
 export class Lobby {

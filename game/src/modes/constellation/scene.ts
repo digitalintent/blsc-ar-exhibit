@@ -24,11 +24,14 @@
  * to show the whole real constellation among its neighbouring stars, with
  * the stars the players lit still gold, and its name. Then it fades, and
  * the next one appears.
+ *
+ * `SkyScene` draws any game made of real constellations (`SkyGame`). Star hop
+ * uses it too, with its own rules and words.
  */
 import * as Phaser from "phaser";
 import { ModeScene } from "../ModeScene.ts";
 import type { FloorPoint, ModeReport } from "../api.ts";
-import { ConstellationLogic, GAME_SECONDS, LARGEST_STAR_RADIUS, type Star } from "./mode.ts";
+import { ConstellationLogic, GAME_SECONDS, LARGEST_STAR_RADIUS, type SkyGame } from "./mode.ts";
 import { chartCentre, chartOf, chartToFloor, toChart, wholeView } from "./sky.ts";
 import { drawGoalPicture } from "./picture.ts";
 import { BRAND, css, textStyle, WEIGHT } from "../../theme.ts";
@@ -101,8 +104,8 @@ interface FieldStar {
   speed: number;
 }
 
-export default class ConstellationScene extends ModeScene {
-  private logic!: ConstellationLogic;
+export abstract class SkyScene<Game extends SkyGame> extends ModeScene {
+  protected logic!: Game;
   private graphics!: Phaser.GameObjects.Graphics;
   private nameText!: Phaser.GameObjects.Text;
   private meaningText!: Phaser.GameObjects.Text;
@@ -111,8 +114,11 @@ export default class ConstellationScene extends ModeScene {
   private fieldStarsFor = "";
   private namePixels = 0;
 
+  /** Make the game's rules, fresh for each game. */
+  protected abstract makeLogic(): Game;
+
   create(): void {
-    this.logic = new ConstellationLogic();
+    this.logic = this.makeLogic();
     this.graphics = this.add.graphics();
     this.nameText = this.add.text(0, 0, "", textStyle(NAME_COLOUR, WEIGHT.heavy)).setOrigin(0.5, 1);
     this.meaningText = this.add.text(0, 0, "", textStyle(MEANING_COLOUR, WEIGHT.bold));
@@ -121,22 +127,6 @@ export default class ConstellationScene extends ModeScene {
       .text(0, 0, "", textStyle(TEXT_COLOUR, WEIGHT.regular))
       .setOrigin(0.5, 0);
     this.namePixels = 0;
-  }
-
-  protected override report(): ModeReport {
-    const { completed, finished, secondsLeft, phase } = this.logic;
-    const result =
-      completed === 0
-        ? "Lovely stars!"
-        : `${completed} ${completed === 1 ? "sky" : "skies"} finished!`;
-    return {
-      goal: { small: "Light", big: "every star", picture: drawGoalPicture },
-      time: { left: secondsLeft, total: GAME_SECONDS },
-      score: { label: "Skies", value: completed },
-      hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
-      result,
-      finished,
-    };
   }
 
   updateMode(dt: number): void {
@@ -155,7 +145,7 @@ export default class ConstellationScene extends ModeScene {
       this.drawReveal(zoom, whole);
     } else {
       this.drawLines(whole);
-      this.logic.stars.forEach((star) => this.drawStar(star, play, whole));
+      this.logic.stars.forEach((_, i) => this.drawStar(i, play, whole));
     }
     this.drawPeople(play);
     this.drawName(p, whole);
@@ -195,7 +185,7 @@ export default class ConstellationScene extends ModeScene {
     for (const [i, j] of lines) {
       const a = stars[i]!;
       const b = stars[j]!;
-      if (!(a.covered && b.covered)) continue;
+      if (!(this.logic.isLit(i) && this.logic.isLit(j))) continue;
       this.line(
         this.toScreen(a),
         this.toScreen(b),
@@ -206,13 +196,13 @@ export default class ConstellationScene extends ModeScene {
     }
   }
 
-  private drawStar(star: Star, play: number, whole: number): void {
+  private drawStar(index: number, play: number, whole: number): void {
     const g = this.graphics;
-    const centre = this.toScreen(star);
+    const centre = this.toScreen(this.logic.stars[index]!);
     const alpha = this.fadeIn() * whole;
     const ringRadius = this.metresToPixels(this.logic.starRadius);
     const ringWidth = Math.max(this.metresToPixels(RING_WIDTH_METRES), 1.5);
-    const lit = star.covered || this.logic.phase === "celebrating";
+    const lit = this.logic.isLit(index);
 
     // Where to stand: one faint ring.
     g.lineStyle(
@@ -222,12 +212,13 @@ export default class ConstellationScene extends ModeScene {
     );
     g.strokeCircle(centre.x, centre.y, ringRadius);
 
-    // Everyone is on: the ring fills up as the hold goes on.
-    if (this.logic.holdProgress > 0 && this.logic.phase === "playing") {
+    // The ring fills up while people stand where they should.
+    const filled = this.logic.ringProgress(index);
+    if (filled > 0) {
       const start = -Math.PI / 2;
       g.lineStyle(ringWidth * 2.5, HOLD_RING_COLOUR, 0.9 * alpha);
       g.beginPath();
-      g.arc(centre.x, centre.y, ringRadius, start, start + this.logic.holdProgress * 2 * Math.PI);
+      g.arc(centre.x, centre.y, ringRadius, start, start + filled * 2 * Math.PI);
       g.strokePath();
     }
 
@@ -375,6 +366,28 @@ export default class ConstellationScene extends ModeScene {
   /** 0 when new stars have just appeared, rising to 1. */
   private fadeIn(): number {
     return Math.min(this.logic.starsAge / FADE_IN_SECONDS, 1);
+  }
+}
+
+export default class ConstellationScene extends SkyScene<ConstellationLogic> {
+  protected override makeLogic(): ConstellationLogic {
+    return new ConstellationLogic();
+  }
+
+  protected override report(): ModeReport {
+    const { completed, finished, secondsLeft, phase } = this.logic;
+    const result =
+      completed === 0
+        ? "Lovely stars!"
+        : `${completed} ${completed === 1 ? "sky" : "skies"} finished!`;
+    return {
+      goal: { small: "Light", big: "every star", picture: drawGoalPicture },
+      time: { left: secondsLeft, total: GAME_SECONDS },
+      score: { label: "Skies", value: completed },
+      hostLine: phase === "celebrating" ? "You did it!" : "One person on each star!",
+      result,
+      finished,
+    };
   }
 }
 

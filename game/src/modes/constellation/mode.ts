@@ -157,6 +157,31 @@ export interface Placement {
 /** Playing: waiting for every star to be covered. Celebrating: just completed. */
 export type Phase = "playing" | "celebrating";
 
+/**
+ * What the scene needs to know to draw a game made of real constellations.
+ * Star hop (`../star-hop/`) has other rules but looks the same, so it shares
+ * the scene by providing this too.
+ */
+export interface SkyGame extends ModeLogic {
+  /** The stars to stand on. */
+  readonly stars: readonly FloorPoint[];
+  /** Lines between stars, as pairs of indexes into `stars`. */
+  readonly lines: readonly [number, number][];
+  /** The real constellation the stars come from, or `null` for random stars. */
+  readonly sky: SkyPlacement | null;
+  /** How close someone must be to a star to be on it, in metres. */
+  readonly starRadius: number;
+  /** Seconds since the current stars appeared. */
+  readonly starsAge: number;
+  readonly phase: Phase;
+  /** How far through the celebration we are, 0 to 1. */
+  readonly celebrationProgress: number;
+  /** Whether this star is gold. */
+  isLit(star: number): boolean;
+  /** How full this star's ring is, 0 to 1. */
+  ringProgress(star: number): number;
+}
+
 /** A source of random numbers in [0, 1), like `Math.random`. Tests pass their own. */
 export type RandomSource = () => number;
 
@@ -245,17 +270,6 @@ function placeExactly(
   recent: readonly string[] = [],
 ): Placement | null {
   const wanted = Math.max(1, Math.floor(count));
-  const width = usableLength(floor.width);
-  const height = usableLength(floor.height);
-  const marginX = Math.min(EDGE_MARGIN, width / 2);
-  const marginY = Math.min(EDGE_MARGIN, height / 2);
-  const box = {
-    left: marginX,
-    top: marginY,
-    width: width - 2 * marginX,
-    height: height - 2 * marginY,
-  };
-  const usable = { width, height };
 
   const order = CONSTELLATIONS.map((constellation) => ({ constellation, key: random() }))
     .sort((a, b) => rank(a.constellation) - rank(b.constellation) || a.key - b.key)
@@ -268,60 +282,87 @@ function placeExactly(
   }
 
   for (const constellation of order) {
-    if (constellation.stars.length < wanted) continue;
-    const chart = chartOf(constellation);
-    for (let attempt = 0; attempt < PART_TRIES; attempt++) {
-      const part = connectedPart(constellation, wanted, random);
-      if (part.length < wanted) continue;
-      let view: SkyView | null;
-      if (wanted === 1) {
-        // One star could be any size: put it somewhere random, a little
-        // larger than the whole constellation will be when we zoom out.
-        const spot = { x: box.left + random() * box.width, y: box.top + random() * box.height };
-        const scale = wholeView(constellation, usable).scale * LONE_STAR_ZOOM;
-        const star = chart[part[0]!]!;
-        view = { scale, offsetX: spot.x - star.x * scale, offsetY: spot.y - star.y * scale };
-      } else {
-        view = fitView(
-          part.map((i) => chart[i]!),
-          box,
-        );
-      }
-      if (!view) continue;
-      const placed = view;
-      const stars = nudgeApart(
-        part.map((i) => chartToFloor(chart[i]!, placed)),
-        box,
-      );
-      if (!stars) continue;
-      return { stars, lines: linesWithin(constellation, part), sky: { constellation, part, view } };
-    }
+    const placement = placePart(constellation, wanted, floor, random);
+    if (placement) return placement;
   }
-
   return null;
 }
 
 /**
- * Push stars that are closer than `STAR_SPACING` apart, a little at a time,
+ * `wanted` joined stars of this constellation, laid out on the floor at least
+ * `spacing` apart, or `null` if no piece that big was found that fits.
+ */
+export function placePart(
+  constellation: Constellation,
+  wanted: number,
+  floor: FloorSize,
+  random: RandomSource,
+  spacing = STAR_SPACING,
+): Placement | null {
+  if (constellation.stars.length < wanted) return null;
+  const width = usableLength(floor.width);
+  const height = usableLength(floor.height);
+  const marginX = Math.min(EDGE_MARGIN, width / 2);
+  const marginY = Math.min(EDGE_MARGIN, height / 2);
+  const box = {
+    left: marginX,
+    top: marginY,
+    width: width - 2 * marginX,
+    height: height - 2 * marginY,
+  };
+  const chart = chartOf(constellation);
+  for (let attempt = 0; attempt < PART_TRIES; attempt++) {
+    const part = connectedPart(constellation, wanted, random);
+    if (part.length < wanted) continue;
+    let view: SkyView | null;
+    if (wanted === 1) {
+      // One star could be any size: put it somewhere random, a little
+      // larger than the whole constellation will be when we zoom out.
+      const spot = { x: box.left + random() * box.width, y: box.top + random() * box.height };
+      const scale = wholeView(constellation, { width, height }).scale * LONE_STAR_ZOOM;
+      const star = chart[part[0]!]!;
+      view = { scale, offsetX: spot.x - star.x * scale, offsetY: spot.y - star.y * scale };
+    } else {
+      view = fitView(
+        part.map((i) => chart[i]!),
+        box,
+      );
+    }
+    if (!view) continue;
+    const placed = view;
+    const stars = nudgeApart(
+      part.map((i) => chartToFloor(chart[i]!, placed)),
+      box,
+      spacing,
+    );
+    if (!stars) continue;
+    return { stars, lines: linesWithin(constellation, part), sky: { constellation, part, view } };
+  }
+  return null;
+}
+
+/**
+ * Push stars that are closer than `spacing` apart, a little at a time,
  * keeping them inside the box. Returns the new positions, or `null` if that
  * would move any star more than `MAX_NUDGE` from where it really is.
  */
 export function nudgeApart(
   stars: readonly FloorPoint[],
   box: { left: number; top: number; width: number; height: number },
+  spacing = STAR_SPACING,
 ): FloorPoint[] | null {
   const moved = stars.map((star) => ({ ...star }));
-  for (let round = 0; round < NUDGE_ROUNDS && !farEnoughApart(moved); round++) {
+  for (let round = 0; round < NUDGE_ROUNDS && !farEnoughApart(moved, spacing); round++) {
     for (let i = 0; i < moved.length; i++) {
       for (let j = i + 1; j < moved.length; j++) {
         const a = moved[i]!;
         const b = moved[j]!;
         const gap = distance(a, b);
-        if (gap >= STAR_SPACING) continue;
+        if (gap >= spacing) continue;
         // Two stars in the same spot: push them apart sideways.
         const dx = gap > 1e-9 ? (b.x - a.x) / gap : 1;
         const dy = gap > 1e-9 ? (b.y - a.y) / gap : 0;
-        const push = (STAR_SPACING - gap) / 2 + 1e-4;
+        const push = (spacing - gap) / 2 + 1e-4;
         a.x -= dx * push;
         a.y -= dy * push;
         b.x += dx * push;
@@ -333,22 +374,22 @@ export function nudgeApart(
       star.y = Math.min(Math.max(star.y, box.top), box.top + box.height);
     }
   }
-  if (!farEnoughApart(moved)) return null;
+  if (!farEnoughApart(moved, spacing)) return null;
   if (moved.some((star, i) => distance(star, stars[i]!) > MAX_NUDGE)) return null;
   return moved;
 }
 
-function farEnoughApart(stars: readonly FloorPoint[]): boolean {
+function farEnoughApart(stars: readonly FloorPoint[], spacing: number): boolean {
   for (let i = 0; i < stars.length; i++) {
     for (let j = i + 1; j < stars.length; j++) {
-      if (distance(stars[i]!, stars[j]!) < STAR_SPACING - 1e-9) return false;
+      if (distance(stars[i]!, stars[j]!) < spacing - 1e-9) return false;
     }
   }
   return true;
 }
 
 /** The rules of Constellation. The scene reads the public fields to draw. */
-export class ConstellationLogic implements ModeLogic {
+export class ConstellationLogic implements SkyGame {
   /** The stars to stand on. */
   stars: Star[] = [];
   /** How close someone must be to one of these stars to cover it, in metres. */
@@ -401,6 +442,15 @@ export class ConstellationLogic implements ModeLogic {
   /** How many stars are covered right now. */
   get coveredCount(): number {
     return this.stars.filter((star) => star.covered).length;
+  }
+
+  isLit(star: number): boolean {
+    return this.stars[star]!.covered || this.phase === "celebrating";
+  }
+
+  /** Everyone holds together, so every ring fills at once. */
+  ringProgress(): number {
+    return this.phase === "playing" ? this.holdProgress : 0;
   }
 
   update(people: readonly FloorPoint[], dt: number, floor: FloorSize): void {
@@ -493,7 +543,7 @@ export class ConstellationLogic implements ModeLogic {
 }
 
 /** Whether two floor sizes are the same, treating any unusable length as 0. */
-function sameSize(a: FloorSize, b: FloorSize): boolean {
+export function sameSize(a: FloorSize, b: FloorSize): boolean {
   return (
     usableLength(a.width) === usableLength(b.width) &&
     usableLength(a.height) === usableLength(b.height)
